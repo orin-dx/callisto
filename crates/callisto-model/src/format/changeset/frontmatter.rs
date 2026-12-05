@@ -29,6 +29,7 @@ pub(crate) enum LineError {
         name: String,
         source: SeverityParseError,
     },
+    MetadataNotMapping,
 }
 
 /// Splits one frontmatter line into its name token and the unparsed
@@ -61,8 +62,18 @@ pub(crate) fn split_name_and_rest(line: &str) -> Result<(NameToken<'_>, &str), L
     }
 }
 
-/// Parses one frontmatter line (already known non-blank, non-`#`-comment) into an [`Entry`].
-pub(crate) fn parse_entry_line(line: &str) -> Result<Entry, LineError> {
+/// Parses one frontmatter line (already known non-blank, non-`#`-comment) into an [`Entry`], or `None` when it opens
+/// the reserved `_` metadata mapping.
+pub(crate) fn parse_entry_line(line: &str) -> Result<Option<Entry>, LineError> {
+    if let Some(value) = metadata_value(line) {
+        // A block mapping (its children follow, indented) or an inline `{ ... }` mapping.
+        let value = value.trim();
+        return if value.is_empty() || value.starts_with(['#', '{']) {
+            Ok(None)
+        } else {
+            Err(LineError::MetadataNotMapping)
+        };
+    }
     let (token, rest) = split_name_and_rest(line)?;
     let name = match token {
         NameToken::Bare(s) => s.to_string(),
@@ -78,7 +89,15 @@ pub(crate) fn parse_entry_line(line: &str) -> Result<Entry, LineError> {
             name: name.clone(),
             source,
         })?;
-    Ok(Entry { name, severity })
+    Ok(Some(Entry { name, severity }))
+}
+
+/// The text after `_:` or `"_":`, the key Changesets reserves for metadata; `None` for any other key.
+fn metadata_value(line: &str) -> Option<&str> {
+    let trimmed = line.trim_start();
+    let key_rest = trimmed.strip_prefix("\"_\"").or_else(|| trimmed.strip_prefix('_'))?;
+    let value = key_rest.trim_start().strip_prefix(':')?;
+    (value.is_empty() || value.starts_with(char::is_whitespace)).then_some(value)
 }
 
 /// Quoted only when necessary on write. Conservative by construction — over-quoting is

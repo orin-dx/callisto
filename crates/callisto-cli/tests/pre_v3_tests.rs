@@ -697,3 +697,21 @@ fn a_plain_patch_note_is_its_own_changelog_entry_and_reason() {
     assert!(section.contains("- Note fix."), "{section}");
     assert_eq!(reason, "Changeset (`fix`)");
 }
+
+/// A note with Changesets' reserved `_` metadata bumps only its packages, is archived byte for byte and reads back
+/// from the archive on the next run.
+#[test]
+fn a_note_with_reserved_metadata_is_archived_unchanged() {
+    let dir = v3_cycle();
+    let root = dir.path();
+    let note = "---\ncargo/pkg-alpha: patch\n_:\n  your: \"metadata here\"\n  number: 123\n---\n\nA patch.\n";
+    fs::write(root.join(".changeset/meta.md"), note).unwrap();
+    run_git(root, &["add", "-A"]);
+    run_git(root, &["commit", "-q", "-m", "meta"]);
+    version(root);
+    assert_eq!(manifest_version(root), "1.0.1-beta.0");
+    assert_eq!(fs::read_to_string(root.join(".changeset/pre/meta.md")).unwrap(), note);
+    add_changeset(root, "second", "patch");
+    version(root);
+    assert_eq!(manifest_version(root), "1.0.1-beta.1");
+}

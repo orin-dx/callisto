@@ -92,6 +92,14 @@ pub enum ParseError {
         name: String,
     },
 
+    /// The reserved `_` key holds a value that is not a mapping.
+    #[error("line {line}: `_` is reserved for changeset metadata and must hold a mapping")]
+    #[diagnostic(
+        code(E344),
+        help("Write metadata as a mapping under `_:`; no package can be named `_`.")
+    )]
+    MetadataNotMapping { line: usize },
+
     /// A changeset with one or more entries must have a non-empty summary.
     #[error("changeset has entries but an empty or whitespace-only summary")]
     #[diagnostic(code(E055), help("Add a non-empty summary after the closing `---` delimiter."))]
@@ -112,11 +120,11 @@ pub enum WriteError {
     EmptyName { index: usize },
 
     /// `entries[index]`'s name would not read back as itself: it holds a `"`, CR or LF (the grammar has no
-    /// escaping and is line-based), or repeats an earlier entry's name.
-    #[error("entry {index} name {name:?} cannot be written so it reads back unchanged: a changeset name cannot contain `\"`, a carriage return or a line feed, or repeat another entry")]
+    /// escaping and is line-based), is the reserved `_`, or repeats an earlier entry's name.
+    #[error("entry {index} name {name:?} cannot be written so it reads back unchanged: a changeset name cannot contain `\"`, a carriage return or a line feed, be `_`, or repeat another entry")]
     #[diagnostic(
         code(E268),
-        help("Rename the package so its name has no `\"`, carriage return or line feed, and name each package once.")
+        help("Rename the package so its name has no `\"`, carriage return or line feed and is not `_`, and name each package once.")
     )]
     NameNotRepresentable { index: usize, name: String },
 }
@@ -126,7 +134,8 @@ pub enum WriteError {
 /// Grammar: a `---`-delimited frontmatter block starting on line 1, each non-blank,
 /// non-comment line inside it shaped `<name>: <severity>`, followed by the file's remaining
 /// content as `summary` (trimmed). `#`-comment lines and blank lines inside the frontmatter
-/// block are skipped. CRLF line endings are normalized to LF before parsing.
+/// block are skipped, as is the reserved `_` metadata mapping with its indented lines. CRLF line endings are
+/// normalized to LF before parsing.
 pub fn parse_changeset(source: &str) -> Result<Changeset, ParseError> {
     let trimmed_bom = source.strip_prefix('\u{FEFF}').unwrap_or(source);
     let normalized = lf_line_ends(trimmed_bom);
@@ -146,12 +155,20 @@ pub fn parse_changeset(source: &str) -> Result<Changeset, ParseError> {
     let mut entries: Vec<Entry> = Vec::new();
     let mut first_seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
 
+    let mut in_metadata = false;
     for (offset, &line) in lines[1..closing_index].iter().enumerate() {
         let line_no = offset + 2; // absolute, 1-indexed; line 1 was "---"
+        if in_metadata && line.starts_with(char::is_whitespace) {
+            continue;
+        }
         let Some(entry) = frontmatter_entry(line) else {
             continue;
         };
-        let entry = entry.map_err(|e| promote_line_error(e, line_no))?;
+        in_metadata = false;
+        let Some(entry) = entry.map_err(|e| promote_line_error(e, line_no))? else {
+            in_metadata = true;
+            continue;
+        };
         if let Some(&first_line) = first_seen.get(&entry.name) {
             return Err(ParseError::DuplicateEntry {
                 line: line_no,
@@ -180,7 +197,7 @@ fn lf_line_ends(text: &str) -> String {
 }
 
 /// One frontmatter line as the reader sees it; `None` for a blank or `#`-comment line.
-fn frontmatter_entry(line: &str) -> Option<Result<Entry, LineError>> {
+fn frontmatter_entry(line: &str) -> Option<Result<Option<Entry>, LineError>> {
     if line.trim().is_empty() || line.trim_start().starts_with('#') {
         return None;
     }
@@ -194,6 +211,7 @@ fn promote_line_error(err: LineError, line: usize) -> ParseError {
         LineError::MissingSeparator { raw } => ParseError::MissingSeparator { line, raw },
         LineError::EmptyName => ParseError::EmptyName { line },
         LineError::InvalidSeverity { name, source } => ParseError::InvalidSeverity { line, name, source },
+        LineError::MetadataNotMapping => ParseError::MetadataNotMapping { line },
     }
 }
 
@@ -223,7 +241,7 @@ pub fn write_changeset(changeset: &Changeset) -> Result<String, WriteError> {
         // No escapes and one entry per line; the reader rejects a repeated name.
         let reads_back = !entry.name.contains(['"', '\r', '\n'])
             && written.insert(entry.name.as_str())
-            && frontmatter_entry(&line).and_then(Result::ok).as_ref() == Some(entry);
+            && frontmatter_entry(&line).and_then(Result::ok).flatten().as_ref() == Some(entry);
         if !reads_back {
             return Err(WriteError::NameNotRepresentable {
                 index,

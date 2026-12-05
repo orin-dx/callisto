@@ -359,3 +359,39 @@ proptest! {
         }
     }
 }
+
+/// Changesets 3.1 reserves `_` for a metadata mapping; it is not a package and does not change the bumps.
+#[test]
+fn the_reserved_metadata_mapping_is_not_a_bump() {
+    let expected = parse_changeset("---\n\"probe\": patch\nother: minor\n---\n\nA patch.\n").unwrap();
+    for source in [
+        "---\n\"probe\": patch\n_:\n  your: \"metadata here\"\n  number: 123\nother: minor\n---\n\nA patch.\n",
+        "---\n_:\n  nested:\n    list:\n      - a\n      - b: patch\n\n# comment\n  after: comment\n\"probe\": patch\nother: minor\n---\n\nA patch.\n",
+        "---\n\"probe\": patch\n\"_\": { a: 1, b: patch }\nother: minor\n---\n\nA patch.\n",
+        "---\n\"probe\": patch\n_: {\n  a: 1 }\nother: minor\n---\n\nA patch.\n",
+    ] {
+        assert_eq!(parse_changeset(source).unwrap(), expected, "source: {source:?}");
+    }
+}
+
+/// As upstream, `_` with a value that is not a mapping is an error, so no package can be named `_`.
+#[test]
+fn a_reserved_key_with_a_scalar_value_is_an_error() {
+    for source in [
+        "---\n_: patch\n---\n\nA patch.\n",
+        "---\nprobe: patch\n\"_\": minor\n---\n\nA patch.\n",
+    ] {
+        assert!(
+            matches!(parse_changeset(source), Err(ParseError::MetadataNotMapping { .. })),
+            "source: {source:?}"
+        );
+    }
+    let changeset = cs(vec![("_", Severity::Patch)], "Summary.");
+    assert_eq!(
+        write_changeset(&changeset).unwrap_err(),
+        WriteError::NameNotRepresentable {
+            index: 0,
+            name: "_".to_string()
+        }
+    );
+}

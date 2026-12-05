@@ -28,7 +28,7 @@
   "acceptance_criteria": [
     {
       "id": "VER-CS-01",
-      "criterion": "A changeset is a Markdown file whose line 1 is `---`, followed by one `name: severity` entry per line, a closing `---` line and a free-text summary; blank lines and lines starting with `#` inside the frontmatter are ignored. Severities are `major`, `minor`, `patch` and `none` (ordered none < patch < minor < major), read case-insensitively and written lowercase."
+      "criterion": "A changeset is a Markdown file whose line 1 is `---`, followed by one `name: severity` entry per line, a closing `---` line and a free-text summary; blank lines and lines starting with `#` inside the frontmatter are ignored. The reserved `_` key (bare or quoted) holds Changesets metadata: its block mapping, with every following indented line, or its inline `{ ... }` mapping is not a package and changes no bump, and an archived note keeps it byte for byte. Severities are `major`, `minor`, `patch` and `none` (ordered none < patch < minor < major), read case-insensitively and written lowercase."
     },
     {
       "id": "VER-CS-02",
@@ -45,12 +45,12 @@
     },
     {
       "id": "VER-CS-05",
-      "criterion": "Parsing fails on a bad entry line and reports its line number: unclosed quoted name (E042), text between a quoted name and its `:` (E043), no `:` (E044), empty name (E045), unknown severity (E046), or a name already used in the same file (E047, also citing the first line).",
+      "criterion": "Parsing fails on a bad entry line and reports its line number: unclosed quoted name (E042), text between a quoted name and its `:` (E043), no `:` (E044), empty name (E045), unknown severity (E046), a name already used in the same file (E047, also citing the first line), or a `_` key whose value is not a mapping (E344).",
       "is_error_case": true
     },
     {
       "id": "VER-CS-06",
-      "criterion": "Writing a changeset emits `---`, one `name: severity` line per entry in order, `---`, a blank line, the trimmed summary and a trailing newline; a name is quoted when it starts with a YAML-significant character (such as `@`, `-`, `#`, `\"` or a space), contains `:` or `#`, or starts or ends with any whitespace the reader trims (a space, tab, no-break space or other Unicode whitespace). A name containing `\"`, a carriage return or a line feed, or repeating an earlier entry's name, fails with E268 and nothing is written; carriage returns in the summary are written as LF. Every written changeset parses back to the same names, severities and summary."
+      "criterion": "Writing a changeset emits `---`, one `name: severity` line per entry in order, `---`, a blank line, the trimmed summary and a trailing newline; a name is quoted when it starts with a YAML-significant character (such as `@`, `-`, `#`, `\"` or a space), contains `:` or `#`, or starts or ends with any whitespace the reader trims (a space, tab, no-break space or other Unicode whitespace). A name containing `\"`, a carriage return or a line feed, the name `_`, or a name repeating an earlier entry's name, fails with E268 and nothing is written; carriage returns in the summary are written as LF. Every written changeset parses back to the same names, severities and summary."
     },
     {
       "id": "VER-CS-07",
