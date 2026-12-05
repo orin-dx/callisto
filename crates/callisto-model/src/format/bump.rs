@@ -132,9 +132,8 @@ impl Versioning for Pep440Versioning {
         let epoch = parsed.epoch();
         let (major, minor, patch) = release_triple(&parsed);
 
-        // Pre/dev-releases finalize in place, but a post segment (even with dev, e.g. `1.2.3.post1.dev1`)
-        // outranks the final release (PEP 440), so it must bump forward.
-        let finalize_in_place = !parsed.is_post() && (parsed.is_pre() || parsed.is_dev());
+        // Only a version below its own final release finalizes in place; `1.2.3.post1.dev1` is above 1.2.3.
+        let finalize_in_place = parsed < parsed.only_release().with_epoch(epoch);
 
         let overflow = || BumpError::Overflow {
             raw: current.render().to_string(),

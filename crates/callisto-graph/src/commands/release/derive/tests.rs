@@ -1434,3 +1434,42 @@ fn a_dual_product_with_an_artifact_derives_one_upload() {
         "the forge publish waits for the upload: {publish:?}"
     );
 }
+
+/// A Python release with a pre or dev segment is a forge prerelease even when it also carries a post segment, so
+/// creating and adopting the forge release agree with the native classification.
+#[test]
+fn python_pre_and_dev_releases_are_forge_prereleases_with_or_without_a_post_segment() {
+    for (raw, prerelease) in [
+        ("1.2.3.post1", false),
+        ("1.2.3.post1.dev1", true),
+        ("1.2.3rc1.post1", true),
+        ("1.2.3rc1.post1.dev1", true),
+    ] {
+        let dir = repo(&[
+            (
+                "pyproject.toml",
+                &format!("[project]\nname = \"py-lib\"\nversion = \"{raw}\"\n"),
+            ),
+            (
+                "callisto.toml",
+                "[[package]]\nmatch = \"pypi/py-lib\"\npublish-to = [\"github-release\"]\n",
+            ),
+        ]);
+        let decision = ReleaseDecisionV1::new(vec![ReleaseDecisionEntry {
+            package: ReleasePackageId::new(Ecosystem::Pypi, "py-lib").unwrap(),
+            target_version: Version::parse(raw, VersionGrammar::Pep440).unwrap(),
+            reasons: vec![ReleaseInclusionReason::ExplicitSelection],
+        }])
+        .unwrap();
+        let (_, _, prepared, _, _) = derive(&dir, &decision).unwrap();
+        let flags: Vec<bool> = prepared
+            .values()
+            .filter_map(|operation| match operation {
+                PreparedOperation::ForgeRelease(operation) => Some(operation.prerelease),
+                PreparedOperation::ForgePublish(operation) => Some(operation.prerelease),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(flags, [prerelease, prerelease], "{raw}");
+    }
+}

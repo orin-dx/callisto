@@ -622,6 +622,49 @@ fn version_prerelease_exit_falls_back_to_generic_changeset_summary() {
     }
 }
 
+/// Exiting pre mode finalizes every Python pre or dev release, including one with a post segment, and never moves a
+/// version backwards.
+#[test]
+fn pre_exit_finalizes_python_pre_and_dev_releases_forward() {
+    for (raw, finalized) in [
+        ("1.2.3.dev1", Some("1.2.3")),
+        ("1.2.3.post1", None),
+        ("1.2.3.post1.dev1", Some("1.2.4")),
+        ("1.2.3rc1.post1", Some("1.2.3")),
+        ("1.2.3rc1.post1.dev1", Some("1.2.3")),
+    ] {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        git_init_with_commit(root);
+        std::fs::write(
+            root.join("pyproject.toml"),
+            format!("[project]\nname = \"probe\"\nversion = \"{raw}\"\n"),
+        )
+        .unwrap();
+        std::fs::create_dir_all(root.join(".changeset")).unwrap();
+        std::fs::write(
+            root.join(".changeset/pre.json"),
+            r#"{"mode":"exit","tag":"beta","initialVersions":{},"changesets":[]}"#,
+        )
+        .unwrap();
+        commit_all(root, "add package");
+
+        let locator = IgnoreWalkLocator::new(root);
+        let ws = Workspace::load(root.to_path_buf(), &locator, &GitRunner).expect("workspace must load");
+        let opts = VersionOptions {
+            strict: false,
+            allow_empty_changesets: true,
+        };
+        let plan = plan_version(&ws, &NoInference, &opts).expect("plan_version must succeed");
+        let to: Vec<&str> = plan.bumps.iter().map(|bump| bump.to.render()).collect();
+        assert_eq!(to, finalized.as_slice(), "{raw}");
+        for bump in &plan.bumps {
+            assert!(!bump.to.is_prerelease(), "{raw}");
+            assert!(bump.to.compare(&bump.from).unwrap().is_gt(), "{raw}");
+        }
+    }
+}
+
 /// A Fixed group with an owner Package member that
 /// receives a real PlannedBump this run, plus a sibling
 /// GroupMember::PlatformManifest member (a dual-manifest hybrid-root npm
