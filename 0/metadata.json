@@ -1,0 +1,184 @@
+{
+  "cli_version": "0.13.7-nightly.202612050615.a1966955a",
+  "checkpoint_id": "01M941JGG0QP5F0PY1YTM113KF",
+  "session_id": "d58474bb-d86a-4bc1-a0f7-dfd7661b6cbe",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-05T21:26:06.824642Z",
+  "branch": "wp-pep440-pre-dev-stage",
+  "checkpoints_count": 5,
+  "save_step_count": 1,
+  "files_touched": [],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "b51ccfe5191c",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 36,
+    "cache_creation_tokens": 188596,
+    "cache_read_tokens": 2656778,
+    "output_tokens": 20962,
+    "api_call_count": 18,
+    "subagent_tokens": {
+      "input_tokens": 2217,
+      "cache_creation_tokens": 4265451,
+      "cache_read_tokens": 135354218,
+      "output_tokens": 812096,
+      "api_call_count": 1158
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 5034,
+    "cache_creation_tokens": 21017219,
+    "cache_read_tokens": 1115004067,
+    "output_tokens": 1412251,
+    "api_call_count": 2246,
+    "subagent_tokens": {
+      "input_tokens": 8603,
+      "cache_creation_tokens": 16750776,
+      "cache_read_tokens": 413030047,
+      "output_tokens": 2533595,
+      "api_call_count": 4423
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 854,
+    "layers": {
+      "betterleaks": 18,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 31,
+      "credentialed_uri": 14,
+      "entropy": 801,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "prompt-skill-claude-code-send-to-project-2026-12-01T19:10:17.995915Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "send-to-project"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "ef06b2d0e408",
+      "timestamp": "2026-12-01T19:10:17.995915Z",
+      "native": {
+        "command": "/send-to-project"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/send-to-project",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_013RwkJ5d5DCzi9x94XgANdc",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "workflow-authoring"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "27f89c4611ae",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 27709,
+        "end": 27710,
+        "entry_ids": [
+          "b4448200-86cf-4a93-a5ee-22728fd88efd"
+        ],
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: workflow-authoring",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 529
+  },
+  "summary": {
+    "intent": "The user wanted a lead session to coordinate (not implement) the Callisto v1 alpha work packages across background sessions, then drive all open changes to green CI with zero findings and ship release 0.23.0, using simple, non-over-engineered solutions. Later they asked for a thorough architecture, bug, UX/DX and performance audit and supplied a Codex audit report to act on.",
+    "outcome": "Early on, sessions were monitored, Entire trails created and WP PRs sequenced; all five Dec 4 audit findings were later fixed and merged (#683–#687) and the follow-ups merged. At the end, a read-only five-lane audit was running and a workflow had been started for Codex's 12 new findings (10 PRs), while 0.23.0 (#628) still awaited the owner's CI approval and merge.",
+    "learnings": {
+      "repo": [
+        "Entire trails group work by outcome; branches are linked with `entire trail link`, and Entire Gates cover Approvals, Checks and Findings, with approval reserved for the owner.",
+        "Commits must be signed with no Claude-Session trailers; no force-push, no stacked branches, and the owner does all merges.",
+        "A new advisory (RUSTSEC-2026-0542, humantime via dev-dependency trycmd) failed the audit on every PR until handled in deny.toml.",
+        "cargo-mutants output `mutants.out.old/` was committed on two branches because .gitignore covered only `mutants.out/`; it was widened to `mutants.out*/` on D.",
+        "CI runs on the bot-authored release PR sit in `action_required` until manually approved; using the orin-dx-pr-bot app was suggested as a fix.",
+        "Generated workflows pin Callisto actions to the release commit, so action changes reach users only through a release.",
+        "When `git push` is used on a branch whose local name differs from its upstream, push with an explicit refspec and verify with `git ls-remote`.",
+        "The owner's bar: fix at the shared operation, delete before adding, no new scripts, frameworks, error codes or flags, and use native tool features."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-graph/src/lib.rs",
+          "finding": "`assign_promoted_pre_keys` had two divergent candidate lists, losing a secondary native owner of a bare pre.json key; unified via `IdentityIndex::named`. With multiple candidates and uncommitted pre.json (no history), the exact display-id match must keep the key."
+        },
+        {
+          "path": "crates/callisto-graph/src/identity.rs",
+          "finding": "`IdentityIndex::named(name)` finds every package with a manifest of that name in any ecosystem and is shared with `resolve_id`."
+        },
+        {
+          "path": ".github/workflows/callisto-ci.yml",
+          "finding": "The aggregate `CI passed` step needs `always() &&` combined with a check for failed or cancelled needs."
+        },
+        {
+          "path": "crates/callisto-model/src/vcs/access.rs",
+          "finding": "Git 2.20 support requires `-c log.diffMerges=first-parent` with `-m` instead of `--diff-merges=first-parent`."
+        }
+      ],
+      "workflow": [
+        "Verify peer or subagent claims of pushes and fixes against the remote head, signature and Entire findings; one reported push had silently failed.",
+        "`claude --bg --resume` needs the full session id; the 8-character job id leaves the resume stuck on a search screen.",
+        "The sandbox blocks the Claude session daemon socket, so `claude agents`/`logs` must run outside it.",
+        "Gate scripts should record exit codes to a results file that is created first and required to be non-empty.",
+        "A test that exercises a retrying error path can sleep ~30s; use a terminal response such as a GitHub 404 instead (0.4s).",
+        "Read diffs and diff stats before reporting PRs, to catch over-engineering.",
+        "Independent review caught a regression in the pre.json ownership fix that the implementer's tests did not cover.",
+        "A background watcher that wakes only on PR state transitions reduces noise."
+      ]
+    },
+    "friction": [
+      "A session stalled on a worktree-entry permission prompt, blocking J and D's cleanup.",
+      "The auto-mode classifier refused a commit/push carrying a forbidden Claude-Session trailer.",
+      "The first resume of Session 5 failed silently because the short job id was used.",
+      "The lead wrongly implied all PRs would go green after #560 merged; #563 had a real bench conflict and stayed red.",
+      "Over-engineering (e.g. a wait-for-ci.sh script) slipped into PRs and angered the user.",
+      "The lead removed a user's active session from another repo and had to restore it.",
+      "`just pre-push` once hung for 5h40m in a moon query.",
+      "Flaky tests appeared in full-workspace runs with no cause found.",
+      "An API connection drop (ECONNRESET) interrupted a turn.",
+      "Codex could not run inside a review agent because the sandbox blocked it."
+    ],
+    "open_items": [
+      "Release 0.23.0: approve CI on the regenerated #628, re-check its body, and the owner merges.",
+      "Open the orin-dx/actions PR for branch `fix-setup-rust-toolchain`, then tag a new v1.x.",
+      "Workflow fixing Codex's 12 findings (F01–F12, 10 PRs) is in progress.",
+      "The five-lane audit with nx/Changesets research is still running; merge and dedupe with Codex findings, report new ones, and propose a PR split for approval.",
+      "Deferred lows: non-UTF-8 batch fallback, E238 generic help (proposed as a small fix), receivepack, bare pre.json keys with no owner (to check).",
+      "Consider having the release PR opened by the orin-dx-pr-bot app to avoid the manual CI approval step.",
+      "Codex product notes deferred: faster setup-callisto for npm/Python users, PEP 735 dependency groups, staged npm publishing.",
+      "`wp-git-boundary-b` (Rev/GitPath refactor) is kept unshipped."
+    ]
+  }
+}
