@@ -29,7 +29,6 @@ Before 1.0, each Callisto build reads only the file versions it writes. A file w
 
 ## Known gaps
 
-- The snapshot has no decode-time version gate of its own; only the intent decoder checks it.
 - The receipt's version does not track its nested types: the envelope and the operation role vocabulary changed while the receipt's version stayed the same.
 - No production code decodes a receipt or an envelope from bytes. Their decode gates and the receipt schema are exercised by tests only.
 - `callisto schema --type release-receipt` is the only published release schema, and its `schemaVersion` is an unconstrained integer. `callisto schema --type snapshot` is the `snapshot` command's report, not `ReleaseInputSnapshotV1`.

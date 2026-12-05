@@ -464,7 +464,8 @@ fn preview_matches_release_dry_run_without_writing() {
     let dry_run = crate::commands::plan_loaded_release(&workspace, &[], LocalReleaseSource::Preview)
         .unwrap()
         .unwrap();
-    assert_eq!(preview, dry_run);
+    // Only a loaded release asks the registry about taken names, so compare the intent, not the advisories.
+    assert_eq!(preview.intent, dry_run.intent);
 }
 
 // A binary release previews through the same plan function.
