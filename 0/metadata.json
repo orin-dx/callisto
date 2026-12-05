@@ -1,0 +1,162 @@
+{
+  "cli_version": "0.13.7-nightly.202612050615.a1966955a",
+  "checkpoint_id": "01M9421ZQESKBE3RPKBVFA213C",
+  "session_id": "d58474bb-d86a-4bc1-a0f7-dfd7661b6cbe",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-05T21:34:31.641666Z",
+  "branch": "wp-changeset-reserved-metadata",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "9b8abbb31496",
+  "checkpoint_transcript_start": 35197,
+  "transcript_lines_at_start": 35197,
+  "compact_transcript_start": 2823,
+  "token_usage": {
+    "input_tokens": 12,
+    "cache_creation_tokens": 15240,
+    "cache_read_tokens": 1172440,
+    "output_tokens": 5171,
+    "api_call_count": 6,
+    "subagent_tokens": {
+      "input_tokens": 109,
+      "cache_creation_tokens": 749118,
+      "cache_read_tokens": 5877365,
+      "output_tokens": 36789,
+      "api_call_count": 53
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 5046,
+    "cache_creation_tokens": 21032459,
+    "cache_read_tokens": 1116176507,
+    "output_tokens": 1417422,
+    "api_call_count": 2252,
+    "subagent_tokens": {
+      "input_tokens": 8712,
+      "cache_creation_tokens": 17499894,
+      "cache_read_tokens": 418907412,
+      "output_tokens": 2570384,
+      "api_call_count": 4476
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 877,
+    "layers": {
+      "betterleaks": 18,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 31,
+      "credentialed_uri": 14,
+      "entropy": 824,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "prompt-skill-claude-code-send-to-project-2026-12-01T19:10:17.995915Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "send-to-project"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "ef06b2d0e408",
+      "timestamp": "2026-12-01T19:10:17.995915Z",
+      "native": {
+        "command": "/send-to-project"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/send-to-project",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_013RwkJ5d5DCzi9x94XgANdc",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "workflow-authoring"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "27f89c4611ae",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 27709,
+        "end": 27710,
+        "entry_ids": [
+          "b4448200-86cf-4a93-a5ee-22728fd88efd"
+        ],
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: workflow-authoring",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 530
+  },
+  "summary": {
+    "intent": "Run a read-only, adversarially verified deep audit of Callisto (architecture/model, release correctness, versioning/identity, UX/DX, performance) against Nx Release and Changesets, and produce a handoff report for a fixing agent.",
+    "outcome": "The audit was saved locally with 63 raw findings, 1 refuted and 62 kept (2 high, 14 medium, 46 low as synthesized). The assistant then checked both highs against source, judging RELE-2 confirmed but medium and VERS-1 code-matching but impact unproven, and proposed a fix order plus 7 owner decisions; no code was changed and new work awaits the user.",
+    "learnings": {
+      "repo": [
+        "The release core is judged sound: the decision file is the authority, reruns observe and adopt existing state, publishing is isolated, and nothing found corrupts a published artifact.",
+        "`setup-callisto` always runs `setup-rust` with a shared cache key (`save-if: true`), including in the execute job holding OIDC and write tokens. GitHub's branch cache scoping makes this cache-poisoning hardening rather than a demonstrated open exploit, and the job needs no Rust when using a prebuilt binary.",
+        "Generated jobs use an unpinned `Swatinem/rust-cache@v2`; a pending `orin-dx/actions` fix already pins it.",
+        "`range()` treats `workspace:*`, `^` and `~` as covering any version, so such dependents are never re-released; whether this diverges from Changesets is unverified.",
+        "Changesets compatibility is claimed but no test runs the real Changesets code; hand-written parsers sit beside crates already in the lockfile (`yaml-rust2`, `semver::VersionReq`).",
+        "Per-package git subprocesses make commit inference and the PR-body scan scale badly (PERF-1: 11.7 s at 500 packages, 5.8 min at 2000), a fixed 50 ms sleep in the command runner roughly doubles everyday command time, and `just bench` measures none of this.",
+        "Some checks run on only one path (crates.io metadata, product-package check), so preview, status and CI skip them.",
+        "Generated workflows and docs drift from Callisto's own release flow: a release commit that is not the tip of a push never publishes, and the documented \"Hold release PR\" workflow is not generated by `init`.",
+        "A Python build dirties the worktree and fails the release's own clean-tree check (RELE-1)."
+      ],
+      "code": [],
+      "workflow": [
+        "Check high-severity findings from a multi-agent audit against source before reporting them; here one was downgraded and one was marked impact-unproven.",
+        "Settle compatibility claims with a differential test against the pinned reference tool (`@changesets/assemble-release-plan`, `@changesets/parse`) in `just verify-real` before changing behaviour.",
+        "Sequence new fixes after in-flight PRs to avoid collisions in shared files (`tags.rs`, `aggregate.rs`, `pending.rs`).",
+        "Cross-reference audit findings with parallel agent work: PERF-1/F06, VERS-8/F03, VERS-12/F02 and VERS-2 (partly)/F05 overlap with the 10 in-flight Codex PRs."
+      ]
+    },
+    "friction": [
+      "The Write tool was blocked in the shared checkout inside the workflow, and the harness refused report files; the synthesis agent had copied `prior-art.md` with a shell `cp` before hitting the block, which went around it. The report then had to be saved from the journal by the parent session.",
+      "The workflow result was truncated in the task notification (about 35k characters omitted).",
+      "No repo checks were run during the audit since it changed no code."
+    ],
+    "open_items": [
+      "Let the 10 in-flight Codex PRs land before starting new fixes.",
+      "No-decision batch, in order: binary-only setup with no cache restore in release jobs (RELE-2), Changesets differential test (VERS-14, which decides VERS-1/2/5), runner backoff instead of fixed sleep (PERF-3), path-scoped PR-body diff (PERF-2), bench rows for real commands (PERF-6), offline checks on every path (UXDX-1/2), generated workflow using `release pending` (RELE-3).",
+      "Dead-code and unused-generality deletions (about 15 low findings) deferred to 3-4 cleanup PRs.",
+      "Owner decision: fixed group base version (VERS-5); recommended aligning to the highest member like Changesets.",
+      "Owner decision: `[[linked-group]]` (VERS-6) and prerelease counter (VERS-3); recommended matching Changesets.",
+      "Owner decision: two prerelease models (VERS-4); recommended collapsing to one.",
+      "Owner decision: Python build dirtying the tree (RELE-1); recommended building into a temp directory.",
+      "Owner decision: Hold-release-PR docs (UXDX-7); recommended deleting the claim.",
+      "Owner decision: `init --yes` also consenting to public packages (UXDX-3); recommended requiring an explicit flag.",
+      "Owner decision: removing flags and config keys (UXDX-5, UXDX-15); recommended doing so before 1.0.",
+      "Nothing new starts until the user responds on the decisions; the Codex batch continues meanwhile."
+    ]
+  }
+}
