@@ -99,12 +99,7 @@ impl IdentityIndex {
                 .cloned()
                 .ok_or_else(|| GraphError::unknown_package(id.clone(), self.native_ids())),
             PackageId::Bare(name) => {
-                let candidates: BTreeSet<PackageId> = self
-                    .native
-                    .iter()
-                    .filter(|(native, _)| native.as_str() == name)
-                    .map(|(_, registered)| registered.clone())
-                    .collect();
+                let candidates = self.named(name);
                 match candidates.len() {
                     0 => Err(GraphError::unknown_package(id.clone(), self.native_ids())),
                     1 => Ok(candidates.into_iter().next().expect("len checked above")),
@@ -115,6 +110,15 @@ impl IdentityIndex {
                 }
             }
         }
+    }
+
+    /// Every package with a manifest natively called `name`, in any ecosystem.
+    pub fn named(&self, name: &str) -> BTreeSet<PackageId> {
+        self.native
+            .iter()
+            .filter(|(native, _)| native.as_str() == name)
+            .map(|(_, registered)| registered.clone())
+            .collect()
     }
 
     /// True when `selector` (an ecosystem-qualified or bare configured

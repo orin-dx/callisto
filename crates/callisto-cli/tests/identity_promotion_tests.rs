@@ -828,3 +828,96 @@ fn a_junk_baseline_key_does_not_block_a_valid_package() {
     let junk = ["\0", "foo\0", "line\nbreak", "foo\r", "-e", "--", " "].map(String::from);
     assert_eq!(moved_cargo_foo_version_beside_pre_keys(&junk), "1.0.1-alpha.0");
 }
+
+/// The `initialVersions` and npm version after npm `foo` entered a pre cycle under `key`, gained a Cargo manifest named
+/// `owner` beside it, and was joined by `lookalikes` unrelated packages named `foo`.
+fn npm_foo_turned_owner_after_pre(key: &str, lookalikes: usize) -> (serde_json::Value, String) {
+    let dir = empty_repo();
+    let root = dir.path();
+    write_manifest(root, "packages/foo/package.json", npm_manifest("foo", "1.0.0"));
+    commit(root, "npm foo 1.0.0");
+    run_ok(root, &["pre", "enter", "beta"]);
+    add_changeset(root, "first", "npm/foo", "patch");
+    run_ok(root, &["version", "--no-refresh-lockfiles"]);
+    if key != "foo" {
+        let pre = fs::read_to_string(root.join(".changeset/pre.json")).unwrap();
+        fs::write(
+            root.join(".changeset/pre.json"),
+            pre.replace("\"foo\"", &format!("\"{key}\"")),
+        )
+        .unwrap();
+    }
+    commit(root, "version beta.0");
+
+    let mut members = vec!["packages/foo"];
+    write_manifest(root, "packages/foo/Cargo.toml", cargo_manifest("owner", "1.0.1-beta.0"));
+    fs::write(root.join("packages/foo/lib.rs"), "\n").unwrap();
+    if lookalikes >= 1 {
+        members.push("crates/foo");
+        write_manifest(root, "crates/foo/Cargo.toml", cargo_manifest("foo", "0.1.0"));
+        fs::write(root.join("crates/foo/lib.rs"), "\n").unwrap();
+    }
+    if lookalikes >= 2 {
+        write_manifest(root, "py/foo/pyproject.toml", pypi_manifest("foo", "0.1.0"));
+    }
+    let members = members
+        .iter()
+        .map(|m| format!("\"{m}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    fs::write(
+        root.join("Cargo.toml"),
+        format!("[workspace]\nmembers = [{members}]\nresolver = \"2\"\n"),
+    )
+    .unwrap();
+    commit(root, "add a cargo owner and lookalikes");
+    run_ok(root, &["status"]);
+    add_changeset(root, "second", "owner", "patch");
+
+    run_ok(root, &["version", "--no-refresh-lockfiles"]);
+    let pre: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(root.join(".changeset/pre.json")).unwrap()).unwrap();
+    let npm: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(root.join("packages/foo/package.json")).unwrap()).unwrap();
+    (
+        pre["initialVersions"].clone(),
+        npm["version"].as_str().unwrap().to_owned(),
+    )
+}
+
+#[test]
+fn a_bare_baseline_follows_its_npm_owner_beside_lookalikes() {
+    let expected = npm_foo_turned_owner_after_pre("npm/foo", 2);
+    assert_eq!(expected.1, "1.0.1-beta.1");
+    for lookalikes in 0..=2 {
+        assert_eq!(
+            npm_foo_turned_owner_after_pre("foo", lookalikes),
+            expected,
+            "{lookalikes} lookalikes"
+        );
+    }
+
+    // Before `pre.json` is committed, the package whose display id wrote the bare key keeps it.
+    let dir = empty_repo();
+    let root = dir.path();
+    write_manifest(root, "crates/foo/Cargo.toml", cargo_manifest("foo", "1.0.0"));
+    write_manifest(root, "packages/bar/Cargo.toml", cargo_manifest("owner", "1.0.0"));
+    write_manifest(root, "packages/bar/package.json", npm_manifest("foo", "1.0.0"));
+    for dir in ["crates/foo", "packages/bar"] {
+        fs::write(root.join(dir).join("lib.rs"), "\n").unwrap();
+    }
+    fs::write(
+        root.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"crates/foo\", \"packages/bar\"]\nresolver = \"2\"\n",
+    )
+    .unwrap();
+    commit(root, "cargo foo beside owner with an npm foo");
+    run_ok(root, &["pre", "enter", "beta"]);
+    fs::write(
+        root.join(".changeset/first.md"),
+        "---\n\"cargo/foo\": patch\n---\n\nChange.\n",
+    )
+    .unwrap();
+    run_ok(root, &["version", "--no-refresh-lockfiles"]);
+    assert_eq!(cargo_foo_version(root), "1.0.1-beta.0");
+}
