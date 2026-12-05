@@ -36,6 +36,8 @@ fn release_pending_json_carries_the_keys_the_workflow_reads() {
 fn release_pending_json_is_an_empty_list_when_every_release_finished() {
     let (dir, _) = release_commit_fixture();
     git(dir.path(), &["tag", "-a", "-m", "release", "core-crate@0.2.0"]);
+    // With no GitHub repository there is no GitHub release to check, so the tag finishes the release.
+    git(dir.path(), &["remote", "remove", "origin"]);
     let out = callisto(dir.path(), &["release", "pending"]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();

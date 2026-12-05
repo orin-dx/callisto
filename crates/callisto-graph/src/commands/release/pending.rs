@@ -51,17 +51,10 @@ pub fn pending_releases<R: CommandRunner, D: DependencyResolver>(
     }
 
     let tags = workspace.tags()?;
+    // No GitHub repository means no GitHub release to check; failing to read `origin` is an error, not that.
     let forge = workspace
-        .config
-        .product_release
-        .as_ref()
-        .and_then(|_| {
-            workspace
-                .forge_repository_for(GitRemoteRequirement::OptionalForPreview)
-                .ok()
-                .flatten()
-        })
-        .map(|repository| format!("{}/{}", repository.owner(), repository.repo()));
+        .forge_repository_for(GitRemoteRequirement::OptionalForPreview)?
+        .map(|repository| repository.as_slug());
     let context = ProviderContext::new(&workspace.root, workspace.runner, None);
 
     let mut pending = Vec::new();
