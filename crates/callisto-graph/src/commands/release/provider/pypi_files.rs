@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use callisto_model::{is_pypi_sdist, is_pypi_wheel, pypi_dist_belongs_to, CommandError, Version};
 
+use crate::commands::release_artifacts::check_artifact_bytes;
 use crate::error::GraphError;
 
 /// One file entry of a PEP 691 JSON simple-index response: only the fields the release path reads.
@@ -41,6 +42,7 @@ pub(super) struct BuiltFile {
     pub(super) filename: String,
     pub(super) path: PathBuf,
     pub(super) sha256: String,
+    pub(super) byte_length: u64,
 }
 
 /// The files of one release. A built set owns the temporary directory holding them; a sealed set points into the
@@ -61,13 +63,6 @@ fn io_error(error: std::io::Error) -> GraphError {
     })
 }
 
-/// Hex SHA-256 of `path`, streamed so a large wheel is never held in memory.
-fn file_sha256(path: &Path) -> Result<String, GraphError> {
-    let file = std::fs::File::open(path).map_err(io_error)?;
-    let (digest, _) = callisto_model::ArtifactDigest::from_reader(file).map_err(io_error)?;
-    Ok(digest.as_str().to_owned())
-}
-
 /// Every wheel and sdist of `package_name` at `version` directly in `dir`, with its digest, by filename.
 fn inventory(dir: &Path, package_name: &str, version: &Version) -> Result<Vec<BuiltFile>, GraphError> {
     let mut files = Vec::new();
@@ -79,8 +74,14 @@ fn inventory(dir: &Path, package_name: &str, version: &Version) -> Result<Vec<Bu
         if !pypi_dist_belongs_to(&filename, package_name, version) {
             continue;
         }
-        let sha256 = file_sha256(&path)?;
-        files.push(BuiltFile { filename, path, sha256 });
+        let file = std::fs::File::open(&path).map_err(io_error)?;
+        let (digest, byte_length) = callisto_model::ArtifactDigest::from_reader(file).map_err(io_error)?;
+        files.push(BuiltFile {
+            filename,
+            path,
+            sha256: digest.as_str().to_owned(),
+            byte_length,
+        });
     }
     files.sort_by(|left, right| left.filename.cmp(&right.filename));
     for (present, missing) in [
@@ -138,15 +139,9 @@ impl BuiltSet {
         if !self.sealed {
             return Ok(());
         }
-        for file in files {
-            let metadata = std::fs::symlink_metadata(&file.path).map_err(io_error)?;
-            if !metadata.is_file() || file_sha256(&file.path)? != file.sha256 {
-                return Err(GraphError::ArtifactBytesMismatch {
-                    path: file.path.clone(),
-                });
-            }
-        }
-        Ok(())
+        files
+            .iter()
+            .try_for_each(|file| check_artifact_bytes(&file.path, &file.sha256, file.byte_length))
     }
 
     pub(super) fn mark_uploaded(&self, files: &[&BuiltFile]) {
@@ -175,17 +170,13 @@ pub(crate) fn seal_distributions(
             .expect("a Python publish listed from the intent is in the intent");
         let files = inventory(dir, package.name(), &version)?
             .into_iter()
-            .map(|file| {
-                let byte_length = std::fs::metadata(&file.path).map_err(io_error)?.len();
-                let digest = callisto_model::ArtifactDigest::parse(&file.sha256)
-                    .expect("a SHA-256 hex digest is a canonical artifact digest");
-                Ok(callisto_model::DistributionFileV1 {
-                    filename: file.filename,
-                    digest,
-                    byte_length,
-                })
+            .map(|file| callisto_model::DistributionFileV1 {
+                digest: callisto_model::ArtifactDigest::parse(&file.sha256)
+                    .expect("a SHA-256 hex digest is a canonical artifact digest"),
+                filename: file.filename,
+                byte_length: file.byte_length,
             })
-            .collect::<Result<Vec<_>, GraphError>>()?;
+            .collect();
         sets.push(callisto_model::DistributionSetV1 {
             package: package.clone(),
             version: rendered,

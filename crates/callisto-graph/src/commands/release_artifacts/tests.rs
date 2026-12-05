@@ -353,3 +353,100 @@ fn rejects_symlink_artifacts_without_attestation_lookup() {
     ));
     assert!(runner.calls.lock().unwrap().is_empty());
 }
+
+/// A fake `gh` whose draft release holds no asset and that records every upload.
+#[derive(Default)]
+struct UploadRecordingGh {
+    uploads: std::sync::Mutex<usize>,
+}
+
+impl CommandRunner for UploadRecordingGh {
+    fn run(&self, _program: &str, args: &[&str], _cwd: &Path) -> Result<CommandOutput, CommandError> {
+        let stdout = if args.first() == Some(&"attestation") {
+            String::new()
+        } else if args.starts_with(&["release", "upload"]) {
+            *self.uploads.lock().unwrap() += 1;
+            String::new()
+        } else if args.contains(&"graphql") {
+            "HTTP/2 200 OK\n\n{\"data\":{\"repository\":{\"release\":{\"databaseId\":1}}}}".to_owned()
+        } else {
+            let release = serde_json::json!({
+                "id": 1, "tag_name": "package@1.0.0", "prerelease": false, "draft": true, "assets": [],
+            });
+            format!("HTTP/2 200 OK\n\n{release}")
+        };
+        Ok(CommandOutput {
+            exit_code: Some(0),
+            stdout,
+            stderr: String::new(),
+        })
+    }
+
+    fn run_with_stdin(
+        &self,
+        program: &str,
+        args: &[&str],
+        cwd: &Path,
+        _stdin: &[u8],
+    ) -> Result<CommandOutput, CommandError> {
+        self.run(program, args, cwd)
+    }
+}
+
+#[test]
+fn an_artifact_changed_after_verification_never_reaches_upload() {
+    use crate::commands::release::provider::{
+        provider_for, ArtifactUploadOperation, EffectAuthorization, PreparedOperation, ProviderContext,
+        ProviderRequest, ReleasePreflight,
+    };
+    let dir = tempdir().unwrap();
+    let original = b"verified-original";
+    fs::write(dir.path().join("app.tar.gz"), original).unwrap();
+    let slot = slot("app.tar.gz");
+    let intent = intent_with_slot(slot.clone());
+    let manifest = manifest_for(&intent, ArtifactDigest::from_bytes(original), original.len() as u64);
+    let runner = UploadRecordingGh::default();
+    let verified = verify_artifact_manifest(&intent, &manifest, dir.path(), &runner).unwrap();
+    fs::write(dir.path().join("app.tar.gz"), b"changed-after-verification").unwrap();
+
+    let operation = PreparedOperation::ArtifactUpload(ArtifactUploadOperation {
+        slot,
+        tag: callisto_model::TagName::parse("package@1.0.0").unwrap(),
+        prerelease: false,
+    });
+    let context = ProviderContext::new(dir.path(), &runner, None);
+    let request = ProviderRequest {
+        id: intent.operations()[0].id(),
+        operation: &operation,
+        artifacts: Some(&verified),
+    };
+    let provider = provider_for(&operation);
+    let ReleasePreflight::Proceed { proof } = provider.preflight(&context, &request).unwrap() else {
+        panic!("the fixture release holds no asset yet");
+    };
+    let permit = callisto_model::ApplyPermit::granted_unless_dry_run(false).unwrap();
+    let result = provider.publish(
+        &context,
+        &request,
+        &EffectAuthorization {
+            permit: &permit,
+            proof: &proof,
+        },
+    );
+
+    assert!(
+        matches!(result, Err(GraphError::ArtifactBytesMismatch { .. })),
+        "{result:?}"
+    );
+    assert_eq!(*runner.uploads.lock().unwrap(), 0);
+}
+
+#[test]
+fn an_unreadable_artifact_is_reported_as_a_read_failure_not_changed_bytes() {
+    let dir = tempdir().unwrap();
+    let missing = dir.path().join("gone.tar.gz");
+
+    let result = check_artifact_bytes(&missing, ArtifactDigest::from_bytes(b"x").as_str(), 1);
+
+    assert!(matches!(result, Err(GraphError::ArtifactRead { .. })), "{result:?}");
+}

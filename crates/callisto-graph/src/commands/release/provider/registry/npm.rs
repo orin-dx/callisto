@@ -206,7 +206,7 @@ impl RegistryEcosystem for NpmRegistry {
                         missing: "sealed npm tarball",
                     });
                 };
-                recheck_sealed_file(&sealed)?;
+                check_artifact_bytes(&sealed.path, &sealed.sha256, sealed.byte_length)?;
                 sealed.path
             }
             None if context.route() == PublishRoute::Ci => {
@@ -305,20 +305,5 @@ impl NpmRegistry {
         let target = outdir.join(&expected);
         std::fs::rename(packed, &target).map_err(io)?;
         Ok(target)
-    }
-}
-
-/// Re-hashes a sealed file just before it is uploaded: a file changed after verification must not reach the registry.
-fn recheck_sealed_file(file: &SealedFile) -> Result<(), GraphError> {
-    let unchanged = std::fs::symlink_metadata(&file.path).is_ok_and(|metadata| metadata.is_file())
-        && std::fs::File::open(&file.path)
-            .and_then(callisto_model::ArtifactDigest::from_reader)
-            .is_ok_and(|(digest, _)| digest.as_str() == file.sha256);
-    if unchanged {
-        Ok(())
-    } else {
-        Err(GraphError::ArtifactBytesMismatch {
-            path: file.path.clone(),
-        })
     }
 }

@@ -245,6 +245,7 @@ impl PypiRegistry {
                             filename: file.filename,
                             path: file.path,
                             sha256: file.sha256,
+                            byte_length: file.byte_length,
                         })
                         .collect(),
                     &operation.package_name,

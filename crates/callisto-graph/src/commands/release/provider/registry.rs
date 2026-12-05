@@ -22,7 +22,7 @@ use super::{
     preflight_from_observation, wrong_role, EffectAuthorization, PreparedOperation, ProviderContext, ProviderRequest,
     PublishRoute, RegistryPublishOperation, ReleasePreflight, ReleaseProvider, VerifiedArtifactManifest,
 };
-use crate::commands::release_artifacts::SealedFile;
+use crate::commands::release_artifacts::check_artifact_bytes;
 
 pub(crate) struct RegistryProvider;
 
