@@ -245,3 +245,48 @@ fn a_tagged_release_whose_github_release_is_published_is_finished() {
     };
     assert!(github_release_gaps(&forge).is_empty());
 }
+
+const CRATES_ONLY: &str = "[[package]]\nmatch = \"cargo/release-fixture\"\npublish-to = [\"crates-io\"]\n";
+const WITH_GITHUB: &str =
+    "[[package]]\nmatch = \"cargo/release-fixture\"\npublish-to = [\"crates-io\", \"github-release\"]\n";
+
+/// Tags a release made under `source_config`, then commits `later_config`, and lists what is pending with no GitHub
+/// release published.
+fn pending_after_config_change(source_config: &str, later_config: &str) -> (CommitSha, Vec<PendingRelease>) {
+    let (dir, _) = fixture();
+    let root = dir.path();
+    std::fs::write(root.join("callisto.toml"), source_config).unwrap();
+    let commit = release_commit(root, "1.0.0");
+    tag(root, "1.0.0");
+    std::fs::write(root.join("callisto.toml"), later_config).unwrap();
+    git(root, &["commit", "-q", "-a", "-m", "configure later releases"]);
+    let forge = Forge {
+        graphql: fixtures::GITHUB_GRAPHQL_RELEASE_ABSENT,
+        rest: None,
+    };
+    let workspace = Workspace::load(root.to_path_buf(), &IgnoreWalkLocator::new(root), &forge).unwrap();
+    (
+        commit,
+        pending_releases(&workspace, Path::new(DECISION), 10, None).unwrap(),
+    )
+}
+
+#[test]
+fn a_github_release_target_added_later_does_not_reopen_a_finished_release() {
+    let (_, found) = pending_after_config_change(CRATES_ONLY, WITH_GITHUB);
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
+fn a_release_whose_source_required_a_github_release_stays_pending_after_the_target_is_removed() {
+    let (commit, found) = pending_after_config_change(WITH_GITHUB, CRATES_ONLY);
+    assert_eq!(sources(&found), [&commit]);
+    assert_eq!(found[0].missing, ["published GitHub release for release-fixture@1.0.0"]);
+}
+
+#[test]
+fn a_tag_template_changed_later_does_not_reopen_a_finished_release() {
+    let later = format!("{CRATES_ONLY}tag-template = \"v{{version}}\"\n");
+    let (_, found) = pending_after_config_change(CRATES_ONLY, &later);
+    assert!(found.is_empty(), "{found:?}");
+}

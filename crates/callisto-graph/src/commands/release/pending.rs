@@ -2,8 +2,8 @@
 //!
 //! A release publishes to the registries first, creates a package's tag only after they confirm, and publishes its
 //! GitHub release last. So a release is finished exactly when every package in its committed decision has its tag and
-//! every package released to GitHub has a published release. Both are cheap to read, which lets this look at old
-//! release commits without planning from them.
+//! every package its release commit released to GitHub has a published release. Both are cheap to read, which lets
+//! this look at old release commits without planning from them.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -17,7 +17,9 @@ use super::github::{github_release_for_tag, GitHubReleaseLookup};
 use super::provider::ProviderContext;
 use super::GitRemoteRequirement;
 use crate::commands::release_decision::{tag_of_version, ReleaseOwners};
-use crate::{DependencyResolver, GraphError, TagIndex, Workspace};
+use crate::{DependencyResolver, GraphError, IgnoreWalkLocator, ManifestWalkResolver, Workspace};
+
+const CONFIG: &str = "callisto.toml";
 
 /// A merged release the committed decision describes that has not finished.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,8 +34,8 @@ pub struct PendingRelease {
 /// The unfinished releases among the last `limit` commits on HEAD's first-parent line that wrote the decision at
 /// `decision_path`, oldest first. Scanning newest to oldest stops at the first finished release, since releases are
 /// sequential and anything older was released before it. With `from`, only that release commit and newer ones count.
-pub fn pending_releases<R: CommandRunner, D: DependencyResolver>(
-    workspace: &Workspace<'_, R, D>,
+pub fn pending_releases<'a, R: CommandRunner, D: DependencyResolver>(
+    workspace: &Workspace<'a, R, D>,
     decision_path: &Path,
     limit: usize,
     from: Option<&CommitSha>,
@@ -50,7 +52,10 @@ pub fn pending_releases<R: CommandRunner, D: DependencyResolver>(
         commits.truncate(at + 1);
     }
 
-    let tags = workspace.tags()?;
+    // Unreadable means the source's config is loaded instead, which costs only time.
+    let current_config = callisto_model::strict_fs::read_optional(&workspace.root.join(CONFIG))
+        .ok()
+        .flatten();
     // No GitHub repository means no GitHub release to check; failing to read `origin` is an error, not that.
     let forge = workspace
         .forge_repository_for(GitRemoteRequirement::OptionalForPreview)?
@@ -70,7 +75,14 @@ pub fn pending_releases<R: CommandRunner, D: DependencyResolver>(
             message: error.to_string(),
         };
         let released: ReleasedEntries = serde_json::from_str(&text).map_err(decode_error)?;
-        let missing = release_gaps(workspace, &context, tags, forge.as_deref(), &released.entries);
+        let source_config = git.read_at(&commit, Path::new(CONFIG))?;
+        let configured = (source_config != current_config)
+            .then(|| source_workspace(workspace, source_config.as_deref()))
+            .flatten();
+        let missing = match &configured {
+            Some(source) => release_gaps(workspace, source, &context, forge.as_deref(), &released.entries)?,
+            None => release_gaps(workspace, workspace, &context, forge.as_deref(), &released.entries)?,
+        };
         if missing.is_empty() {
             break;
         }
@@ -96,17 +108,34 @@ struct ReleasedEntries {
     entries: Vec<ReleaseDecisionEntry>,
 }
 
-/// What the release of `entries` should have produced and has not.
-fn release_gaps<R: CommandRunner, D: DependencyResolver>(
-    workspace: &Workspace<'_, R, D>,
+/// The workspace as a release commit's `callisto.toml` configured it, since its release produces what that config
+/// asked for. `None` when this build cannot apply that config, so the current one answers.
+fn source_workspace<'a, R: CommandRunner, D: DependencyResolver>(
+    workspace: &Workspace<'a, R, D>,
+    config: Option<&str>,
+) -> Option<Workspace<'a, R, ManifestWalkResolver>> {
+    let root = &workspace.root;
+    let config = crate::config::resolve::load_text(root, config).ok()?;
+    let source =
+        Workspace::load_with_config(root.clone(), config, &IgnoreWalkLocator::new(root), workspace.runner).ok()?;
+    source.tags().ok()?;
+    Some(source)
+}
+
+/// What the release of `entries` should have produced and has not: `current` decides which packages can still be
+/// released, and `source`, configured as their release commit was, what each had to produce.
+fn release_gaps<R: CommandRunner, D: DependencyResolver, S: DependencyResolver>(
+    current: &Workspace<'_, R, D>,
+    source: &Workspace<'_, R, S>,
     context: &ProviderContext<'_>,
-    tags: &TagIndex,
     forge: Option<&str>,
     entries: &[ReleaseDecisionEntry],
-) -> Vec<String> {
+) -> Result<Vec<String>, GraphError> {
     let mut gaps = Vec::new();
     let mut seen = BTreeSet::new();
-    let owners = ReleaseOwners::of(workspace);
+    let tags = source.tags()?;
+    let owners = ReleaseOwners::of(current);
+    let required = ReleaseOwners::of(source);
     for entry in entries {
         // A package that is gone, or published nowhere, cannot be released now.
         let Some(package) = owners.get(&entry.package) else {
@@ -115,6 +144,7 @@ fn release_gaps<R: CommandRunner, D: DependencyResolver>(
         if !package.is_release_point() {
             continue;
         }
+        let package = required.get(&entry.package).unwrap_or(package);
         let expected = tags.template(&package.id).render(&entry.target_version).to_string();
         // A package with several identities has one tag.
         if !seen.insert(expected.clone()) {
@@ -126,12 +156,12 @@ fn release_gaps<R: CommandRunner, D: DependencyResolver>(
         };
         if package.publish_to.contains(&PublishTarget::GitHubRelease)
             && let (Some(repository), Ok(name)) = (forge, TagName::parse(&tag))
-            && !release_is_published(workspace, context, repository, &name)
+            && !release_is_published(current, context, repository, &name)
         {
             gaps.push(format!("published GitHub release for {tag}"));
         }
     }
-    gaps
+    Ok(gaps)
 }
 
 /// A release that cannot be read counts as not published, so the release is rerun: that adopts what already landed.

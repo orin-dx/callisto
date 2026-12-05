@@ -467,10 +467,14 @@ pub fn load(root: &Path) -> Result<ResolvedConfig, ConfigError> {
         path: callisto_toml.clone(),
         message: e.to_string(),
     })?;
-    let raw = if let Some(content) = content {
-        parse_raw(&callisto_toml, &content)?
-    } else {
-        RawConfig::default()
+    load_text(root, content.as_deref())
+}
+
+/// [`load`] for `callisto.toml` text read elsewhere, such as from a commit; `None` means the file is absent.
+pub(crate) fn load_text(root: &Path, content: Option<&str>) -> Result<ResolvedConfig, ConfigError> {
+    let raw = match content {
+        Some(content) => parse_raw(&root.join("callisto.toml"), content)?,
+        None => RawConfig::default(),
     };
     resolve(root, raw)
 }
