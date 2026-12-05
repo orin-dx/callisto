@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn parses_valid_tag_template() {
     let tmpl = TagTemplate::parse("v{version}").unwrap();
-    assert_eq!(tmpl.glob(), "v*");
+    assert_eq!(tmpl.prefix(), "v");
 
     let ver = Version::parse("1.2.3", VersionGrammar::SemVer).unwrap();
     assert_eq!(tmpl.render(&ver).as_str(), "v1.2.3");

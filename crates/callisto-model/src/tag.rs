@@ -85,8 +85,9 @@ impl TagTemplate {
         TagName::new_unchecked(format!("{}{}{}", self.prefix, version.render(), self.suffix))
     }
 
-    pub fn glob(&self) -> String {
-        format!("{}*{}", self.prefix, self.suffix)
+    /// The literal text before `{version}`, which every tag the template renders begins with.
+    pub fn prefix(&self) -> &str {
+        &self.prefix
     }
 
     pub fn extract_version_str<'a>(&self, tag: &'a str) -> Option<&'a str> {

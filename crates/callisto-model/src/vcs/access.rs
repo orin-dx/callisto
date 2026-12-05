@@ -574,12 +574,6 @@ impl GitAccess<'_> {
         Ok(touches)
     }
 
-    /// Lists tag names, optionally filtered by `glob` (a [`globset::Glob`]
-    /// pattern; `None` matches every tag).
-    ///
-    /// Always fetches the full tag list and filters locally with the same
-    /// `globset` matcher `callisto-graph`'s `tags::matching_tags` uses, never
-    /// `git tag --list <pattern>`'s different glob dialect.
     /// Whether the repository holds its whole history. A shallow clone does not, and a failing answer is not "yes".
     pub fn has_full_history(&self) -> Result<bool, VcsError> {
         let shallow = self
@@ -598,6 +592,8 @@ impl GitAccess<'_> {
         }
     }
 
+    /// Lists tag names, optionally filtered by `glob` (a [`globset::Glob`] pattern; `None` matches every tag), never
+    /// `git tag --list <pattern>`'s different glob dialect.
     pub fn list_tags(&self, glob: Option<&str>) -> Result<Vec<TagName>, VcsError> {
         let output = GitStdout::of(self.runner.run("git", &["tag", "--list"], &self.root)?)
             .map_err(|output| probe_failed(&["tag", "--list"], &self.root, &output))?;

@@ -139,13 +139,8 @@ impl From<VcsError> for CommitWalkError {
 /// there is exactly one definition of a commit's shape in the workspace.
 pub type GitCommit = CommitRecord;
 
-/// Compiles `pattern` into a [`globset::GlobMatcher`], surfacing a malformed
-/// pattern as [`VcsError::InvalidGlob`] rather than letting it silently
-/// disable filtering -- which would match every tag, a real correctness
-/// risk for release tagging (a malformed tag template could make "last tag"
-/// resolution pick an unrelated package's tag). Shared by
-/// [`GitAccess::list_tags`] and `callisto-graph`'s `tags::matching_tags`, so
-/// both filter tag names with identical semantics.
+/// Compiles `pattern` into a [`globset::GlobMatcher`], surfacing a malformed pattern as [`VcsError::InvalidGlob`]
+/// rather than silently matching every tag.
 pub fn compile_tag_glob(pattern: &str) -> Result<globset::GlobMatcher, VcsError> {
     globset::Glob::new(pattern)
         .map(|g| g.compile_matcher())

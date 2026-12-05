@@ -185,10 +185,8 @@ fn test_tag_index_build_batches_tag_fetch_across_packages() {
     );
 }
 
-/// Spec: `matching_tags` selects exactly what the template's `globset`
-/// glob matches.
 #[test]
-fn test_matching_tags_mirrors_globset_semantics() {
+fn candidates_are_the_tags_beginning_with_the_literal_prefix() {
     let all = vec![
         "pkg-a@1.0.0".to_string(),
         "pkg-ab@1.0.0".to_string(),
@@ -196,60 +194,10 @@ fn test_matching_tags_mirrors_globset_semantics() {
         "other".to_string(),
     ];
     let tmpl = TagTemplate::parse("pkg-a@{version}").unwrap();
-    let matched = matching_tags(&SortedTags::new(&all), &tmpl).unwrap();
-    assert_eq!(matched, vec!["pkg-a@1.0.0", "pkg-a@2.0.0-beta"]);
-}
-
-/// Spec: a `TagTemplate` whose glob fails to compile must make
-/// `matching_tags` return `Err`, not silently disable filtering and
-/// match every tag in the repo. `TagTemplate::parse` only rejects
-/// `*`/`?`/`[`/`]` in literal text -- it does not reject unbalanced
-/// `{`/`}`, so a template like `pkg-a@{version}{oops` parses
-/// successfully but renders the glob `pkg-a@*{oops`, which `globset`
-/// cannot compile (unclosed alternate group). This is a real
-/// correctness risk for release tagging: silently matching every tag
-/// could make "last tag" resolution pick an unrelated package's tag.
-#[test]
-fn test_matching_tags_rejects_malformed_glob_instead_of_matching_everything() {
-    let all = vec![
-        "pkg-a@1.0.0".to_string(),
-        "totally-unrelated-tag".to_string(),
-        "another-unrelated-tag".to_string(),
-    ];
-    let tmpl = TagTemplate::parse("pkg-a@{version}{oops").unwrap();
-    // Sanity-check the premise: this template's glob really is
-    // uncompilable.
-    assert!(globset::Glob::new(&tmpl.glob()).is_err());
-
-    let result = matching_tags(&SortedTags::new(&all), &tmpl);
-
-    assert!(
-        matches!(
-            result,
-            Err(GraphError::Vcs(callisto_model::vcs::VcsError::InvalidGlob { .. }))
-        ),
-        "malformed glob must be surfaced as Err, not silently match every tag; got {result:?}"
+    assert_eq!(
+        SortedTags::new(&all).candidates(&tmpl),
+        ["pkg-a@1.0.0", "pkg-a@2.0.0-beta"]
     );
-}
-
-/// Spec: the malformed-glob error must propagate all the way up through
-/// `TagIndex::build`, not just the internal `matching_tags` helper.
-/// A malformed glob in a package's tag template propagates out of `TagIndex::build` as an error.
-#[test]
-fn test_tag_index_build_propagates_malformed_glob_error() {
-    let dir = non_repo_dir();
-    let runner = FakeGitTagRunner::new(vec!["pkg-a@1.0.0".to_string()]);
-    let mut pkg = make_pkg("pkg-a");
-    pkg.tag_template = Some(TagTemplate::parse("pkg-a@{version}{oops").unwrap());
-    let graph = FixedGraph { pkgs: vec![pkg] };
-    let cfg = crate::config::load(dir.path()).unwrap();
-    let git = GitAccess::new(dir.path(), &runner);
-
-    match TagIndex::build(&git, &graph, &Default::default(), &cfg) {
-        Err(GraphError::Vcs(callisto_model::vcs::VcsError::InvalidGlob { .. })) => {}
-        Err(other) => panic!("expected InvalidGlob, got a different GraphError: {other:?}"),
-        Ok(_) => panic!("TagIndex::build must propagate the malformed-glob error, got Ok"),
-    }
 }
 
 #[test]
@@ -411,8 +359,6 @@ fn tag_index_default_template_matches_tag_template_default_for() {
         "TagIndex::build's default template must match TagTemplate::default_for exactly"
     );
 }
-
-// The glob-compile-count test lives in `tests/tag_glob_cache_count_test.rs`: the counter is process-global and would race here.
 
 /// Spec: when the `CommandRunner` returns `Err`, `TagIndex::build` must
 /// propagate that error up
