@@ -163,6 +163,43 @@ fn a_workspace_below_the_repository_root_sees_committed_changes() {
     assert!(result[&id("pkg-a")]);
 }
 
+/// `git cat-file --batch-check` reads one object per line, so a tagged package under a directory with a line feed is
+/// refused the way `version` refuses it.
+#[test]
+fn a_tagged_package_under_a_line_feed_directory_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    init_repo(root);
+    commit(root, "odd\ndir/Cargo.toml", "[package]\n", "chore: init");
+    run_git(root, &["tag", "-a", "-m", "release", "pkg-a@1.0.0"]);
+    let mut pkg = make_pkg("pkg-a");
+    pkg.manifests = vec![ManifestDecl::new(
+        "odd\ndir/Cargo.toml",
+        ManifestRole::Canonical,
+        ManifestFormat::CargoToml,
+    )
+    .unwrap()];
+    let graph = FixedGraph {
+        pkgs: vec![pkg.clone()],
+    };
+    let cfg = crate::config::load(root).unwrap();
+    let git = GitAccess::new(root, &GitRunner);
+    let tags = TagIndex::build(&git, &graph, &Default::default(), &cfg).unwrap();
+
+    let error = changed_since_last_tag(&[&pkg], &tags, &git).unwrap_err();
+
+    assert!(
+        matches!(
+            error,
+            GraphError::ReleaseCommand {
+                failure: crate::error::CommandFailure::MalformedOutput { .. },
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+}
+
 #[test]
 fn an_uncommitted_change_counts_as_changed() {
     let dir = tagged_repo();

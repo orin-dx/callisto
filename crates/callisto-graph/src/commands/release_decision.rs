@@ -815,11 +815,11 @@ fn git_file<R: CommandRunner>(
 }
 
 /// `rev:./path`: git resolves a bare `rev:path` from the repository top, not the workspace directory.
-pub(super) fn object_at(rev: &str, path: &str) -> String {
+pub(crate) fn object_at(rev: &str, path: &str) -> String {
     format!("{rev}:./{path}")
 }
 
-pub(super) fn normalized_git_path(path: &std::path::Path) -> Result<String, GraphError> {
+pub(crate) fn normalized_git_path(path: &std::path::Path) -> Result<String, GraphError> {
     let path = callisto_model::workspace_relative(path)?;
     let path = path.to_string_lossy().into_owned();
     if path.contains(['\0', '\n', '\r']) {

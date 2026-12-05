@@ -5,6 +5,7 @@ use callisto_model::vcs::{GitAccess, GitStdout, VcsError};
 use callisto_model::{Package, PackageId};
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 
+use crate::commands::release_decision::{normalized_git_path, object_at};
 use crate::config::GroupTable;
 use crate::error::GraphError;
 use crate::tags::TagIndex;
@@ -118,14 +119,9 @@ pub fn changed_since_last_tag(
             continue;
         };
         for directory in directories {
-            // `./` anchors the path at the working directory; a bare `rev:path` resolves from the repository top.
-            let directory = if directory.as_path() == Path::new(".") {
-                "./".to_owned()
-            } else {
-                format!("./{}", directory.to_string_lossy())
-            };
-            objects.push(format!("{}:{directory}", commit.as_str()));
-            objects.push(format!("HEAD:{directory}"));
+            let directory = normalized_git_path(directory)?;
+            objects.push(object_at(commit.as_str(), &directory));
+            objects.push(object_at("HEAD", &directory));
             pair_owners.push(index);
         }
     }
