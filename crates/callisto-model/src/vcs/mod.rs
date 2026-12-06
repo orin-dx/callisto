@@ -174,9 +174,9 @@ impl CommitWalker for GitAccess<'_> {
     fn commits_since(
         &self,
         since_ref: Option<&str>,
-        pathspecs: &[PathBuf],
-    ) -> Result<Vec<CommitRecord>, CommitWalkError> {
-        GitAccess::commits_since(self, since_ref, pathspecs).map_err(Into::into)
+        path_sets: &[&[PathBuf]],
+    ) -> Result<Vec<Vec<CommitRecord>>, CommitWalkError> {
+        GitAccess::commits_since(self, since_ref, path_sets).map_err(Into::into)
     }
 }
 

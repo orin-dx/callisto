@@ -11,8 +11,8 @@ pub enum InferenceWindow {
 }
 
 /// Fetches commits reachable from `HEAD` (down to `window`'s lower bound,
-/// exclusive), scoped to those touching at least one of `pathspecs`, and
-/// parses each one as a conventional commit.
+/// exclusive) once per path set, keeping for each set those touching at
+/// least one of its paths, and parses each one as a conventional commit.
 ///
 /// Sourcing the history is entirely `walker`'s business. This crate names
 /// only the Layer 1 [`CommitWalker`] contract, so it links against no VCS
@@ -20,23 +20,28 @@ pub enum InferenceWindow {
 pub fn fetch_commits(
     walker: &dyn CommitWalker,
     window: &InferenceWindow,
-    pathspecs: &[PathBuf],
-) -> Result<Vec<ParsedCommit>, ConventionalError> {
+    path_sets: &[&[PathBuf]],
+) -> Result<Vec<Vec<ParsedCommit>>, ConventionalError> {
     let since_ref = match window {
         InferenceWindow::SinceCommit(sha) => Some(sha.as_str().to_string()),
         InferenceWindow::FullHistory => None,
     };
 
-    let commits = walker.commits_since(since_ref.as_deref(), pathspecs)?;
+    let by_set = walker.commits_since(since_ref.as_deref(), path_sets)?;
 
-    Ok(commits
+    Ok(by_set
         .into_iter()
-        .map(|c| {
-            let message = match c.body {
-                Some(body) => format!("{}\n\n{}", c.summary, body),
-                None => c.summary,
-            };
-            parse_commit(c.sha, &message)
+        .map(|commits| {
+            commits
+                .into_iter()
+                .map(|c| {
+                    let message = match c.body {
+                        Some(body) => format!("{}\n\n{}", c.summary, body),
+                        None => c.summary,
+                    };
+                    parse_commit(c.sha, &message)
+                })
+                .collect()
         })
         .collect())
 }

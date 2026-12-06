@@ -9,14 +9,14 @@ fn test_commit_walker_is_object_safe() {
         fn commits_since(
             &self,
             _since_ref: Option<&str>,
-            _pathspecs: &[PathBuf],
-        ) -> Result<Vec<CommitRecord>, CommitWalkError> {
+            _path_sets: &[&[PathBuf]],
+        ) -> Result<Vec<Vec<CommitRecord>>, CommitWalkError> {
             Ok(Vec::new())
         }
     }
 
     let walker: &dyn CommitWalker = &Empty;
-    assert!(walker.commits_since(None, &[]).unwrap().is_empty());
+    assert!(walker.commits_since(None, &[&[]]).unwrap().is_empty());
 }
 
 /// Spec: a `CommandError` converts into `CommitWalkError` transparently,

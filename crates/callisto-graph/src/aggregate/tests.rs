@@ -241,12 +241,11 @@ struct RecordingInference {
 impl SeverityInference for RecordingInference {
     fn infer(
         &self,
-        _pkg: &Package,
         _git: &GitAccess<'_>,
-        window: InferenceWindowSpec<'_>,
-    ) -> Result<Option<InferenceOutcome>, GraphError> {
-        *self.captured_since.lock().unwrap() = window.since.clone();
-        Ok(None)
+        windows: &[InferenceWindowSpec],
+    ) -> Result<Vec<Option<InferenceOutcome>>, GraphError> {
+        *self.captured_since.lock().unwrap() = windows[0].since.clone();
+        Ok(vec![None; windows.len()])
     }
 }
 
@@ -342,12 +341,11 @@ struct RecordingPathspecsInference {
 impl SeverityInference for RecordingPathspecsInference {
     fn infer(
         &self,
-        _pkg: &Package,
         _git: &GitAccess<'_>,
-        window: InferenceWindowSpec<'_>,
-    ) -> Result<Option<InferenceOutcome>, GraphError> {
-        *self.captured_pathspecs.lock().unwrap() = window.pathspecs.to_vec();
-        Ok(None)
+        windows: &[InferenceWindowSpec],
+    ) -> Result<Vec<Option<InferenceOutcome>>, GraphError> {
+        *self.captured_pathspecs.lock().unwrap() = windows[0].pathspecs.clone();
+        Ok(vec![None; windows.len()])
     }
 }
 
@@ -420,16 +418,16 @@ struct FixedCommitsInference {
 impl SeverityInference for FixedCommitsInference {
     fn infer(
         &self,
-        _pkg: &Package,
         _git: &GitAccess<'_>,
-        _window: InferenceWindowSpec<'_>,
-    ) -> Result<Option<InferenceOutcome>, GraphError> {
-        Ok(Some(InferenceOutcome {
+        windows: &[InferenceWindowSpec],
+    ) -> Result<Vec<Option<InferenceOutcome>>, GraphError> {
+        let outcome = InferenceOutcome {
             severity: Severity::Minor,
             commit_count: self.commits.len(),
             remapped: false,
             commits: self.commits.clone(),
-        }))
+        };
+        Ok(vec![Some(outcome); windows.len()])
     }
 }
 
@@ -499,12 +497,11 @@ struct CountingInference {
 impl SeverityInference for CountingInference {
     fn infer(
         &self,
-        _pkg: &Package,
         _git: &GitAccess<'_>,
-        _window: InferenceWindowSpec<'_>,
-    ) -> Result<Option<InferenceOutcome>, GraphError> {
+        windows: &[InferenceWindowSpec],
+    ) -> Result<Vec<Option<InferenceOutcome>>, GraphError> {
         self.calls.fetch_add(1, Ordering::SeqCst);
-        Ok(None)
+        Ok(vec![None; windows.len()])
     }
 }
 
@@ -1150,10 +1147,9 @@ fn test_aggregate_inference_error_fails_the_command() {
     impl SeverityInference for AlwaysErrorInference {
         fn infer(
             &self,
-            _pkg: &Package,
             _git: &GitAccess<'_>,
-            _window: InferenceWindowSpec<'_>,
-        ) -> Result<Option<InferenceOutcome>, GraphError> {
+            _windows: &[InferenceWindowSpec],
+        ) -> Result<Vec<Option<InferenceOutcome>>, GraphError> {
             Err(GraphError::Vcs(callisto_model::vcs::VcsError::Git(
                 "simulated inference failure".into(),
             )))
@@ -1293,14 +1289,16 @@ fn test_aggregate_bare_name_config_policy_matches_prefixed_package() {
     impl SeverityInference for PolicyCapturingInference2 {
         fn infer(
             &self,
-            _pkg: &Package,
             _git: &GitAccess<'_>,
-            window: InferenceWindowSpec<'_>,
-        ) -> Result<Option<InferenceOutcome>, GraphError> {
-            if window.policy != PreMajorInferencePolicy::Off {
+            windows: &[InferenceWindowSpec],
+        ) -> Result<Vec<Option<InferenceOutcome>>, GraphError> {
+            if windows
+                .iter()
+                .any(|window| window.policy != PreMajorInferencePolicy::Off)
+            {
                 self.saw_non_off.store(true, Ordering::SeqCst);
             }
-            Ok(None)
+            Ok(vec![None; windows.len()])
         }
     }
 
@@ -1486,14 +1484,16 @@ fn test_aggregate_pre_major_inference_policy_applied() {
     impl SeverityInference for PolicyCapturingInference {
         fn infer(
             &self,
-            _pkg: &Package,
             _git: &GitAccess<'_>,
-            window: InferenceWindowSpec<'_>,
-        ) -> Result<Option<InferenceOutcome>, GraphError> {
-            if window.policy != PreMajorInferencePolicy::Off {
+            windows: &[InferenceWindowSpec],
+        ) -> Result<Vec<Option<InferenceOutcome>>, GraphError> {
+            if windows
+                .iter()
+                .any(|window| window.policy != PreMajorInferencePolicy::Off)
+            {
                 self.saw_non_off.store(true, Ordering::SeqCst);
             }
-            Ok(None)
+            Ok(vec![None; windows.len()])
         }
     }
 
@@ -1569,17 +1569,19 @@ fn test_pre_major_inference_rule_for_another_ecosystem_does_not_shadow_the_packa
     impl SeverityInference for PolicyCapturingInference {
         fn infer(
             &self,
-            _pkg: &Package,
             _git: &GitAccess<'_>,
-            window: InferenceWindowSpec<'_>,
-        ) -> Result<Option<InferenceOutcome>, GraphError> {
+            windows: &[InferenceWindowSpec],
+        ) -> Result<Vec<Option<InferenceOutcome>>, GraphError> {
             // Set invoked before any policy check so we can distinguish
             // OFF-policy-applied from never-called.
             self.invoked.store(true, Ordering::SeqCst);
-            if window.policy != PreMajorInferencePolicy::Off {
+            if windows
+                .iter()
+                .any(|window| window.policy != PreMajorInferencePolicy::Off)
+            {
                 self.saw_non_off.store(true, Ordering::SeqCst);
             }
-            Ok(None)
+            Ok(vec![None; windows.len()])
         }
     }
 
@@ -1619,17 +1621,19 @@ fn test_pre_major_inference_policy_comes_from_a_glob_rule_unless_an_exact_rule_m
     use crate::config::resolve::PreMajorInferencePolicy;
 
     struct PolicyCapturingInference {
-        seen: Mutex<Vec<(String, PreMajorInferencePolicy)>>,
+        seen: Mutex<Vec<PreMajorInferencePolicy>>,
     }
     impl SeverityInference for PolicyCapturingInference {
         fn infer(
             &self,
-            pkg: &Package,
             _git: &GitAccess<'_>,
-            window: InferenceWindowSpec<'_>,
-        ) -> Result<Option<InferenceOutcome>, GraphError> {
-            self.seen.lock().unwrap().push((pkg.id.to_string(), window.policy));
-            Ok(None)
+            windows: &[InferenceWindowSpec],
+        ) -> Result<Vec<Option<InferenceOutcome>>, GraphError> {
+            self.seen
+                .lock()
+                .unwrap()
+                .extend(windows.iter().map(|window| window.policy));
+            Ok(vec![None; windows.len()])
         }
     }
 
@@ -1676,13 +1680,12 @@ fn test_pre_major_inference_policy_comes_from_a_glob_rule_unless_an_exact_rule_m
     )
     .unwrap();
 
-    let mut seen = capturing.seen.into_inner().unwrap();
-    seen.sort_by(|a, b| a.0.cmp(&b.0));
+    // Windows arrive in graph order: `pkg-a`, then `pkg-b`.
     assert_eq!(
-        seen,
-        vec![
-            ("pkg-a".to_owned(), PreMajorInferencePolicy::Conservative),
-            ("pkg-b".to_owned(), PreMajorInferencePolicy::ConservativeFeat),
+        capturing.seen.into_inner().unwrap(),
+        [
+            PreMajorInferencePolicy::Conservative,
+            PreMajorInferencePolicy::ConservativeFeat
         ]
     );
 }
@@ -2246,16 +2249,16 @@ struct NoneSeverityInference;
 impl SeverityInference for NoneSeverityInference {
     fn infer(
         &self,
-        _pkg: &Package,
         _git: &GitAccess<'_>,
-        _window: InferenceWindowSpec<'_>,
-    ) -> Result<Option<InferenceOutcome>, GraphError> {
-        Ok(Some(InferenceOutcome {
+        windows: &[InferenceWindowSpec],
+    ) -> Result<Vec<Option<InferenceOutcome>>, GraphError> {
+        let outcome = InferenceOutcome {
             severity: Severity::None,
             commit_count: 1,
             remapped: false,
             commits: Vec::new(),
-        }))
+        };
+        Ok(vec![Some(outcome); windows.len()])
     }
 }
 
@@ -2350,23 +2353,23 @@ impl ProbeInference {
 impl SeverityInference for ProbeInference {
     fn infer(
         &self,
-        _pkg: &Package,
         _git: &GitAccess<'_>,
-        window: InferenceWindowSpec<'_>,
-    ) -> Result<Option<InferenceOutcome>, GraphError> {
+        windows: &[InferenceWindowSpec],
+    ) -> Result<Vec<Option<InferenceOutcome>>, GraphError> {
         self.calls.fetch_add(1, Ordering::SeqCst);
-        *self.since.lock().unwrap() = window.since;
+        *self.since.lock().unwrap() = windows[0].since.clone();
         if !self.active {
             return Err(GraphError::Vcs(callisto_model::vcs::VcsError::Git(
                 "injected inference failure".into(),
             )));
         }
-        Ok(Some(InferenceOutcome {
+        let outcome = InferenceOutcome {
             severity: Severity::Patch,
             commit_count: 1,
             remapped: false,
             commits: Vec::new(),
-        }))
+        };
+        Ok(vec![Some(outcome); windows.len()])
     }
 
     fn requires_full_history(&self) -> bool {
@@ -2593,4 +2596,98 @@ fn active_inference_needing_full_history_fails_in_a_shallow_clone() {
         result.map(|_| ())
     );
     assert_eq!(inference.calls.load(Ordering::SeqCst), 0);
+}
+
+/// Auto packages sharing a lower bound share one history walk, and each still counts only the commits under its own
+/// directory: two untagged packages and a tagged one cost two `git log` walks, not three.
+#[test]
+fn test_aggregate_walks_history_once_per_lower_bound() {
+    struct CountingWalks(AtomicUsize);
+    impl CommandRunner for CountingWalks {
+        fn run(&self, program: &str, args: &[&str], cwd: &Path) -> Result<CommandOutput, CommandError> {
+            if args.first() == Some(&"log") {
+                self.0.fetch_add(1, Ordering::SeqCst);
+            }
+            RealGitRunner.run(program, args, cwd)
+        }
+
+        fn run_with_stdin(
+            &self,
+            program: &str,
+            args: &[&str],
+            cwd: &Path,
+            stdin: &[u8],
+        ) -> Result<CommandOutput, CommandError> {
+            RealGitRunner.run_with_stdin(program, args, cwd, stdin)
+        }
+    }
+
+    let ws_dir = tempfile::tempdir().unwrap();
+    let root = ws_dir.path();
+    init_repo(root);
+    let commit = |files: &[&str], message: &str| {
+        for file in files {
+            std::fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
+            std::fs::write(root.join(file), message).unwrap();
+        }
+        run_git(root, &["add", "."]);
+        run_git(root, &["commit", "-q", "-m", message]);
+    };
+    commit(&["a/Cargo.toml", "b/Cargo.toml", "c/Cargo.toml"], "feat: add packages");
+    run_git(
+        root,
+        &["-c", "tag.gpgSign=false", "tag", "-m", "release", "pkg-c@1.0.0"],
+    );
+    commit(&["a/src.rs"], "fix: a");
+    commit(&["b/src.rs", "c/src.rs"], "fix: b and c");
+    commit(&["c/lib.rs"], "feat: c");
+
+    let package = |name: &str| {
+        let manifest = ManifestDecl::new(
+            format!("{name}/Cargo.toml"),
+            ManifestRole::Canonical,
+            ManifestFormat::CargoToml,
+        )
+        .unwrap();
+        Package {
+            manifests: vec![manifest],
+            ..make_pkg(PackageId::parse(&format!("pkg-{name}")).unwrap())
+        }
+    };
+    let graph = TwoPackageGraph {
+        packages: vec![package("a"), package("b"), package("c")],
+    };
+    let runner = CountingWalks(AtomicUsize::new(0));
+    let git = GitAccess::new(root, &runner);
+    let cfg = crate::config::load(root).unwrap();
+    let tags = TagIndex::build(&git, &graph, &Default::default(), &cfg).unwrap();
+    let base_versions = graph
+        .packages
+        .iter()
+        .map(|pkg| (pkg.id.clone(), Version::semver(1, 0, 0)))
+        .collect();
+    runner.0.store(0, Ordering::SeqCst);
+
+    let agg = aggregate(
+        &graph,
+        &identity_for_all(graph.packages.iter()),
+        &cfg,
+        &git,
+        &tags,
+        &base_versions,
+        None,
+        &crate::infer::CommitInference,
+    )
+    .unwrap();
+
+    assert_eq!(runner.0.load(Ordering::SeqCst), 2, "one walk per distinct lower bound");
+    let subjects = |name: &str| -> Vec<String> {
+        agg.inference_commits[&PackageId::parse(name).unwrap()]
+            .iter()
+            .map(|(_, subject)| subject.clone())
+            .collect()
+    };
+    assert_eq!(subjects("pkg-a"), ["a", "add packages"]);
+    assert_eq!(subjects("pkg-b"), ["b and c", "add packages"]);
+    assert_eq!(subjects("pkg-c"), ["c", "b and c"]);
 }

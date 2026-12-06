@@ -8,11 +8,14 @@ use callisto_model::{CommandError, CommandOutput, CommandRunner, CommitRecord, C
 /// A [`CommitWalker`] double built from `callisto-model` types alone --
 /// it links against no VCS crate whatsoever. Records every
 /// `commits_since` argument pair so the test can assert on the exact
-/// window/pathspec translation `fetch_commits` performs.
+/// window/path-set translation `fetch_commits` performs.
 struct MockWalker {
     records: Vec<CommitRecord>,
-    calls: std::sync::Mutex<Vec<(Option<String>, Vec<PathBuf>)>>,
+    calls: std::sync::Mutex<Vec<WalkCall>>,
 }
+
+/// One `commits_since` call: its lower bound and its path sets.
+type WalkCall = (Option<String>, Vec<Vec<PathBuf>>);
 
 impl MockWalker {
     fn new(records: Vec<CommitRecord>) -> Self {
@@ -27,13 +30,13 @@ impl CommitWalker for MockWalker {
     fn commits_since(
         &self,
         since_ref: Option<&str>,
-        pathspecs: &[PathBuf],
-    ) -> Result<Vec<CommitRecord>, CommitWalkError> {
-        self.calls
-            .lock()
-            .unwrap()
-            .push((since_ref.map(str::to_string), pathspecs.to_vec()));
-        Ok(self.records.clone())
+        path_sets: &[&[PathBuf]],
+    ) -> Result<Vec<Vec<CommitRecord>>, CommitWalkError> {
+        self.calls.lock().unwrap().push((
+            since_ref.map(str::to_string),
+            path_sets.iter().map(|set| set.to_vec()).collect(),
+        ));
+        Ok(path_sets.iter().map(|_| self.records.clone()).collect())
     }
 }
 
@@ -61,7 +64,9 @@ fn test_fetch_commits_accepts_any_commit_walker_impl() {
     ]);
     let pathspecs = vec![PathBuf::from("crates/pkg-a")];
 
-    let commits = fetch_commits(&walker, &InferenceWindow::FullHistory, &pathspecs).unwrap();
+    let commits = fetch_commits(&walker, &InferenceWindow::FullHistory, &[&pathspecs])
+        .unwrap()
+        .remove(0);
 
     assert_eq!(commits.len(), 2);
     assert_eq!(commits[0].sha().as_str(), sha_a);
@@ -72,7 +77,7 @@ fn test_fetch_commits_accepts_any_commit_walker_impl() {
     let calls = walker.calls.lock().unwrap();
     assert_eq!(calls.len(), 1, "expected exactly one walk, got {calls:?}");
     assert_eq!(calls[0].0, None, "FullHistory must pass no `since` bound");
-    assert_eq!(calls[0].1, pathspecs);
+    assert_eq!(calls[0].1, [pathspecs]);
 }
 
 /// Spec: `InferenceWindow::SinceCommit` translates into the walker's
@@ -84,12 +89,12 @@ fn test_fetch_commits_passes_since_commit_through_to_walker() {
     let walker = MockWalker::new(vec![record(&"d".repeat(40), "feat: new", None)]);
 
     let window = InferenceWindow::SinceCommit(since.clone());
-    let commits = fetch_commits(&walker, &window, &[]).unwrap();
+    let commits = fetch_commits(&walker, &window, &[&[]]).unwrap().remove(0);
 
     assert_eq!(commits.len(), 1);
     let calls = walker.calls.lock().unwrap();
     assert_eq!(calls[0].0.as_deref(), Some(since.as_str()));
-    assert!(calls[0].1.is_empty());
+    assert_eq!(calls[0].1, [Vec::<PathBuf>::new()]);
 }
 
 /// Spec: a walker failure must propagate as
@@ -102,15 +107,15 @@ fn test_fetch_commits_propagates_walker_error() {
         fn commits_since(
             &self,
             _since_ref: Option<&str>,
-            _pathspecs: &[PathBuf],
-        ) -> Result<Vec<CommitRecord>, CommitWalkError> {
+            _path_sets: &[&[PathBuf]],
+        ) -> Result<Vec<Vec<CommitRecord>>, CommitWalkError> {
             Err(CommitWalkError::RefNotFound {
                 ref_name: "v9.9.9".to_string(),
             })
         }
     }
 
-    let result = fetch_commits(&FailingWalker, &InferenceWindow::FullHistory, &[]);
+    let result = fetch_commits(&FailingWalker, &InferenceWindow::FullHistory, &[&[]]);
 
     assert!(
         matches!(
@@ -143,8 +148,9 @@ fn test_real_git_access_backend_satisfies_commit_walker_and_filters_by_pathspec(
     let runner = GitRunner;
     let git = GitAccess::new(root, &runner);
     let pathspecs = vec![PathBuf::from("crates/pkg-a")];
-    let commits = fetch_commits(&git, &InferenceWindow::FullHistory, &pathspecs)
-        .expect("fetch_commits must succeed against a real repository");
+    let commits = fetch_commits(&git, &InferenceWindow::FullHistory, &[&pathspecs])
+        .expect("fetch_commits must succeed against a real repository")
+        .remove(0);
 
     assert_eq!(commits.len(), 1);
     assert_eq!(commits[0].subject(), "add pkg-a file");
@@ -168,7 +174,9 @@ fn test_fetch_commits_empty_pathspecs_returns_all_commits() {
 
     let runner = GitRunner;
     let git = GitAccess::new(root, &runner);
-    let commits = fetch_commits(&git, &InferenceWindow::FullHistory, &[]).unwrap();
+    let commits = fetch_commits(&git, &InferenceWindow::FullHistory, &[&[]])
+        .unwrap()
+        .remove(0);
 
     assert_eq!(commits.len(), 2);
 }
@@ -194,14 +202,14 @@ fn test_fetch_commits_since_commit_is_exclusive() {
     let runner = GitRunner;
     let git = GitAccess::new(root, &runner);
     let window = InferenceWindow::SinceCommit(since_sha);
-    let commits = fetch_commits(&git, &window, &[]).unwrap();
+    let commits = fetch_commits(&git, &window, &[&[]]).unwrap().remove(0);
 
     assert_eq!(commits.len(), 1);
     assert_eq!(commits[0].subject(), "c2");
 }
 
 /// A `CommandRunner` double standing in for the `git` binary. Returns a
-/// canned `git log` payload in the `-z --format=%H%n%B` record shape
+/// canned `git log` payload in the `-z --format=%x00%H%n%B` record shape
 /// `GitAccess` issues.
 struct FakeGitLogRunner {
     stdout: String,
@@ -236,12 +244,13 @@ fn test_inference_parses_commits_read_through_git_access() {
     let dir = tempfile::tempdir().unwrap();
     let sha_a = "a".repeat(40);
     let sha_b = "b".repeat(40);
-    let stdout = format!("{sha_a}\nfeat(core): add thing\n\nSome body text\n\0{sha_b}\nfix: bug\n\0");
+    let stdout = format!("\0{sha_a}\nfeat(core): add thing\n\nSome body text\n\0\0{sha_b}\nfix: bug\n\0");
     let runner = FakeGitLogRunner { stdout };
     let git = GitAccess::new(dir.path(), &runner);
 
-    let commits =
-        fetch_commits(&git, &InferenceWindow::FullHistory, &[]).expect("inference must parse the git log records");
+    let commits = fetch_commits(&git, &InferenceWindow::FullHistory, &[&[]])
+        .expect("inference must parse the git log records")
+        .remove(0);
 
     assert_eq!(commits.len(), 2);
     assert_eq!(commits[0].sha().as_str(), sha_a);
@@ -278,7 +287,7 @@ fn test_backend_command_error_narrows_to_commit_walk_command() {
 
     let dir = tempfile::tempdir().unwrap();
     let git = GitAccess::new(dir.path(), &FailingRunner);
-    let result = fetch_commits(&git, &InferenceWindow::FullHistory, &[]);
+    let result = fetch_commits(&git, &InferenceWindow::FullHistory, &[&[]]);
 
     assert!(
         matches!(result, Err(ConventionalError::CommitWalk(CommitWalkError::Command(_)))),

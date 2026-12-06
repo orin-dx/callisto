@@ -69,10 +69,11 @@ pub enum CommitWalkError {
 /// requires, and therefore the only one this trait exposes.
 pub trait CommitWalker {
     /// Lists commits reachable from `HEAD`, down to (exclusive) `since_ref`
-    /// when given, filtered to those touching at least one of `pathspecs`.
+    /// when given, once per path set: entry `i` holds the commits touching
+    /// at least one of `path_sets[i]`, in the same order for every set.
     ///
-    /// An empty `pathspecs` slice disables path filtering and returns every
-    /// commit in the walk. Merge commits are excluded, matching
+    /// An empty path set disables path filtering for its entry and keeps
+    /// every commit in the walk. Merge commits are excluded, matching
     /// `git log --no-merges`. Results are ordered newest-first.
     ///
     /// `since_ref: None` requests the full history and always succeeds;
@@ -81,8 +82,8 @@ pub trait CommitWalker {
     fn commits_since(
         &self,
         since_ref: Option<&str>,
-        pathspecs: &[PathBuf],
-    ) -> Result<Vec<CommitRecord>, CommitWalkError>;
+        path_sets: &[&[PathBuf]],
+    ) -> Result<Vec<Vec<CommitRecord>>, CommitWalkError>;
 }
 
 #[cfg(test)]
