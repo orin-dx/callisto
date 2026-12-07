@@ -183,7 +183,7 @@ STUBS
     INPUT_PR_LABEL='callisto: release' \
     INPUT_BRANCH=main \
     INPUT_RELEASE_BRANCH='callisto/version-packages' \
-    INPUT_CWD=. \
+    INPUT_CWD="${WORK_DIR:-.}" \
     GITHUB_REPOSITORY='orin-dx/callisto' \
     bash -c 'source "$1"; source "$2"' -- "$harness" "$script" > /dev/null 2> "$stderr_file"
   local code=$?
@@ -556,6 +556,19 @@ if [[ "$output" != 4$'\n'* ]] \
 else
   echo 'PASS: a failed PR read before verification fails the action'
 fi
+
+# A file of the user's in the working directory is never overwritten or removed by the commit request.
+WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/callisto.XXXXXX")"
+printf 'user-owned\n' > "$WORK_DIR/body.json"
+output="$(run_case '[]' "$create")"
+if [[ "$output" != 0$'\n'* ]] || [[ "$(cat "$WORK_DIR/body.json" 2>/dev/null)" != user-owned ]]; then
+  echo "FAIL: a body.json in the working directory must survive a release-PR run: $output"
+  fail=1
+else
+  echo 'PASS: a body.json in the working directory survives a release-PR run'
+fi
+rm -rf "$WORK_DIR"
+unset WORK_DIR
 
 # A transient GitHub error on the commit mutation is retried, and each retry first puts the staging branch back on the base commit.
 TRANSIENT_ON=' api graphql '

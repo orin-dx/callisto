@@ -118,6 +118,7 @@ git add -A
 test -n "$(git status --porcelain)" || { echo '::error::the release plan produced no release-PR delta'; exit 1; }
 
 plan_file=$(mktemp)
+request_file=$(mktemp)
 callisto --format json release-pr commit-plan --base-commit "$base_commit" --message "$INPUT_COMMIT_MESSAGE" --out "$plan_file"
 local_tree=$(git write-tree)
 
@@ -127,7 +128,7 @@ cleanup_staging() {
     gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$staging_branch" > /dev/null 2>&1 \
       || echo "::warning::could not delete staging branch $staging_branch; the next run reclaims this deterministic name"
   fi
-  rm -f "$plan_file" body.json
+  rm -f "$plan_file" "$request_file"
 }
 trap cleanup_staging EXIT
 
@@ -166,11 +167,11 @@ jq -n \
         }
       }
     }
-  }' > body.json
+  }' > "$request_file"
 
 # A retry may follow a commit the forge made but never acknowledged, which would fail the mutation's
 # expectedHeadOid, so each retry first puts the staging branch back on the base commit.
-new_sha=$(RETRY_RESET=reset_staging gh_retry api graphql --input body.json --jq '.data.createCommitOnBranch.commit.oid')
+new_sha=$(RETRY_RESET=reset_staging gh_retry api graphql --input "$request_file" --jq '.data.createCommitOnBranch.commit.oid')
 remote_tree=$(gh_retry api "repos/$GITHUB_REPOSITORY/git/commits/$new_sha" --jq '.tree.sha')
 if [[ "$remote_tree" != "$local_tree" ]]; then
   echo "::error::forge commit tree $remote_tree does not match the locally staged tree $local_tree; refusing to move $release_branch"
