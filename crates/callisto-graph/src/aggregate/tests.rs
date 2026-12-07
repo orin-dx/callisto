@@ -213,11 +213,11 @@ impl DependencyResolver for SinglePackageGraph {
     }
 }
 
-struct TwoPackageGraph {
+struct EdgelessGraph {
     packages: Vec<Package>,
 }
 
-impl DependencyResolver for TwoPackageGraph {
+impl DependencyResolver for EdgelessGraph {
     fn packages(&self) -> impl Iterator<Item = &Package> {
         self.packages.iter()
     }
@@ -908,7 +908,7 @@ fn test_changeset_with_one_unknown_entry_not_consumed() {
 
     let pkg_bar_id = PackageId::parse("pkg-bar").unwrap();
     let pkg_bar = make_pkg(pkg_bar_id.clone());
-    let graph = TwoPackageGraph {
+    let graph = EdgelessGraph {
         packages: vec![pkg_bar.clone()],
     };
     let cfg = crate::config::load(root).unwrap();
@@ -1654,7 +1654,7 @@ fn test_pre_major_inference_policy_comes_from_a_glob_rule_unless_an_exact_rule_m
 
     let id_a = PackageId::parse("pkg-a").unwrap();
     let id_b = PackageId::parse("pkg-b").unwrap();
-    let graph = TwoPackageGraph {
+    let graph = EdgelessGraph {
         packages: vec![make_pkg(id_a.clone()), make_pkg(id_b.clone())],
     };
     let cfg = crate::config::load(root).unwrap();
@@ -2030,7 +2030,7 @@ fn aggregate_pre_cycle<I: SeverityInference>(
     run_git(root, &["commit", "-q", "-m", "initial commit"]);
 
     let ids: Vec<PackageId> = packages.iter().map(|name| PackageId::parse(name).unwrap()).collect();
-    let graph = TwoPackageGraph {
+    let graph = EdgelessGraph {
         packages: ids.iter().cloned().map(make_pkg).collect(),
     };
     let mut cfg = crate::config::load(root).unwrap();
@@ -2654,7 +2654,7 @@ fn test_aggregate_walks_history_once_per_lower_bound() {
             ..make_pkg(PackageId::parse(&format!("pkg-{name}")).unwrap())
         }
     };
-    let graph = TwoPackageGraph {
+    let graph = EdgelessGraph {
         packages: vec![package("a"), package("b"), package("c")],
     };
     let runner = CountingWalks(AtomicUsize::new(0));

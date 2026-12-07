@@ -338,11 +338,11 @@ fn commits_since_answers_each_path_set_as_if_asked_alone() {
 
     let names = |commits: &[crate::vcs::GitCommit]| commits.iter().map(|c| c.summary.clone()).collect::<Vec<_>>();
     for (set, commits) in sets.iter().zip(&batch) {
-        let alone = GitAccess::new(&root, &SystemGit)
-            .commits_since(None, &[set])
-            .unwrap()
-            .remove(0);
-        assert_eq!(names(commits), names(&alone), "path set {set:?}");
+        let pathspecs: Vec<String> = set.iter().map(|p| format!(":(literal){}", p.display())).collect();
+        let mut args = vec!["log", "--no-merges", "--full-history", "--format=%s", "--"];
+        args.extend(pathspecs.iter().map(String::as_str));
+        let native = git(&root, &args);
+        assert_eq!(names(commits), native.lines().collect::<Vec<_>>(), "path set {set:?}");
     }
     assert_eq!(names(&batch[0]), ["fix: nested", "refactor: move a into ab", "feat: a"]);
     assert_eq!(names(&batch[1]), ["refactor: move a into ab", "fix: ab"]);
