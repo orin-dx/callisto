@@ -106,7 +106,6 @@ Retired codes, no longer emitted and never reused: E008, E050, E187, E195, E199,
 | --- | --- | --- |
 | E051 | Git error: <0> | Inspect the reported Git failure and its context; no more specific fix is known. |
 | E052 | Reference `<ref_name>` was not found | Check if reference or tag exists in local or remote Git refs. |
-| E053 | Tag glob pattern `<pattern>` is not a valid glob: <message> | Fix the glob syntax (e.g. balance `{`/`}` and `[`/`]`) or use a literal tag name. |
 | E059 | Staged content for `<path>` no longer matches the index (worktree bytes hash to a different blob than the staged `<expected_sha>`) | Re-stage the file with `git add` so the worktree matches the index, or read it again after staging. |
 | E265 | Release trust requires a SHA-1 Git object format; found `<found>` | Run release trust checks against a repository using the SHA-1 object format. |
 | E266 | Release trust requires a complete, non-shallow Git repository | Fetch full history with `git fetch --unshallow` before retrying. |

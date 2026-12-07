@@ -16,7 +16,7 @@ use crate::IdentityIndex;
 /// Deliberately fetches with no pattern, so the fetch batches once across every package (see [`TagIndex::build`])
 /// instead of one `git` spawn per package.
 pub(crate) fn fetch_all_tags(git: &GitAccess<'_>) -> Result<Vec<String>, GraphError> {
-    let tags = git.list_tags(None)?;
+    let tags = git.list_tags()?;
     Ok(tags.into_iter().map(|t| t.as_str().to_string()).collect())
 }
 

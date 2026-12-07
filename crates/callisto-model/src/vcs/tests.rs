@@ -389,29 +389,6 @@ fn resolve_commit_peels_tags_and_misses_cleanly() {
     assert_eq!(git_access.head_sha().unwrap(), head(root));
 }
 
-#[test]
-fn list_tags_filters_with_globset() {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    init_repo(root);
-    commit_file(root, "a.txt", b"1\n", "feat: first");
-    git(root, &["tag", "pkg-a@1.0.0"]);
-    git(root, &["tag", "pkg-ab@1.0.0"]);
-    let git_access = GitAccess::new(root, &SystemGit);
-
-    let tags: Vec<String> = git_access
-        .list_tags(Some("pkg-a@*"))
-        .unwrap()
-        .into_iter()
-        .map(|t| t.as_str().to_string())
-        .collect();
-    assert_eq!(tags, ["pkg-a@1.0.0"]);
-    assert!(matches!(
-        git_access.list_tags(Some("pkg-a@{malformed")),
-        Err(VcsError::InvalidGlob { .. })
-    ));
-}
-
 fn tag_object(root: &Path, name: &str) -> String {
     git(root, &["cat-file", "-p", name])
 }

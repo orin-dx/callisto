@@ -592,17 +592,12 @@ impl GitAccess<'_> {
         }
     }
 
-    /// Lists tag names, optionally filtered by `glob` (a [`globset::Glob`] pattern; `None` matches every tag), never
-    /// `git tag --list <pattern>`'s different glob dialect.
-    pub fn list_tags(&self, glob: Option<&str>) -> Result<Vec<TagName>, VcsError> {
+    /// Lists every tag name.
+    pub fn list_tags(&self) -> Result<Vec<TagName>, VcsError> {
         let output = GitStdout::of(self.runner.run("git", &["tag", "--list"], &self.root)?)
             .map_err(|output| probe_failed(&["tag", "--list"], &self.root, &output))?;
-        let all = output.lines();
-
-        let matcher = glob.map(crate::vcs::compile_tag_glob).transpose()?;
-
-        Ok(all
-            .filter(|t| matcher.as_ref().is_none_or(|m| m.is_match(t)))
+        Ok(output
+            .lines()
             // A legal Git ref is not necessarily safe as a bare CLI positional (a leading `-`).
             .filter_map(|t| TagName::parse(t).ok())
             .collect())
