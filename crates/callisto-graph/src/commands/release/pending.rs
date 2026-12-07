@@ -17,9 +17,8 @@ use super::github::{github_release_for_tag, GitHubReleaseLookup};
 use super::provider::ProviderContext;
 use super::GitRemoteRequirement;
 use crate::commands::release_decision::{tag_of_version, ReleaseOwners};
+use crate::config::resolve::CONFIG_FILE;
 use crate::{DependencyResolver, GraphError, IgnoreWalkLocator, ManifestWalkResolver, Workspace};
-
-const CONFIG: &str = "callisto.toml";
 
 /// A merged release the committed decision describes that has not finished.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,7 +52,7 @@ pub fn pending_releases<'a, R: CommandRunner, D: DependencyResolver>(
     }
 
     // Unreadable means the source's config is loaded instead, which costs only time.
-    let current_config = callisto_model::strict_fs::read_optional(&workspace.root.join(CONFIG))
+    let current_config = callisto_model::strict_fs::read_optional(&workspace.root.join(CONFIG_FILE))
         .ok()
         .flatten();
     // No GitHub repository means no GitHub release to check; failing to read `origin` is an error, not that.
@@ -75,7 +74,7 @@ pub fn pending_releases<'a, R: CommandRunner, D: DependencyResolver>(
             message: error.to_string(),
         };
         let released: ReleasedEntries = serde_json::from_str(&text).map_err(decode_error)?;
-        let source_config = git.read_at(&commit, Path::new(CONFIG))?;
+        let source_config = git.read_at(&commit, Path::new(CONFIG_FILE))?;
         let configured = (source_config != current_config)
             .then(|| source_workspace(workspace, source_config.as_deref()))
             .flatten();
@@ -116,10 +115,7 @@ fn source_workspace<'a, R: CommandRunner, D: DependencyResolver>(
 ) -> Option<Workspace<'a, R, ManifestWalkResolver>> {
     let root = &workspace.root;
     let config = crate::config::resolve::load_text(root, config).ok()?;
-    let source =
-        Workspace::load_with_config(root.clone(), config, &IgnoreWalkLocator::new(root), workspace.runner).ok()?;
-    source.tags().ok()?;
-    Some(source)
+    Workspace::load_with_config(root.clone(), config, &IgnoreWalkLocator::new(root), workspace.runner).ok()
 }
 
 /// What the release of `entries` should have produced and has not: `current` decides which packages can still be
