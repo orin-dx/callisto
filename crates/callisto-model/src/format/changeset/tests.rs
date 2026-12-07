@@ -360,7 +360,8 @@ proptest! {
     }
 }
 
-/// Changesets 3.1 reserves `_` for a metadata mapping; it is not a package and does not change the bumps.
+/// Changesets 3.1 reserves `_` for a metadata mapping; it is not a package and does not change the bumps. Each source
+/// reads as `probe` patch and `other` minor in `@changesets/parse` 1.1.0 (`@changesets/cli` 3.1.0).
 #[test]
 fn the_reserved_metadata_mapping_is_not_a_bump() {
     let expected = parse_changeset("---\n\"probe\": patch\nother: minor\n---\n\nA patch.\n").unwrap();
@@ -369,17 +370,21 @@ fn the_reserved_metadata_mapping_is_not_a_bump() {
         "---\n_:\n  nested:\n    list:\n      - a\n      - b: patch\n\n# comment\n  after: comment\n\"probe\": patch\nother: minor\n---\n\nA patch.\n",
         "---\n\"probe\": patch\n\"_\": { a: 1, b: patch }\nother: minor\n---\n\nA patch.\n",
         "---\n\"probe\": patch\n_: {\n  a: 1 }\nother: minor\n---\n\nA patch.\n",
+        "---\n\"probe\": patch\n_: {}\nother: minor\n---\n\nA patch.\n",
     ] {
         assert_eq!(parse_changeset(source).unwrap(), expected, "source: {source:?}");
     }
 }
 
-/// As upstream, `_` with a value that is not a mapping is an error, so no package can be named `_`.
+/// `_` holding a scalar or nothing is an error, as `@changesets/parse` 1.1.0 rejects each source, so no package can be
+/// named `_`.
 #[test]
 fn a_reserved_key_with_a_scalar_value_is_an_error() {
     for source in [
         "---\n_: patch\n---\n\nA patch.\n",
         "---\nprobe: patch\n\"_\": minor\n---\n\nA patch.\n",
+        "---\nprobe: patch\n_:\n---\n\nA patch.\n",
+        "---\n_:\n  # no entries\nprobe: patch\n---\n\nA patch.\n",
     ] {
         assert!(
             matches!(parse_changeset(source), Err(ParseError::MetadataNotMapping { .. })),

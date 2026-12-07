@@ -156,17 +156,29 @@ pub fn parse_changeset(source: &str) -> Result<Changeset, ParseError> {
     let mut first_seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
 
     let mut in_metadata = false;
+    // A block `_:` with no indented content yet; YAML reads it as null, which is not a mapping.
+    let mut empty_metadata: Option<usize> = None;
     for (offset, &line) in lines[1..closing_index].iter().enumerate() {
         let line_no = offset + 2; // absolute, 1-indexed; line 1 was "---"
         if in_metadata && line.starts_with(char::is_whitespace) {
+            if !is_blank_or_comment(line) {
+                empty_metadata = None;
+            }
             continue;
         }
         let Some(entry) = frontmatter_entry(line) else {
             continue;
         };
+        if let Some(opened) = empty_metadata {
+            return Err(ParseError::MetadataNotMapping { line: opened });
+        }
         in_metadata = false;
         let Some(entry) = entry.map_err(|e| promote_line_error(e, line_no))? else {
             in_metadata = true;
+            let flow = line
+                .split_once(':')
+                .is_some_and(|(_, value)| value.trim_start().starts_with('{'));
+            empty_metadata = (!flow).then_some(line_no);
             continue;
         };
         if let Some(&first_line) = first_seen.get(&entry.name) {
@@ -178,6 +190,9 @@ pub fn parse_changeset(source: &str) -> Result<Changeset, ParseError> {
         }
         first_seen.insert(entry.name.clone(), line_no);
         entries.push(entry);
+    }
+    if let Some(line) = empty_metadata {
+        return Err(ParseError::MetadataNotMapping { line });
     }
 
     let summary = lines[closing_index + 1..].join("\n").trim().to_string();
@@ -198,10 +213,14 @@ fn lf_line_ends(text: &str) -> String {
 
 /// One frontmatter line as the reader sees it; `None` for a blank or `#`-comment line.
 fn frontmatter_entry(line: &str) -> Option<Result<Option<Entry>, LineError>> {
-    if line.trim().is_empty() || line.trim_start().starts_with('#') {
+    if is_blank_or_comment(line) {
         return None;
     }
     Some(parse_entry_line(line))
+}
+
+fn is_blank_or_comment(line: &str) -> bool {
+    line.trim().is_empty() || line.trim_start().starts_with('#')
 }
 
 fn promote_line_error(err: LineError, line: usize) -> ParseError {

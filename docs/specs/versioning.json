@@ -45,7 +45,7 @@
     },
     {
       "id": "VER-CS-05",
-      "criterion": "Parsing fails on a bad entry line and reports its line number: unclosed quoted name (E042), text between a quoted name and its `:` (E043), no `:` (E044), empty name (E045), unknown severity (E046), a name already used in the same file (E047, also citing the first line), or a `_` key whose value is not a mapping (E344).",
+      "criterion": "Parsing fails on a bad entry line and reports its line number: unclosed quoted name (E042), text between a quoted name and its `:` (E043), no `:` (E044), empty name (E045), unknown severity (E046), a name already used in the same file (E047, also citing the first line), or a `_` key whose value is not a mapping, including a block `_:` with no indented content (E344).",
       "is_error_case": true
     },
     {
