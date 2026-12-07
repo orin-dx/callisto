@@ -39,8 +39,7 @@ pub fn seal_npm_tarballs(
             .expect("an npm publish listed from the intent has a valid npm version");
         let filename = callisto_model::npm_tarball_filename(package.name(), &version);
         let path = root.join(&filename);
-        let regular = fs::symlink_metadata(&path).is_ok_and(|metadata| metadata.is_file());
-        if !regular {
+        if regular_file(&path).is_err() {
             return Err(GraphError::BuildOutputIncomplete {
                 tool: "npm pack",
                 package: package.name().to_owned(),
@@ -117,8 +116,11 @@ pub(crate) struct SealedFile {
     pub(crate) byte_length: u64,
 }
 
-/// Streams `path` and checks it holds exactly the expected bytes; run at verification and again just before upload.
+/// Checks `path` is still a regular file and streams it to check it holds exactly the expected bytes; run at
+/// verification and again just before upload.
 pub(crate) fn check_artifact_bytes(path: &Path, sha256: &str, byte_length: u64) -> Result<(), GraphError> {
+    // Checked before opening: opening a FIFO with no writer blocks.
+    regular_file(path)?;
     let (digest, length) = File::open(path)
         .and_then(callisto_model::ArtifactDigest::from_reader)
         .map_err(|error| GraphError::ArtifactRead {
@@ -250,6 +252,28 @@ fn canonical_artifact_root(artifact_root: &Path) -> Result<PathBuf, GraphError> 
     })
 }
 
+/// Refuses a symlink or any non-regular file at `path` without following or opening it.
+fn regular_file(path: &Path) -> Result<(), GraphError> {
+    let file_type = fs::symlink_metadata(path)
+        .map_err(|error| GraphError::ArtifactRead {
+            path: path.to_path_buf(),
+            message: error.to_string(),
+        })?
+        .file_type();
+    if file_type.is_file() {
+        return Ok(());
+    }
+    let reason = if file_type.is_symlink() {
+        "symbolic links are not accepted as artifacts"
+    } else {
+        "artifact is not a regular file"
+    };
+    Err(GraphError::UnsafeArtifactPath {
+        path: path.to_path_buf(),
+        reason,
+    })
+}
+
 fn resolve_asset_path(root: &Path, asset_name: &str) -> Result<PathBuf, GraphError> {
     let relative = Path::new(asset_name);
     if relative.components().count() != 1 || !matches!(relative.components().next(), Some(Component::Normal(_))) {
@@ -259,22 +283,7 @@ fn resolve_asset_path(root: &Path, asset_name: &str) -> Result<PathBuf, GraphErr
         });
     }
     let candidate = root.join(relative);
-    let metadata = fs::symlink_metadata(&candidate).map_err(|error| GraphError::ArtifactRead {
-        path: candidate.clone(),
-        message: error.to_string(),
-    })?;
-    if metadata.file_type().is_symlink() {
-        return Err(GraphError::UnsafeArtifactPath {
-            path: candidate,
-            reason: "symbolic links are not accepted as artifacts",
-        });
-    }
-    if !metadata.is_file() {
-        return Err(GraphError::UnsafeArtifactPath {
-            path: candidate,
-            reason: "artifact is not a regular file",
-        });
-    }
+    regular_file(&candidate)?;
     let canonical = candidate.canonicalize().map_err(|error| GraphError::ArtifactRead {
         path: candidate.clone(),
         message: error.to_string(),
