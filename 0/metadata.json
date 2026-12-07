@@ -1,0 +1,89 @@
+{
+  "cli_version": "0.13.7-nightly.202612050615.a1966955a",
+  "checkpoint_id": "01M97667WFSRHEPQ1HE4G0MRYX",
+  "session_id": "01a24811-c0ff-79a1-86a3-d6ede5d66eef",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-07T02:44:20.174987Z",
+  "branch": "wp-sealed-check-regular-file",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    "crates/callisto-graph/src/commands/release/provider/registry/pypi_file_set_tests.rs",
+    "crates/callisto-graph/src/commands/release/provider/registry/tests.rs",
+    "crates/callisto-graph/src/commands/release_artifacts.rs",
+    "crates/callisto-graph/src/commands/release_test_support.rs"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.1-sol",
+  "turn_id": "f524d2b6d6d6",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 48730,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 420864,
+    "output_tokens": 2365,
+    "api_call_count": 10
+  },
+  "session_token_usage": {
+    "input_tokens": 48730,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 420864,
+    "output_tokens": 2365,
+    "api_call_count": 10
+  },
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 1
+  },
+  "summary": {
+    "intent": "Review an uncommitted diff that restores a pre-open regular-file/non-symlink refusal in the shared sealed-artifact checker check_artifact_bytes and replaces per-caller 'changed after verification' tests with a swap loop, checking for correctness and over-engineering without editing files.",
+    "outcome": "The review found no confirmed issues. Focused sealed-artifact tests and the release_artifacts tests passed, including both swap loops, and git diff --check was clean.",
+    "learnings": {
+      "repo": [
+        "check_artifact_bytes in crates/callisto-graph/src/commands/release_artifacts.rs is the shared sealed-artifact recheck used by npm, Python (PyPI) and GitHub asset upload paths.",
+        "The checker rejects non-regular files and symlinks before opening them, so a FIFO serving the same bytes is refused rather than read.",
+        "Swap tests cover four cases in a loop: changed bytes, symlink to same bytes, FIFO serving same bytes, and removed file. They replace the per-caller 'changed after verification' tests.",
+        "Related code lives in release/provider/artifact.rs, release/provider/pypi_files.rs, release/provider/registry/npm.rs, pypi_file_set_tests.rs, and release_test_support.rs.",
+        "Release architecture is documented in docs/architecture/release.md, and CI is defined in .github/workflows/callisto-ci.yml.",
+        "Focused test commands: `cargo test -p callisto-graph a_sealed_` and `cargo test -p callisto-graph commands::release_artifacts::tests`."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-graph/src/commands/release_artifacts.rs",
+          "line": 170,
+          "end_line": 310,
+          "finding": "Region containing the shared check_artifact_bytes logic and the pre-open regular-file check, which was reviewed and found correct."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/release_artifacts/tests.rs",
+          "line": 400,
+          "end_line": 470,
+          "finding": "Swap-loop tests covering changed bytes, symlink, FIFO and removed artifacts, which passed."
+        }
+      ],
+      "workflow": [
+        "The review used the Ranger audit skill and Rust hazard references, and verified reachability by running tests instead of only reading the diff.",
+        "Callers and call paths (npm, PyPI, GitHub) were checked in addition to the shared checker, to look for regressions.",
+        "Review-only tasks can be done without editing files by combining read commands, git diff and targeted cargo test runs."
+      ]
+    },
+    "friction": [
+      "The `entire brain` context lookup failed with a lock-file permission error, so the source had to be inspected directly.",
+      "Many exploratory reads were needed to find the relevant review guidance, wisp/check files and architecture docs."
+    ],
+    "open_items": []
+  }
+}
