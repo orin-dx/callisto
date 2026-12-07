@@ -120,7 +120,7 @@ install-real-tools:
     PATH="$PWD/$tools/npm/node_modules/.bin:$PATH" changeset --version
     "$tools/changesets-2/node_modules/.bin/changeset" --version
     uv venv -q --seed --allow-existing --python 3.12 "$tools/venv"
-    python_pins="pypiserver==2.4.0 twine==6.2.0 build==1.4.4 legacy-cgi==2.6.3 gunicorn==26.2.0 setuptools==80.9.0 wheel==0.45.1"
+    python_pins="pypiserver==2.4.0 twine==6.2.0 build==1.4.4 poetry==2.2.1 legacy-cgi==2.6.3 gunicorn==26.2.0 setuptools==80.9.0 wheel==0.45.1"
     "$tools/venv/bin/python" -m pip install -q $python_pins
     "$tools/venv/bin/python" -m pip download -q -d "$tools/wheels" setuptools==80.9.0 wheel==0.45.1
     cargo install --locked --root "$tools/cargo" cargo-http-registry@0.1.8
@@ -133,7 +133,7 @@ test-real-tools native="yes": install-real-tools
     tools="$PWD/target/real-tools"
     export PATH="$tools/corepack/bin:$tools/venv/bin:$tools/npm/node_modules/.bin:$tools/cargo/bin:$PATH"
     export COREPACK_HOME="$tools/corepack/home" COREPACK_ENABLE_AUTO_PIN=0 COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-    cargo --version && npm --version && pnpm --version && uv --version && yarn --version && bun --version
+    cargo --version && npm --version && pnpm --version && uv --version && poetry --version && yarn --version && bun --version
     REAL_TOOLS_CHANGESETS_2="$tools/changesets-2/node_modules/.bin/changeset" REAL_TOOLS_WHEELS="$tools/wheels" cargo nextest run -p callisto-cli --test release_verify_real --run-ignored only
     [ "{{native}}" = no ] || cargo nextest run -p callisto-cli --test native_resolution_e2e_tests
 
