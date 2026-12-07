@@ -3,7 +3,7 @@
   "checkpoint_id": "01M976CQ1D5AR6H7DVPXM328P1",
   "strategy": "manual-commit",
   "branch": "wp-error-origin-and-provenance",
-  "checkpoints_count": 1,
+  "checkpoints_count": 25,
   "files_touched": [
     "crates/callisto-cli/tests/config_provenance_e2e_tests.rs",
     "crates/callisto-cli/tests/pre_v3_tests.rs",
@@ -20,6 +20,13 @@
       "compact_transcript": "/0/transcript.jsonl",
       "content_hash": "/0/content_hash.txt",
       "prompt": "/0/prompt.txt"
+    },
+    {
+      "metadata": "/1/metadata.json",
+      "transcript": "/1/full.jsonl",
+      "compact_transcript": "/1/transcript.jsonl",
+      "content_hash": "/1/content_hash.txt",
+      "prompt": "/1/prompt.txt"
     }
   ],
   "token_usage": {
@@ -30,14 +37,14 @@
     "api_call_count": 8
   },
   "redaction": {
-    "replacements": 0,
+    "replacements": 1022,
     "layers": {
-      "betterleaks": 0,
+      "betterleaks": 20,
       "connection_string": 0,
       "credential_key": 0,
-      "credential_value": 0,
-      "credentialed_uri": 0,
-      "entropy": 0,
+      "credential_value": 35,
+      "credentialed_uri": 14,
+      "entropy": 963,
       "key_context": 0,
       "provider_token": 0,
       "shell_stdin": 0
