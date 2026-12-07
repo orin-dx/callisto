@@ -1,0 +1,71 @@
+{
+  "cli_version": "0.13.7-nightly.202612050615.a1966955a",
+  "checkpoint_id": "01M9764VWDF2T4M6X8DTA3HEKX",
+  "session_id": "01a24805-6cd5-7011-adbb-e9905a1194b8",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-07T02:43:31.085042Z",
+  "branch": "wp-action-temp-request-file",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    ".github/actions/callisto-action/scripts/create-or-update-release-pr.sh",
+    ".github/actions/callisto-action/tests/test_release_pr_contract.sh"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.1-sol",
+  "turn_id": "2b65ca51bcb8",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 30895,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 290944,
+    "output_tokens": 1835,
+    "api_call_count": 9
+  },
+  "session_token_usage": {
+    "input_tokens": 30895,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 290944,
+    "output_tokens": 1835,
+    "api_call_count": 9
+  },
+  "redaction": {
+    "replacements": 3,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 3,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 1
+  },
+  "summary": {
+    "intent": "Review an uncommitted diff that changes create-or-update-release-pr.sh to write its GraphQL payload to a mktemp file instead of a literal body.json in the user's working directory, checking for correctness and over-engineering.",
+    "outcome": "Review found no confirmed issues. All former body.json uses were migrated, cleanup removes only owned files, the trap is set after the variables are defined and is safe under set -u, and the new contract test case fails against the original script while the full suite passes with the fix.",
+    "learnings": {
+      "repo": [
+        "The release-PR action lives in .github/actions/callisto-action/ with its script in scripts/create-or-update-release-pr.sh and its contract test in tests/test_release_pr_contract.sh.",
+        "The contract test can be run with a restricted PATH (env PATH=/usr/bin:/bin bash tests/test_release_pr_contract.sh), so it does not depend on cargo or just.",
+        "The contract test locates the script relative to its own directory (tests/ and scripts/ siblings), so it can be run against a different script version by copying it into a temp directory with that layout."
+      ],
+      "code": [],
+      "workflow": [
+        "To verify a regression test catches a bug, copy the test into a temp dir, restore the original script with git show HEAD:<path>, and run the test there; the new case should be the only failure.",
+        "Using mktemp -d with a trap-based cleanup keeps the verification run isolated from the working tree.",
+        "Grepping for the old filename, trap, and set -u usage together (body.json|request_file|trap|set -u) quickly confirms migration completeness and trap ordering."
+      ]
+    },
+    "friction": [
+      "The `entire brain brief` context lookup did not return, so the review relied only on live files.",
+      "Many early tool calls went to reading agent guides and plugin skill files (RTK.md, agent-guide.md, SKILL.md) before reaching the actual diff."
+    ],
+    "open_items": []
+  }
+}
