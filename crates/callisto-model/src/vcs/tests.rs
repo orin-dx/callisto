@@ -123,9 +123,8 @@ fn head(root: &Path) -> CommitSha {
 fn summaries(root: &Path, since: Option<&str>, paths: &[&str]) -> Vec<String> {
     let paths: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
     GitAccess::new(root, &SystemGit)
-        .commits_since(since, &[&paths])
+        .commits_since(since, &paths)
         .unwrap()
-        .remove(0)
         .into_iter()
         .map(|c| c.summary)
         .collect()
@@ -196,7 +195,7 @@ fn commits_since_unresolvable_bound_is_ref_not_found() {
     init_repo(root);
     commit_file(root, "a.txt", b"1\n", "feat: c1");
 
-    let result = GitAccess::new(root, &SystemGit).commits_since(Some("refs/tags/missing"), &[&[]]);
+    let result = GitAccess::new(root, &SystemGit).commits_since(Some("refs/tags/missing"), &[]);
 
     assert!(
         matches!(result, Err(VcsError::RefNotFound { ref ref_name }) if ref_name == "refs/tags/missing"),
@@ -226,7 +225,7 @@ fn commits_since_a_missing_head_object_fails_naming_git_log() {
         .join(&sha.as_str()[2..]);
     std::fs::remove_file(&object).unwrap();
 
-    let result = GitAccess::new(root, &SystemGit).commits_since(None, &[&[]]);
+    let result = GitAccess::new(root, &SystemGit).commits_since(None, &[]);
 
     assert!(
         matches!(&result, Err(VcsError::Git(message)) if message.contains("`git log` failed")),
@@ -306,10 +305,10 @@ fn commits_since_keeps_commits_whose_change_a_merge_discarded() {
     );
 }
 
-/// One walk answers every path set as if each were asked alone: a path selects itself and what is below it, never a
-/// sibling sharing its prefix, whatever the repository's diff config or where the workspace sits in it.
+/// Each commit lists every file it changed relative to the root, whatever the repository's diff config or where the
+/// workspace sits in it: a rename lists both sides, the root commit its files, and files outside the root nothing.
 #[test]
-fn commits_since_answers_each_path_set_as_if_asked_alone() {
+fn commits_since_lists_each_commits_files_relative_to_the_root() {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
     init_repo(repo);
@@ -318,35 +317,28 @@ fn commits_since_answers_each_path_set_as_if_asked_alone() {
     git(repo, &["config", "diff.relative", "false"]);
     commit_file(repo, "ws/a/x", b"1\n", "feat: a");
     commit_file(repo, "outside.txt", b"1\n", "chore: outside");
-    commit_file(repo, "ws/ab/x", b"1\n", "fix: ab");
-    git(repo, &["mv", "ws/a/x", "ws/ab/y"]);
-    git(repo, &["commit", "-q", "-m", "refactor: move a into ab"]);
-    commit_file(repo, "ws/a/n/y", b"1\n", "fix: nested");
+    git(repo, &["mv", "ws/a/x", "ws/b"]);
+    git(repo, &["commit", "-q", "-m", "refactor: move a into b"]);
     git(repo, &["commit", "-q", "--allow-empty", "-m", "chore: empty"]);
-    let root = repo.join("ws");
 
-    let sets = [
-        vec![PathBuf::from("a")],
-        vec![PathBuf::from("ab")],
-        vec![PathBuf::from(".")],
-        vec![],
-    ];
-    let set_refs: Vec<&[PathBuf]> = sets.iter().map(Vec::as_slice).collect();
-    let batch = GitAccess::new(&root, &SystemGit)
-        .commits_since(None, &set_refs)
+    let commits = GitAccess::new(repo.join("ws"), &SystemGit)
+        .commits_since(None, &[])
         .unwrap();
 
-    let names = |commits: &[crate::vcs::GitCommit]| commits.iter().map(|c| c.summary.clone()).collect::<Vec<_>>();
-    for (set, commits) in sets.iter().zip(&batch) {
-        let pathspecs: Vec<String> = set.iter().map(|p| format!(":(literal){}", p.display())).collect();
-        let mut args = vec!["log", "--no-merges", "--full-history", "--format=%s", "--"];
-        args.extend(pathspecs.iter().map(String::as_str));
-        let native = git(&root, &args);
-        assert_eq!(names(commits), native.lines().collect::<Vec<_>>(), "path set {set:?}");
-    }
-    assert_eq!(names(&batch[0]), ["fix: nested", "refactor: move a into ab", "feat: a"]);
-    assert_eq!(names(&batch[1]), ["refactor: move a into ab", "fix: ab"]);
-    assert_eq!(batch[3].len(), 6);
+    let files: Vec<(&str, Vec<&Path>)> = commits
+        .iter()
+        .map(|c| (c.summary.as_str(), c.files.iter().map(PathBuf::as_path).collect()))
+        .collect();
+    let none: Vec<&Path> = Vec::new();
+    assert_eq!(
+        files,
+        [
+            ("chore: empty", none.clone()),
+            ("refactor: move a into b", vec![Path::new("a/x"), Path::new("b")]),
+            ("chore: outside", none),
+            ("feat: a", vec![Path::new("a/x")]),
+        ]
+    );
 }
 
 /// No rename detection: moving a file out of a path touches that path.
@@ -399,10 +391,7 @@ fn commits_since_normalizes_crlf_messages() {
     git(root, &["add", "a.txt"]);
     git(root, &["commit", "-q", "-F", "msg"]);
 
-    let commits = GitAccess::new(root, &SystemGit)
-        .commits_since(None, &[&[]])
-        .unwrap()
-        .remove(0);
+    let commits = GitAccess::new(root, &SystemGit).commits_since(None, &[]).unwrap();
 
     assert_eq!(commits.len(), 1);
     assert_eq!(commits[0].summary, "fix: CRLF summary");
@@ -680,10 +669,7 @@ fn commits_since_keeps_a_body_holding_framing_characters() {
     git(root, &["commit", "-q", "-F", "msg"]);
     commit_file(root, "b.txt", b"2\n", "feat: next");
 
-    let commits = GitAccess::new(root, &SystemGit)
-        .commits_since(None, &[&[]])
-        .unwrap()
-        .remove(0);
+    let commits = GitAccess::new(root, &SystemGit).commits_since(None, &[]).unwrap();
 
     assert_eq!(commits.len(), 2);
     assert_eq!(commits[0].summary, "feat: next");
@@ -727,10 +713,7 @@ fn commits_since_reads_a_commit_with_an_empty_message() {
     git(root, &["add", "a.txt"]);
     git(root, &["commit", "-q", "--allow-empty-message", "-m", ""]);
 
-    let commits = GitAccess::new(root, &SystemGit)
-        .commits_since(None, &[&[]])
-        .unwrap()
-        .remove(0);
+    let commits = GitAccess::new(root, &SystemGit).commits_since(None, &[]).unwrap();
 
     assert_eq!(commits.len(), 1);
     assert_eq!(commits[0].summary, "");

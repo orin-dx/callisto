@@ -518,7 +518,7 @@ fn commits_since_rejects_a_record_with_no_field_separator() {
     };
     let git = GitAccess::new(PathBuf::from("."), &runner);
     let err = git
-        .commits_since(None, &[&[]])
+        .commits_since(None, &[])
         .expect_err("missing field separator must fail");
     assert!(matches!(err, VcsError::MalformedLogOutput { .. }), "got {err:?}");
     assert_eq!(
@@ -536,8 +536,7 @@ fn test_commits_since_builds_since_range_and_pathspec_args() {
     let git = GitAccess::new(PathBuf::from("."), &runner);
 
     let sha = "c".repeat(40);
-    git.commits_since(Some(&sha), &[&[PathBuf::from("crates/pkg-a")]])
-        .unwrap();
+    git.commits_since(Some(&sha), &[PathBuf::from("crates/pkg-a")]).unwrap();
 
     let calls = runner.calls.lock().unwrap();
     let args = &calls[0];
@@ -570,7 +569,7 @@ fn test_commits_since_propagates_git_log_failure_instead_of_unbounded_walk() {
     };
     let git = GitAccess::new(PathBuf::from("."), &runner);
 
-    let result = git.commits_since(Some("missing-ref"), &[&[]]);
+    let result = git.commits_since(Some("missing-ref"), &[]);
 
     assert!(
         matches!(result, Err(VcsError::RefNotFound { .. })),
@@ -737,7 +736,7 @@ fn commits_since_failure_redacts_credential() {
         response: Box::new(leaky_response),
     };
     let git = GitAccess::new(PathBuf::from("."), &runner);
-    let err = git.commits_since(None, &[&[]]).expect_err("must fail");
+    let err = git.commits_since(None, &[]).expect_err("must fail");
     let rendered = format!("{err}");
     assert!(!rendered.contains("ghs_leaked_secret"), "got: {rendered}");
     assert!(rendered.contains("[REDACTED]"), "got: {rendered}");
@@ -1042,11 +1041,7 @@ fn path_histories_ignore_log_follow_and_rename_pairing() {
             .collect::<Vec<_>>()
     };
     assert_eq!(
-        shas(
-            git.commits_since(None, &[std::slice::from_ref(&new)])
-                .unwrap()
-                .remove(0)
-        ),
+        shas(git.commits_since(None, std::slice::from_ref(&new)).unwrap()),
         [change.clone(), rename.clone()]
     );
     assert_eq!(

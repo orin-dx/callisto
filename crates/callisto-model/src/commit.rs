@@ -24,6 +24,8 @@ pub struct CommitRecord {
     pub sha: CommitSha,
     pub summary: String,
     pub body: Option<String>,
+    /// The files the commit changed, relative to the walk's root; files outside that root are left out.
+    pub files: Vec<PathBuf>,
 }
 
 /// Why a [`CommitWalker::commits_since`] call could not produce a history.
@@ -69,11 +71,11 @@ pub enum CommitWalkError {
 /// requires, and therefore the only one this trait exposes.
 pub trait CommitWalker {
     /// Lists commits reachable from `HEAD`, down to (exclusive) `since_ref`
-    /// when given, once per path set: entry `i` holds the commits touching
-    /// at least one of `path_sets[i]`, in the same order for every set.
+    /// when given, filtered to those touching at least one of `pathspecs`,
+    /// each with the files it changed.
     ///
-    /// An empty path set disables path filtering for its entry and keeps
-    /// every commit in the walk. Merge commits are excluded, matching
+    /// An empty `pathspecs` slice disables path filtering and returns every
+    /// commit in the walk. Merge commits are excluded, matching
     /// `git log --no-merges`. Results are ordered newest-first.
     ///
     /// `since_ref: None` requests the full history and always succeeds;
@@ -82,8 +84,8 @@ pub trait CommitWalker {
     fn commits_since(
         &self,
         since_ref: Option<&str>,
-        path_sets: &[&[PathBuf]],
-    ) -> Result<Vec<Vec<CommitRecord>>, CommitWalkError>;
+        pathspecs: &[PathBuf],
+    ) -> Result<Vec<CommitRecord>, CommitWalkError>;
 }
 
 #[cfg(test)]

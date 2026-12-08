@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use callisto_model::vcs::GitAccess;
@@ -75,7 +75,7 @@ impl SeverityInference for CommitInference {
         git: &GitAccess<'_>,
         windows: &[InferenceWindowSpec],
     ) -> Result<Vec<Option<InferenceOutcome>>, GraphError> {
-        use crate::conventional::{fetch_commits, raw_severity_of, InferenceWindow};
+        use crate::conventional::{fetch_commits, raw_severity_of, InferenceWindow, ParsedCommit};
 
         let mut by_bound: BTreeMap<Option<&CommitSha>, Vec<usize>> = BTreeMap::new();
         for (index, window) in windows.iter().enumerate() {
@@ -87,10 +87,27 @@ impl SeverityInference for CommitInference {
             let bound = since.map_or(InferenceWindow::FullHistory, |sha| {
                 InferenceWindow::SinceCommit(sha.clone())
             });
-            let path_sets: Vec<&[PathBuf]> = members.iter().map(|&i| windows[i].pathspecs.as_slice()).collect();
+            let specs: Vec<Vec<PathBuf>> = members.iter().map(|&i| windows[i].pathspecs.clone()).collect();
+            // An empty spec keeps every commit, so the walk is unfiltered.
+            let union: BTreeSet<PathBuf> = if specs.iter().any(Vec::is_empty) {
+                BTreeSet::new()
+            } else {
+                specs.iter().flatten().cloned().collect()
+            };
+            let union: Vec<PathBuf> = union.into_iter().collect();
+            let owners = crate::changed::SpecIndex::new(&specs);
+            let mut by_member: Vec<Vec<ParsedCommit>> = vec![Vec::new(); members.len()];
             // `conventional` takes any `callisto_model::CommitWalker` and never names a VCS crate.
-            let by_set = fetch_commits(git, &bound, &path_sets)?;
-            for (index, commits) in members.into_iter().zip(by_set) {
+            for (commit, files) in fetch_commits(git, &bound, &union)? {
+                let mut touched: Vec<bool> = specs.iter().map(Vec::is_empty).collect();
+                for file in &files {
+                    owners.owners_of(file, |member| touched[member] = true);
+                }
+                for (member, _) in touched.iter().enumerate().filter(|(_, touched)| **touched) {
+                    by_member[member].push(commit.clone());
+                }
+            }
+            for (index, commits) in members.into_iter().zip(by_member) {
                 if commits.is_empty() {
                     continue;
                 }
@@ -116,3 +133,6 @@ impl SeverityInference for CommitInference {
         Ok(outcomes)
     }
 }
+
+#[cfg(test)]
+mod tests;
