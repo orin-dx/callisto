@@ -1,0 +1,146 @@
+{
+  "cli_version": "0.13.7-nightly.202612050615.a1966955a",
+  "checkpoint_id": "01M9A9VCQ751F2X1DXYRWF633N",
+  "session_id": "d58474bb-d86a-4bc1-a0f7-dfd7661b6cbe",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-08T07:46:08.627728Z",
+  "branch": "wp-pep440-pre-dev-stage",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "bd207db422b3",
+  "compact_transcript_start": 0,
+  "session_token_usage": {
+    "input_tokens": 5266,
+    "cache_creation_tokens": 22493768,
+    "cache_read_tokens": 1143979192,
+    "output_tokens": 1477294,
+    "api_call_count": 2362,
+    "subagent_tokens": {
+      "input_tokens": 11947,
+      "cache_creation_tokens": 29941861,
+      "cache_read_tokens": 542168801,
+      "output_tokens": 3253264,
+      "api_call_count": 6144
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 1054,
+    "layers": {
+      "betterleaks": 20,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 37,
+      "credentialed_uri": 14,
+      "entropy": 993,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "prompt-skill-claude-code-send-to-project-2026-12-01T19:10:17.995915Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "send-to-project"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "ef06b2d0e408",
+      "timestamp": "2026-12-01T19:10:17.995915Z",
+      "native": {
+        "command": "/send-to-project"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/send-to-project",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_013RwkJ5d5DCzi9x94XgANdc",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "workflow-authoring"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "27f89c4611ae",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 27709,
+        "end": 27710,
+        "entry_ids": [
+          "b4448200-86cf-4a93-a5ee-22728fd88efd"
+        ],
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: workflow-authoring",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 566
+  },
+  "summary": {
+    "intent": "The user had a lead session coordinate the Callisto v1 alpha work. The lead was to launch and watch parallel Claude background sessions, sequence overlapping PRs by wave, track status per work package, and interrupt the user only for merges or credentials. Later it ran a combined audit ledger and shipped 10 wave-1 fix branches.",
+    "outcome": "The work packages moved through PRs #560–#569. #560 (the deny.toml advisory fix) merged, and the Entire findings on D and E were addressed. A 72-finding audit ledger was finalized, and wave-1 fixes F01, F03–F11 opened as PRs #689–#696. They are blocked only by a new serde_json advisory, fixed in PR #697. F02 and F12 were still shipping, and #628 (0.23.0) waited for the user to merge it.",
+    "learnings": {
+      "repo": [
+        "Callisto uses cargo-deny via `just audit`. New RUSTSEC advisories (RUSTSEC-2026-0542 for humantime via trycmd, RUSTSEC-2026-0649/0650 for serde_json 1.0.154) turn CI red on every PR until main is fixed. The fix is one PR on main, either a deny.toml ignore or a lockfile bump; individual PRs should not each add their own fix.",
+        "The launch rules forbid `Claude-Session:` trailers in commits and require signed commits, no force-push, and no stacked PRs (branch off main). They also require `cargo mutants` on every WP diff.",
+        "`.gitignore` originally covered only `mutants.out/`, so `mutants.out.old/` got committed by accident. It was widened to `mutants.out*/`.",
+        "The Entire Gates check fails when the owner's approval is missing, when trail findings are open, or when the PR can't merge. Findings are resolved with `entire trail finding resolve`, and branches are linked with `entire trail link`.",
+        "Local ShellCheck 0.12 fails 2 init-workflow tests (SC2337) that CI passes. #688 fixed this by removing a grep pipe from the generated workflow.",
+        "The audit 'release lane' means Callisto's user-facing release feature, not how Callisto itself is released. The principle is that release logic belongs in Callisto commands (`release pending`/`execute`), not in YAML or bash in the generated workflow.",
+        "Known flaky tests: `registry_version_the_registry_serves_is_exact_with_no_checksum_or_yank_claim`, `init::tests::an_existing_config_errors`, and `interactive_run_for_one_package_skips_versioning...` (LEAK-FAIL under load)."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-cli/benches/commands.rs",
+          "finding": "#560 (A) and #563 (I) both edit this file and conflict. A GitHub 'update branch' could not merge main into #563, so its CI stayed red on a stale base."
+        },
+        {
+          "path": "crates/callisto-model/src/exec.rs",
+          "finding": "check_git_version was generalized to check_version(program, reported, required) so the Poetry 2 floor reuses error E021 with no new error code."
+        },
+        {
+          "path": "crates/callisto-graph/src/apply.rs",
+          "finding": "The Poetry refresh is now plain `poetry lock`. pypi_lockfile_refreshes checks the Poetry version before any write and refuses Poetry below 2."
+        },
+        {
+          "path": "crates/callisto-model/src/vcs/access.rs",
+          "finding": "The list_tags glob parameter, compile_tag_glob, VcsError::InvalidGlob (E053) and the globset dependency were deleted. Tag candidates now come only from TagTemplate literal matching."
+        }
+      ],
+      "workflow": [
+        "`claude --bg --resume` needs the full session id. The 8-char job id leaves the session stuck on a search screen.",
+        "When the lead session is inside a worktree (EnterWorktree), every workflow subagent is pinned to that worktree and can't write to its own branch. Exit the worktree before dispatching per-branch agents.",
+        "A plain `git push` can fail silently when the local branch name differs from its upstream. Push with an explicit refspec and verify with `git ls-remote`.",
+        "Verify a peer session's claims (push sha, signature, findings) on the remote yourself before reporting them as done.",
+        "Use `git merge-tree` to check whether open PRs that share files conflict, then set the rebase order.",
+        "The user found background watcher loops wasteful or annoying. Prefer having the user report merges."
+      ]
+    },
+    "friction": null,
+    "open_items": null
+  }
+}
