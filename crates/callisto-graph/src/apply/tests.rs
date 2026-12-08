@@ -56,10 +56,10 @@ impl CommandRunner for NoopRunner {
 
 type CallLog = std::sync::Arc<std::sync::Mutex<Vec<(String, Vec<String>)>>>;
 
-/// Records every (program, args) pair that CommandRunner::run is called with.
+/// Records every (program, args) pair that CommandRunner::run is called with, and answers `--version` with `version`.
 struct RecordingRunner {
-    #[allow(clippy::type_complexity)]
     calls: CallLog,
+    version: &'static str,
 }
 
 impl CommandRunner for RecordingRunner {
@@ -68,9 +68,10 @@ impl CommandRunner for RecordingRunner {
             .lock()
             .unwrap()
             .push((program.to_string(), args.iter().map(|s| s.to_string()).collect()));
+        let stdout = if args == ["--version"] { self.version } else { "" };
         Ok(CommandOutput {
             exit_code: Some(0),
-            stdout: String::new(),
+            stdout: stdout.to_string(),
             stderr: String::new(),
         })
     }
@@ -341,6 +342,7 @@ fn refresh_lockfiles_calls_cargo_update_workspace_when_cargo_bumped() {
     let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let runner = RecordingRunner {
         calls: std::sync::Arc::clone(&calls),
+        version: "",
     };
 
     let plan = VersionPlan {
@@ -434,6 +436,7 @@ fn refresh_lockfiles_includes_every_bump_and_dependency_write_ecosystem() {
     let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let runner = RecordingRunner {
         calls: std::sync::Arc::clone(&calls),
+        version: "",
     };
     let outcome = apply_version_plan(
         root,
@@ -496,6 +499,7 @@ fn dependency_rewrite_only_plan_refreshes_its_manifest_ecosystem() {
     let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let runner = RecordingRunner {
         calls: std::sync::Arc::clone(&calls),
+        version: "",
     };
     let outcome = apply_version_plan(
         root,
@@ -532,6 +536,7 @@ fn refresh_lockfiles_false_does_not_call_cargo_update() {
     let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let runner = RecordingRunner {
         calls: std::sync::Arc::clone(&calls),
+        version: "",
     };
 
     let plan = VersionPlan {
@@ -613,6 +618,7 @@ fn refresh_lockfiles_calls_the_right_npm_family_command_per_lockfile() {
         let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
         let runner = RecordingRunner {
             calls: std::sync::Arc::clone(&calls),
+            version: "",
         };
 
         let plan = VersionPlan {
@@ -657,6 +663,7 @@ fn refresh_lockfiles_calls_pdm_lock_update_reuse_when_only_pdm_lock_exists() {
     let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let runner = RecordingRunner {
         calls: std::sync::Arc::clone(&calls),
+        version: "",
     };
 
     let plan = VersionPlan {
@@ -690,9 +697,9 @@ fn python_refresh_calls(lockfiles: &[&str]) -> Vec<(String, Vec<String>)> {
     for lockfile in lockfiles {
         std::fs::write(root.join(lockfile), "# lock").unwrap();
     }
-    let runner = PoetryRunner {
-        version: "Poetry (version 2.2.1)",
+    let runner = RecordingRunner {
         calls: CallLog::default(),
+        version: "Poetry (version 2.2.1)",
     };
     let plan = VersionPlan {
         bumps: vec![pypi_bump()],
@@ -723,9 +730,9 @@ fn poetry_1_is_refused_before_any_write() {
     std::fs::write(root.join("poetry.lock"), "# lock").unwrap();
     let pyproject = "[project]\nname = \"my-pkg\"\nversion = \"1.0.0\"\n";
     std::fs::write(root.join("pyproject.toml"), pyproject).unwrap();
-    let runner = PoetryRunner {
-        version: "Poetry (version 1.8.5)",
+    let runner = RecordingRunner {
         calls: CallLog::default(),
+        version: "Poetry (version 1.8.5)",
     };
     let plan = VersionPlan {
         bumps: vec![PlannedBump {
@@ -748,41 +755,6 @@ fn poetry_1_is_refused_before_any_write() {
     );
     assert_eq!(std::fs::read_to_string(root.join("pyproject.toml")).unwrap(), pyproject);
     assert!(refreshed_python_tools(&runner.calls.lock().unwrap()).is_empty());
-}
-
-/// Answers `poetry --version` with `version`; every other command succeeds silently.
-struct PoetryRunner {
-    version: &'static str,
-    calls: CallLog,
-}
-
-impl CommandRunner for PoetryRunner {
-    fn run(&self, program: &str, args: &[&str], _cwd: &Path) -> Result<CommandOutput, CommandError> {
-        self.calls
-            .lock()
-            .unwrap()
-            .push((program.to_string(), args.iter().map(|s| s.to_string()).collect()));
-        let stdout = if program == "poetry" && args == ["--version"] {
-            self.version.to_string()
-        } else {
-            String::new()
-        };
-        Ok(CommandOutput {
-            exit_code: Some(0),
-            stdout,
-            stderr: String::new(),
-        })
-    }
-
-    fn run_with_stdin(
-        &self,
-        program: &str,
-        args: &[&str],
-        cwd: &std::path::Path,
-        _stdin: &[u8],
-    ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
-        self.run(program, args, cwd)
-    }
 }
 
 /// A repository carrying several Python lockfiles refreshes exactly one: uv, then poetry, then pdm.
@@ -2180,6 +2152,7 @@ fn snapshot_transient_mode_mutates_manifests_but_suppresses_changelogs_changeset
     let calls: CallLog = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let runner = RecordingRunner {
         calls: std::sync::Arc::clone(&calls),
+        version: "",
     };
 
     let pkg = PackageId::parse("cargo:my-crate").unwrap();
