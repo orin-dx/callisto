@@ -1,0 +1,155 @@
+{
+  "cli_version": "0.13.7-nightly.202612050615.a1966955a",
+  "checkpoint_id": "01M9A9R7HSRQ5JP9YZ7DTS1N5P",
+  "session_id": "d58474bb-d86a-4bc1-a0f7-dfd7661b6cbe",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-08T07:44:21.289633Z",
+  "branch": "worktree-wp-serde-json-advisory",
+  "checkpoints_count": 1,
+  "save_step_count": 3,
+  "files_touched": [
+    "Cargo.lock"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "bd207db422b3",
+  "checkpoint_transcript_start": 38047,
+  "transcript_lines_at_start": 38047,
+  "compact_transcript_start": 2990,
+  "token_usage": {
+    "input_tokens": 14,
+    "cache_creation_tokens": 11108,
+    "cache_read_tokens": 2312264,
+    "output_tokens": 1932,
+    "api_call_count": 7,
+    "subagent_tokens": {
+      "input_tokens": 68,
+      "cache_creation_tokens": 422322,
+      "cache_read_tokens": 2312721,
+      "output_tokens": 11234,
+      "api_call_count": 34
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 5266,
+    "cache_creation_tokens": 22493768,
+    "cache_read_tokens": 1143979192,
+    "output_tokens": 1477294,
+    "api_call_count": 2362,
+    "subagent_tokens": {
+      "input_tokens": 11947,
+      "cache_creation_tokens": 29941861,
+      "cache_read_tokens": 542168801,
+      "output_tokens": 3253264,
+      "api_call_count": 6144
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 1054,
+    "layers": {
+      "betterleaks": 20,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 37,
+      "credentialed_uri": 14,
+      "entropy": 993,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "prompt-skill-claude-code-send-to-project-2026-12-01T19:10:17.995915Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "send-to-project"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "ef06b2d0e408",
+      "timestamp": "2026-12-01T19:10:17.995915Z",
+      "native": {
+        "command": "/send-to-project"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/send-to-project",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_013RwkJ5d5DCzi9x94XgANdc",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "workflow-authoring"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "27f89c4611ae",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 27709,
+        "end": 27710,
+        "entry_ids": [
+          "b4448200-86cf-4a93-a5ee-22728fd88efd"
+        ],
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: workflow-authoring",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 565
+  },
+  "summary": {
+    "intent": "Ship 10 prepared wave-1 fix branches (F01–F12) for the callisto repo as PRs. For each: merge main, run the full gate, get an independent review for medium findings, push once, link the Entire trail, and triage CI and Entire findings. Then unblock the shared CI failure.",
+    "outcome": "8 of 10 fixes were opened as ready PRs (#689–#696), each with 0 open Entire findings. All are red on the same main-wide audit failure caused by serde_json advisories. A serde_json bump from 1.0.154 to 1.0.157 (Cargo.lock only) passed the full gate including `just audit`, was committed signed, and a push was issued; the push result was not shown. F02 and F12 were not shipped.",
+    "learnings": {
+      "repo": [
+        "CI job 'Lint & Dependency Policy' runs `just audit` (cargo-deny advisories). New RUSTSEC advisories can break every PR and main at once, independent of the branch's changes.",
+        "'CI passed' and 'Entire Gates' checks go red as a downstream effect of the audit failure. Entire Gates also includes an owner Approvals gate that agents don't touch.",
+        "Full gate is: cargo fmt --check, just lint, just doc-check, just test, plus just audit.",
+        "Commits must be signed. Local %G? can show E when the key can't be verified locally, while GitHub reports `valid`. Verify signatures with gh api.",
+        "There is a separate fuzz lockfile, which should be checked when bumping dependencies.",
+        "Feature branches live in .claude/worktrees/<branch> under the repo.",
+        "F05 introduced error code E344 deliberately rather than reusing E046, because E046 is for package severity parse errors and `_` is not a package."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-model/src/format/bump.rs",
+          "finding": "F02 fix: the in-place finalize decision for PEP 440 pre/dev stages now compares against the three-part release (a low-severity regression found in review, fixed test-first)."
+        },
+        {
+          "path": "Cargo.lock",
+          "finding": "serde_json bumped 1.0.154 -> 1.0.157 to clear RUSTSEC-2026-0649 and RUSTSEC-2026-0650."
+        }
+      ],
+      "workflow": [
+        "Fix a failure shared across many PRs once on main with a minimal lockfile bump (`cargo update -p serde_json`), rather than per branch.",
+        "While the orchestrator is inside a worktree (EnterWorktree), subagents can't reach their own branches. Leave the worktree before dispatching branch work.",
+        "Run sequential lanes (4 lanes, sequential within a lane) to share files safely and cap concurrent cargo builds.",
+        "Check main's latest CI run to confirm a failure isn't caused by the branch before trying to fix it there."
+      ]
+    },
+    "friction": null,
+    "open_items": null
+  }
+}
