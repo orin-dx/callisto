@@ -129,7 +129,6 @@ fn release_gaps<R: CommandRunner, D: DependencyResolver, S: DependencyResolver>(
 ) -> Result<Vec<String>, GraphError> {
     let mut gaps = Vec::new();
     let mut seen = BTreeSet::new();
-    let tags = source.tags()?;
     let owners = ReleaseOwners::of(current);
     let required = ReleaseOwners::of(source);
     for entry in entries {
@@ -140,7 +139,11 @@ fn release_gaps<R: CommandRunner, D: DependencyResolver, S: DependencyResolver>(
         if !package.is_release_point() {
             continue;
         }
-        let package = required.get(&entry.package).unwrap_or(package);
+        // A package the release commit's config does not find in today's tree is judged by today's config.
+        let (package, tags) = match required.get(&entry.package) {
+            Some(required) => (required, source.tags()?),
+            None => (package, current.tags()?),
+        };
         if !package.is_release_point() {
             continue;
         }

@@ -303,3 +303,41 @@ fn a_package_published_nowhere_at_its_release_is_not_reopened_by_a_later_target(
     let found = pending(root, 10, None).unwrap();
     assert!(found.is_empty(), "{found:?}");
 }
+
+#[test]
+fn a_package_its_release_commit_config_no_longer_finds_is_judged_by_the_current_config() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::write(
+        root.join("package.json"),
+        "{\"name\": \"tool\", \"version\": \"1.0.0\"}\n",
+    )
+    .unwrap();
+    callisto_fixtures::git::init_repo(root);
+    let decision = ReleaseDecisionV1::new(vec![ReleaseDecisionEntry {
+        package: ReleasePackageId::new(Ecosystem::Npm, "tool").unwrap(),
+        target_version: Version::parse("1.0.0", VersionGrammar::SemVer).unwrap(),
+        reasons: vec![ReleaseInclusionReason::ExplicitSelection],
+    }])
+    .unwrap();
+    std::fs::create_dir_all(root.join(".callisto")).unwrap();
+    std::fs::write(root.join(DECISION), serde_json::to_string_pretty(&decision).unwrap()).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "-q", "-m", "release 1.0.0"]);
+    let commit = CommitSha::parse(&git(root, &["rev-parse", "HEAD"])).unwrap();
+    // A private workspace root is a package only when `callisto.toml` names it.
+    std::fs::write(
+        root.join("package.json"),
+        "{\"name\": \"tool\", \"version\": \"1.0.0\", \"private\": true, \"workspaces\": []}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("callisto.toml"),
+        "[[package]]\nmatch = \"npm/tool\"\npublish-to = [\"github-release\"]\n",
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "-q", "-m", "keep versioning the private root"]);
+    let found = pending(root, 10, None).unwrap();
+    assert_eq!(sources(&found), [&commit]);
+}
