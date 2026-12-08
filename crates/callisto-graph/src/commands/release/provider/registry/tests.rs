@@ -1590,27 +1590,31 @@ fn a_manifest_that_seals_no_tarball_for_the_package_is_refused_without_running_a
 }
 
 /// Verification happened when the run started; the publish must not trust it blindly.
+#[cfg(unix)]
 #[test]
-fn a_sealed_tarball_changed_after_verification_is_not_published() {
+fn a_sealed_tarball_swapped_after_verification_is_not_published() {
+    use crate::commands::release_test_support::ArtifactSwap;
     temp_env::with_var_unset("CALLISTO_PUBLISH_NPM_CONFIG", || {
-        let root = tempfile::tempdir().unwrap();
-        let runner = PackingRunner::new("unused.tgz", "pkg", "1.0.0");
-        let context = ProviderContext::new(root.path(), &runner, None);
-        let package = operation("npm", "pkg", "1.0.0");
-        let sealed = SealedNpm::new("npm/pkg", &[("pkg-1.0.0.tgz", "sealed bytes")]);
-        let artifacts = sealed.verified();
-        std::fs::write(sealed.dir.path().join("pkg-1.0.0.tgz"), "swapped").unwrap();
-        let error = adapter_for(Ecosystem::Npm)
-            .unwrap()
-            .publish(
-                &context,
-                &operation_id(Ecosystem::Npm, &package),
-                &package,
-                Some(&artifacts),
-            )
-            .unwrap_err();
-        assert!(matches!(error, GraphError::ArtifactBytesMismatch { .. }), "{error:?}");
-        assert!(runner.calls().is_empty());
+        for swap in ArtifactSwap::ALL {
+            let root = tempfile::tempdir().unwrap();
+            let runner = PackingRunner::new("unused.tgz", "pkg", "1.0.0");
+            let context = ProviderContext::new(root.path(), &runner, None);
+            let package = operation("npm", "pkg", "1.0.0");
+            let sealed = SealedNpm::new("npm/pkg", &[("pkg-1.0.0.tgz", "sealed bytes")]);
+            let artifacts = sealed.verified();
+            let _swapped = swap.apply(&sealed.dir.path().join("pkg-1.0.0.tgz"), b"sealed bytes");
+            let error = adapter_for(Ecosystem::Npm)
+                .unwrap()
+                .publish(
+                    &context,
+                    &operation_id(Ecosystem::Npm, &package),
+                    &package,
+                    Some(&artifacts),
+                )
+                .unwrap_err();
+            assert!(swap.is_refusal(&error), "{swap:?}: {error:?}");
+            assert!(runner.calls().is_empty(), "{swap:?}");
+        }
     });
 }
 
