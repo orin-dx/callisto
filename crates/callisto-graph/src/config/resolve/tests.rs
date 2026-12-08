@@ -1014,6 +1014,20 @@ fn fixed_group_provenance_is_default_when_absent() {
 }
 
 #[test]
+fn cascade_provenance_follows_whether_the_key_is_written_not_its_value() {
+    for (key, field, values) in [
+        (ConfigKey::CASCADE_MODE, "mode", ["always", "out-of-range"]),
+        (ConfigKey::CASCADE_BUMP_SEVERITY, "bump-severity", ["minor", "patch"]),
+    ] {
+        assert_eq!(bare_resolve("[cascade]\n").provenance(&key), ConfigProvenance::Default);
+        for value in values {
+            let cfg = bare_resolve(&format!("[cascade]\n{field} = \"{value}\"\n"));
+            assert_eq!(cfg.provenance(&key), ConfigProvenance::Explicit, "{key:?} = {value}");
+        }
+    }
+}
+
+#[test]
 fn linked_group_provenance_is_explicit_when_configured() {
     let cfg = bare_resolve("[[linked-group]]\nname = \"ab\"\nmembers = [\"cargo/pkg-a\", \"cargo/pkg-b\"]\n");
     assert_eq!(cfg.provenance(&ConfigKey::LINKED_GROUP), ConfigProvenance::Explicit);

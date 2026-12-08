@@ -107,8 +107,16 @@ fn version_dry_run_text_output_shows_cascade_attribution_for_a_real_dependency_g
         "downstream-crate must cascade since its \"1.0\" requirement no longer covers 2.0.0: {plan_text}"
     );
     assert!(
-        plan_text.contains("governed by [cascade].bump-severity"),
+        plan_text.contains("governed by [cascade].bump-severity = patch (default)"),
         "the cascade-driven bump must print its ConfigProvenance attribution line in real CLI text output: {plan_text}"
+    );
+
+    // Writing the default value is still an explicit setting.
+    std::fs::write(root.join("callisto.toml"), "[cascade]\nbump-severity = \"patch\"\n").unwrap();
+    let plan_text = run_callisto_text(root, &["version", "--dry-run"]);
+    assert!(
+        plan_text.contains("governed by [cascade].bump-severity = patch\n"),
+        "{plan_text}"
     );
 }
 

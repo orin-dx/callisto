@@ -510,11 +510,11 @@ pub fn resolve(root: &Path, raw: RawConfig) -> Result<ResolvedConfig, ConfigErro
         })?;
 
     let cascade_raw = raw.cascade.unwrap_or_default();
+    if cascade_raw.mode.is_some() {
+        provenance.insert(ConfigKey::CASCADE_MODE, ConfigProvenance::Explicit);
+    }
     let mode = match cascade_raw.mode.as_deref() {
-        Some("always") => {
-            provenance.insert(ConfigKey::CASCADE_MODE, ConfigProvenance::Explicit);
-            CascadeMode::Always
-        }
+        Some("always") => CascadeMode::Always,
         Some("out-of-range") | None => CascadeMode::OutOfRange,
         Some(other) => {
             return Err(ConfigError::InvalidCascadeMode {
@@ -524,11 +524,11 @@ pub fn resolve(root: &Path, raw: RawConfig) -> Result<ResolvedConfig, ConfigErro
         }
     };
 
+    if cascade_raw.bump_severity.is_some() {
+        provenance.insert(ConfigKey::CASCADE_BUMP_SEVERITY, ConfigProvenance::Explicit);
+    }
     let bump_severity = match cascade_raw.bump_severity.as_deref() {
-        Some("minor") => {
-            provenance.insert(ConfigKey::CASCADE_BUMP_SEVERITY, ConfigProvenance::Explicit);
-            CascadeBumpSeverity::Minor
-        }
+        Some("minor") => CascadeBumpSeverity::Minor,
         Some("patch") | None => CascadeBumpSeverity::Patch,
         Some(other) => {
             return Err(ConfigError::InvalidBumpSeverity {

@@ -90,6 +90,8 @@ pub enum GraphError {
         id: PackageId,
         /// Empty, or a newline and `did you mean ...?` naming the closest workspace packages.
         hint: String,
+        /// The workspace file that names it; `None` when a command-line selector did.
+        path: Option<PathBuf>,
     },
 
     #[error("`{name}` names more than one package: {}", .candidates.iter().map(|c| format!("`{}`", c.display_name())).collect::<Vec<_>>().join(", "))]
@@ -1301,7 +1303,7 @@ impl GraphError {
             Self::Config(error) => error.exit_kind(),
             Self::InitInvalidTargetTriple { .. }
             | Self::InitInvalidProductPackage { .. }
-            | Self::UnknownPackage { .. }
+            | Self::UnknownPackage { path: None, .. }
             | Self::PendingFromNotReleaseCommit { .. }
             | Self::ReleaseSelectionInvalid {
                 reason: ReleaseSelectionInvalidReason::Duplicate,
@@ -1315,7 +1317,7 @@ impl GraphError {
     /// E102 for `id`, suggesting up to three of `known` whose names are a small edit away.
     pub fn unknown_package(id: PackageId, known: impl IntoIterator<Item = PackageId>) -> Self {
         let hint = did_you_mean(&id, known);
-        Self::UnknownPackage { id, hint }
+        Self::UnknownPackage { id, hint, path: None }
     }
 
     /// The one filesystem path this error is about, when it carries it as a structured field.
@@ -1334,7 +1336,8 @@ impl GraphError {
             | Self::ReleaseDecisionDecode { path, .. }
             | Self::InitAlreadyInitialized { path }
             | Self::InitIo { path, .. }
-            | Self::InitWorkflowExists { path } => Some(path),
+            | Self::InitWorkflowExists { path }
+            | Self::UnknownPackage { path: Some(path), .. } => Some(path),
             _ => None,
         }
     }
