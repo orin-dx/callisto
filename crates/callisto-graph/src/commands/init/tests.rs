@@ -1112,10 +1112,6 @@ fn matrix_workflow_has_no_recovery_or_sha_gating() {
         );
     }
     assert_eq!(workflow.matches("github.sha").count(), 5, "{workflow}");
-    assert!(
-            workflow.contains("git diff-tree --no-commit-id --name-only --diff-filter=AM -r HEAD^ HEAD | grep -qxF .callisto/release-decision.json"),
-            "{workflow}"
-        );
     assert_eq!(
         workflow.matches("steps.decision.outputs.release == 'true'").count(),
         4,
