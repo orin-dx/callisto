@@ -1,0 +1,14 @@
+{
+  "tool_use_id": "a9c565146a8fe2dfd",
+  "agent_id": "a9c565146a8fe2dfd",
+  "subagent_type": "workflow-subagent",
+  "token_usage": {
+    "input_tokens": 42,
+    "cache_creation_tokens": 67202,
+    "cache_read_tokens": 1541056,
+    "output_tokens": 9692,
+    "api_call_count": 21
+  },
+  "started_at": "2026-12-07T21:15:39.900646-08:00",
+  "completed_at": "2026-12-07T21:18:51.362314-08:00"
+}
