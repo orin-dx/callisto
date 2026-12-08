@@ -53,7 +53,7 @@ jobs:
           set -euo pipefail
           release=false
           if git rev-parse --verify --quiet HEAD^ > /dev/null &&
-            git diff-tree --no-commit-id --name-only --diff-filter=AM -r HEAD^ HEAD | grep -qxF .callisto/release-decision.json; then
+            [ -n "$(git diff-tree --no-commit-id --name-only --diff-filter=AM -r HEAD^ HEAD -- :/.callisto/release-decision.json)" ]; then
             release=true
           fi
           echo "release=$release" >> "$GITHUB_OUTPUT"
