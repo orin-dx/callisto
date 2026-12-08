@@ -95,7 +95,7 @@ Retired codes, no longer emitted and never reused: E008, E050, E187, E195, E199,
 | E045 | Line <line>: package name is empty | — |
 | E046 | Line <line>: invalid severity for package <name>: <source> | — |
 | E047 | Line <line>: package <name> is named more than once in this changeset's frontmatter (first on line <first_line>) | — |
-| E344 | Line <line>: `_` is reserved for changeset metadata and must hold a mapping | Write metadata as a mapping under `_:`; no package can be named `_`. |
+| E344 | Line <line>: `_` is reserved for changeset metadata and must hold a YAML mapping or list | Write metadata as a valid YAML mapping or list under `_:`; no package can be named `_`. |
 | E055 | Changeset has entries but an empty or whitespace-only summary | Add a non-empty summary after the closing `---` delimiter. |
 | E056 | Cannot write changeset: entries present but summary is empty or whitespace-only | Provide a non-empty summary describing the change. |
 | E057 | Entry <index> has an empty package name | — |

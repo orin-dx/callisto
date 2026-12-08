@@ -360,10 +360,10 @@ proptest! {
     }
 }
 
-/// Changesets 3.1 reserves `_` for a metadata mapping; it is not a package and does not change the bumps. Each source
-/// reads as `probe` patch and `other` minor in `@changesets/parse` 1.1.0 (`@changesets/cli` 3.1.0).
+/// Changesets 3.1 reserves `_` for metadata; it is not a package and does not change the bumps. Each source reads as
+/// `probe` patch and `other` minor in `@changesets/parse` 1.1.0 (`@changesets/cli` 3.1.0).
 #[test]
-fn the_reserved_metadata_mapping_is_not_a_bump() {
+fn the_reserved_metadata_is_not_a_bump() {
     let expected = parse_changeset("---\n\"probe\": patch\nother: minor\n---\n\nA patch.\n").unwrap();
     for source in [
         "---\n\"probe\": patch\n_:\n  your: \"metadata here\"\n  number: 123\nother: minor\n---\n\nA patch.\n",
@@ -371,26 +371,42 @@ fn the_reserved_metadata_mapping_is_not_a_bump() {
         "---\n\"probe\": patch\n\"_\": { a: 1, b: patch }\nother: minor\n---\n\nA patch.\n",
         "---\n\"probe\": patch\n_: {\n  a: 1 }\nother: minor\n---\n\nA patch.\n",
         "---\n\"probe\": patch\n_: {}\nother: minor\n---\n\nA patch.\n",
+        "---\n  probe: patch\n  _:\n    a: 1\n  other: minor\n---\n\nA patch.\n",
+        "---\n  probe: patch\n  _: {}\n  other: minor\n---\n\nA patch.\n",
+        "---\nprobe: patch\n_: [1, 2]\nother: minor\n---\n\nA patch.\n",
+        "---\nprobe: patch\n_:\n  - a\nother: minor\n---\n\nA patch.\n",
+        "---\nprobe: patch\n_: &x\n  a: 1\nother: minor\n---\n\nA patch.\n",
+        "---\nprobe: patch\n_: !!map\n  a: 1\nother: minor\n---\n\nA patch.\n",
     ] {
         assert_eq!(parse_changeset(source).unwrap(), expected, "source: {source:?}");
     }
 }
 
-/// `_` holding a scalar or nothing is an error, as `@changesets/parse` 1.1.0 rejects each source, so no package can be
-/// named `_`.
+/// `_` holding a scalar, nothing or invalid YAML is an error, as `@changesets/parse` 1.1.0 rejects each source, so no
+/// package can be named `_`.
 #[test]
-fn a_reserved_key_with_a_scalar_value_is_an_error() {
+fn a_reserved_key_without_a_collection_is_an_error() {
     for source in [
         "---\n_: patch\n---\n\nA patch.\n",
         "---\nprobe: patch\n\"_\": minor\n---\n\nA patch.\n",
         "---\nprobe: patch\n_:\n---\n\nA patch.\n",
         "---\n_:\n  # no entries\nprobe: patch\n---\n\nA patch.\n",
+        "---\n_: {}\n  probe: patch\n---\n\nA patch.\n",
+        "---\n_:\n\tchild: 1\nprobe: patch\n---\n\nA patch.\n",
     ] {
         assert!(
-            matches!(parse_changeset(source), Err(ParseError::MetadataNotMapping { .. })),
+            matches!(parse_changeset(source), Err(ParseError::InvalidMetadata { .. })),
             "source: {source:?}"
         );
     }
+    assert!(matches!(
+        parse_changeset("---\n_: {}\nprobe: patch\n_: {}\n---\n\nA patch.\n"),
+        Err(ParseError::DuplicateEntry {
+            line: 4,
+            first_line: 2,
+            ..
+        })
+    ));
     let changeset = cs(vec![("_", Severity::Patch)], "Summary.");
     assert_eq!(
         write_changeset(&changeset).unwrap_err(),

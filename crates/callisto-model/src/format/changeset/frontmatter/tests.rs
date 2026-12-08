@@ -61,7 +61,7 @@ fn bare_line_with_no_colon_is_missing_separator() {
 
 #[test]
 fn parses_full_entry_line() {
-    let entry = parse_entry_line("cargo/foo: patch").unwrap().unwrap();
+    let entry = parse_entry_line("cargo/foo: patch").unwrap();
     assert_eq!(entry.name, "cargo/foo");
     assert_eq!(entry.severity, Severity::Patch);
 }
@@ -80,7 +80,7 @@ fn parse_entry_line_rejects_invalid_severity() {
 
 #[test]
 fn parse_entry_line_severity_is_case_insensitive() {
-    let entry = parse_entry_line("cargo/foo: MAJOR").unwrap().unwrap();
+    let entry = parse_entry_line("cargo/foo: MAJOR").unwrap();
     assert_eq!(entry.severity, Severity::Major);
 }
 

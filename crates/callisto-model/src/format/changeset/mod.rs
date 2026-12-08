@@ -3,7 +3,10 @@ mod frontmatter;
 mod tests;
 
 use crate::{Severity, SeverityParseError};
-use frontmatter::{needs_quoting, parse_entry_line, LineError};
+use frontmatter::{metadata_value, needs_quoting, parse_entry_line, LineError};
+
+/// The frontmatter key Changesets reserves for metadata; it names no package.
+const METADATA_KEY: &str = "_";
 
 /// One parsed `.changeset/*.md` file: a frontmatter block of
 /// `name: severity` entries, followed by a free-text summary.
@@ -92,13 +95,13 @@ pub enum ParseError {
         name: String,
     },
 
-    /// The reserved `_` key holds a value that is not a mapping.
-    #[error("line {line}: `_` is reserved for changeset metadata and must hold a mapping")]
+    /// The reserved `_` key holds something other than a YAML mapping or list.
+    #[error("line {line}: `_` is reserved for changeset metadata and must hold a YAML mapping or list")]
     #[diagnostic(
         code(E344),
-        help("Write metadata as a mapping under `_:`; no package can be named `_`.")
+        help("Write metadata as a valid YAML mapping or list under `_:`; no package can be named `_`.")
     )]
-    MetadataNotMapping { line: usize },
+    InvalidMetadata { line: usize },
 
     /// A changeset with one or more entries must have a non-empty summary.
     #[error("changeset has entries but an empty or whitespace-only summary")]
@@ -134,7 +137,7 @@ pub enum WriteError {
 /// Grammar: a `---`-delimited frontmatter block starting on line 1, each non-blank,
 /// non-comment line inside it shaped `<name>: <severity>`, followed by the file's remaining
 /// content as `summary` (trimmed). `#`-comment lines and blank lines inside the frontmatter
-/// block are skipped, as is the reserved `_` metadata mapping with its indented lines. CRLF line endings are
+/// block are skipped, as is the reserved `_` metadata value with its more deeply indented lines. CRLF line endings are
 /// normalized to LF before parsing.
 pub fn parse_changeset(source: &str) -> Result<Changeset, ParseError> {
     let trimmed_bom = source.strip_prefix('\u{FEFF}').unwrap_or(source);
@@ -155,44 +158,43 @@ pub fn parse_changeset(source: &str) -> Result<Changeset, ParseError> {
     let mut entries: Vec<Entry> = Vec::new();
     let mut first_seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
 
-    let mut in_metadata = false;
-    // A block `_:` with no indented content yet; YAML reads it as null, which is not a mapping.
-    let mut empty_metadata: Option<usize> = None;
-    for (offset, &line) in lines[1..closing_index].iter().enumerate() {
-        let line_no = offset + 2; // absolute, 1-indexed; line 1 was "---"
-        if in_metadata && line.starts_with(char::is_whitespace) {
-            if !is_blank_or_comment(line) {
-                empty_metadata = None;
+    let frontmatter = &lines[1..closing_index];
+    let mut index = 0;
+    while let Some(&line) = frontmatter.get(index) {
+        let line_no = index + 2; // absolute, 1-indexed; line 1 was "---"
+        index += 1;
+        let entry = match metadata_value(line) {
+            Some(value) => {
+                // As in YAML, the value runs on through blank, comment and more deeply indented lines.
+                let mut text = value.to_string();
+                while let Some(&next) = frontmatter
+                    .get(index)
+                    .filter(|next| is_blank_or_comment(next) || indent(next) > indent(line))
+                {
+                    text.push('\n');
+                    text.push_str(next);
+                    index += 1;
+                }
+                if !holds_collection(&text) {
+                    return Err(ParseError::InvalidMetadata { line: line_no });
+                }
+                None
             }
-            continue;
-        }
-        let Some(entry) = frontmatter_entry(line) else {
-            continue;
+            None => match frontmatter_entry(line) {
+                Some(entry) => Some(entry.map_err(|e| promote_line_error(e, line_no))?),
+                None => continue,
+            },
         };
-        if let Some(opened) = empty_metadata {
-            return Err(ParseError::MetadataNotMapping { line: opened });
-        }
-        in_metadata = false;
-        let Some(entry) = entry.map_err(|e| promote_line_error(e, line_no))? else {
-            in_metadata = true;
-            let flow = line
-                .split_once(':')
-                .is_some_and(|(_, value)| value.trim_start().starts_with('{'));
-            empty_metadata = (!flow).then_some(line_no);
-            continue;
-        };
-        if let Some(&first_line) = first_seen.get(&entry.name) {
+        let name = entry.as_ref().map_or(METADATA_KEY, |entry| entry.name.as_str());
+        if let Some(&first_line) = first_seen.get(name) {
             return Err(ParseError::DuplicateEntry {
                 line: line_no,
                 first_line,
-                name: entry.name,
+                name: name.to_string(),
             });
         }
-        first_seen.insert(entry.name.clone(), line_no);
-        entries.push(entry);
-    }
-    if let Some(line) = empty_metadata {
-        return Err(ParseError::MetadataNotMapping { line });
+        first_seen.insert(name.to_string(), line_no);
+        entries.extend(entry);
     }
 
     let summary = lines[closing_index + 1..].join("\n").trim().to_string();
@@ -212,7 +214,7 @@ fn lf_line_ends(text: &str) -> String {
 }
 
 /// One frontmatter line as the reader sees it; `None` for a blank or `#`-comment line.
-fn frontmatter_entry(line: &str) -> Option<Result<Option<Entry>, LineError>> {
+fn frontmatter_entry(line: &str) -> Option<Result<Entry, LineError>> {
     if is_blank_or_comment(line) {
         return None;
     }
@@ -223,6 +225,19 @@ fn is_blank_or_comment(line: &str) -> bool {
     line.trim().is_empty() || line.trim_start().starts_with('#')
 }
 
+/// YAML indents with spaces only.
+fn indent(line: &str) -> usize {
+    line.len() - line.trim_start_matches(' ').len()
+}
+
+/// Whether `_`'s value is a mapping or a list, the only metadata `@changesets/parse` accepts.
+fn holds_collection(value: &str) -> bool {
+    matches!(
+        yaml_rust2::YamlLoader::load_from_str(value).as_deref(),
+        Ok([yaml_rust2::Yaml::Hash(_) | yaml_rust2::Yaml::Array(_)])
+    )
+}
+
 fn promote_line_error(err: LineError, line: usize) -> ParseError {
     match err {
         LineError::UnclosedQuotedName => ParseError::UnclosedQuotedName { line },
@@ -230,7 +245,6 @@ fn promote_line_error(err: LineError, line: usize) -> ParseError {
         LineError::MissingSeparator { raw } => ParseError::MissingSeparator { line, raw },
         LineError::EmptyName => ParseError::EmptyName { line },
         LineError::InvalidSeverity { name, source } => ParseError::InvalidSeverity { line, name, source },
-        LineError::MetadataNotMapping => ParseError::MetadataNotMapping { line },
     }
 }
 
@@ -259,8 +273,9 @@ pub fn write_changeset(changeset: &Changeset) -> Result<String, WriteError> {
         };
         // No escapes and one entry per line; the reader rejects a repeated name.
         let reads_back = !entry.name.contains(['"', '\r', '\n'])
+            && entry.name != METADATA_KEY
             && written.insert(entry.name.as_str())
-            && frontmatter_entry(&line).and_then(Result::ok).flatten().as_ref() == Some(entry);
+            && frontmatter_entry(&line).and_then(Result::ok).as_ref() == Some(entry);
         if !reads_back {
             return Err(WriteError::NameNotRepresentable {
                 index,

@@ -28,7 +28,7 @@
   "acceptance_criteria": [
     {
       "id": "VER-CS-01",
-      "criterion": "A changeset is a Markdown file whose line 1 is `---`, followed by one `name: severity` entry per line, a closing `---` line and a free-text summary; blank lines and lines starting with `#` inside the frontmatter are ignored. The reserved `_` key (bare or quoted) holds Changesets metadata: its block mapping, with every following indented line, or its inline `{ ... }` mapping is not a package and changes no bump, and an archived note keeps it byte for byte. Severities are `major`, `minor`, `patch` and `none` (ordered none < patch < minor < major), read case-insensitively and written lowercase."
+      "criterion": "A changeset is a Markdown file whose line 1 is `---`, followed by one `name: severity` entry per line, a closing `---` line and a free-text summary; blank lines and lines starting with `#` inside the frontmatter are ignored. The reserved `_` key (bare or quoted) holds Changesets metadata: its value, running on through blank, comment and more deeply space-indented lines, is read as YAML, must be a mapping or a list, is not a package and changes no bump, and an archived note keeps it byte for byte. Severities are `major`, `minor`, `patch` and `none` (ordered none < patch < minor < major), read case-insensitively and written lowercase."
     },
     {
       "id": "VER-CS-02",
@@ -45,7 +45,7 @@
     },
     {
       "id": "VER-CS-05",
-      "criterion": "Parsing fails on a bad entry line and reports its line number: unclosed quoted name (E042), text between a quoted name and its `:` (E043), no `:` (E044), empty name (E045), unknown severity (E046), a name already used in the same file (E047, also citing the first line), or a `_` key whose value is not a mapping, including a block `_:` with no indented content (E344).",
+      "criterion": "Parsing fails on a bad entry line and reports its line number: unclosed quoted name (E042), text between a quoted name and its `:` (E043), no `:` (E044), empty name (E045), unknown severity (E046), a name already used in the same file (E047, also citing the first line), or a `_` key whose value is not a YAML mapping or list, including an empty value or invalid YAML (E344).",
       "is_error_case": true
     },
     {
