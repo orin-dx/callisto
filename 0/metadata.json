@@ -1,0 +1,145 @@
+{
+  "cli_version": "0.13.7-nightly.202612050615.a1966955a",
+  "checkpoint_id": "01M9A6GV9JMV2PB5N0SM2H8XG3",
+  "session_id": "d58474bb-d86a-4bc1-a0f7-dfd7661b6cbe",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-08T06:47:50.204094Z",
+  "branch": "wp-pending-source-requirements",
+  "checkpoints_count": 1,
+  "save_step_count": 2,
+  "files_touched": [],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "3650bee30b29",
+  "checkpoint_transcript_start": 37862,
+  "transcript_lines_at_start": 37862,
+  "compact_transcript_start": 2986,
+  "token_usage": {
+    "input_tokens": 4,
+    "cache_creation_tokens": 322502,
+    "cache_read_tokens": 321766,
+    "output_tokens": 574,
+    "api_call_count": 2,
+    "subagent_tokens": {
+      "input_tokens": 353,
+      "cache_creation_tokens": 2049230,
+      "cache_read_tokens": 11550812,
+      "output_tokens": 50431,
+      "api_call_count": 175
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 5252,
+    "cache_creation_tokens": 22482660,
+    "cache_read_tokens": 1141666928,
+    "output_tokens": 1475362,
+    "api_call_count": 2355,
+    "subagent_tokens": {
+      "input_tokens": 11512,
+      "cache_creation_tokens": 28513514,
+      "cache_read_tokens": 525443183,
+      "output_tokens": 3162592,
+      "api_call_count": 5921
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 1054,
+    "layers": {
+      "betterleaks": 20,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 37,
+      "credentialed_uri": 14,
+      "entropy": 993,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "prompt-skill-claude-code-send-to-project-2026-12-01T19:10:17.995915Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "send-to-project"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "ef06b2d0e408",
+      "timestamp": "2026-12-01T19:10:17.995915Z",
+      "native": {
+        "command": "/send-to-project"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/send-to-project",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_013RwkJ5d5DCzi9x94XgANdc",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "workflow-authoring"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "27f89c4611ae",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 27709,
+        "end": 27710,
+        "entry_ids": [
+          "b4448200-86cf-4a93-a5ee-22728fd88efd"
+        ],
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: workflow-authoring",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 564
+  },
+  "summary": {
+    "intent": "The user checked whether wave 1 was finished. Wave 1 is a batch of about 10 fix PRs (F01–F12) being shipped in parallel.",
+    "outcome": "Wave 1 was about half done. Four PRs (#689 F01, #690 F04, #691 F03/F07, #692 F06) were pushed and waiting on CI and findings. F08 was shipping, F05 and F10/F11 were running their gates, and F02, F12 and F09 were still queued. Release PR #628 (0.23.0) was still open, pending the user's CI approval and merge.",
+    "learnings": {
+      "repo": [
+        "The release PR (#628, 0.23.0) needs the user to manually approve its CI run before it can merge.",
+        "Fixes are tracked as F-numbered items, and some are combined into one PR (F03/F07, F10/F11)."
+      ],
+      "code": [],
+      "workflow": [
+        "Work goes through stages: queued, running gates, shipping, pushed, waiting on CI and findings.",
+        "The assistant planned to report only once all 10 PRs were green, along with a recommended merge order."
+      ]
+    },
+    "friction": [
+      "Release PR #628 was blocked on the user's manual CI approval and merge.",
+      "The user had to ask for a status check because the batch was still running."
+    ],
+    "open_items": [
+      "Finish wave 1: F02, F12 and F09 were queued, F08 was shipping, and F05 and F10/F11 were in gates.",
+      "Wait for CI and findings on #689–#692.",
+      "Approve CI and merge #628 (0.23.0).",
+      "Provide a merge order once all 10 PRs are green."
+    ]
+  }
+}
