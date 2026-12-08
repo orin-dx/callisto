@@ -161,6 +161,11 @@ pub fn apply_version_plan<R: CommandRunner>(
         BTreeSet::new()
     };
     let lockfile_dirs = lockfile_dirs(root, plan, &active_ecosystems)?;
+    let pypi_refreshes = if opts.refresh_lockfiles {
+        pypi_lockfile_refreshes(runner, root, &lockfile_dirs)?
+    } else {
+        Vec::new()
+    };
     let classification = classify_manifest_writes(plan);
 
     for step in write_steps(plan, &classification) {
@@ -240,7 +245,7 @@ pub fn apply_version_plan<R: CommandRunner>(
 
     // Must run before the staging loop below, so refreshed lockfiles are on disk to be staged.
     if opts.refresh_lockfiles {
-        let refresh_results = refresh_lockfiles(runner, root, &cargo_workspaces, &lockfile_dirs)?;
+        let refresh_results = refresh_lockfiles(runner, root, &cargo_workspaces, &pypi_refreshes, &lockfile_dirs)?;
         if !refresh_results.is_empty() {
             outcome.lockfile_refresh_results = Some(refresh_results);
         }
@@ -668,6 +673,7 @@ fn refresh_lockfiles<R: CommandRunner>(
     runner: &R,
     root: &Path,
     cargo_workspaces: &BTreeSet<PathBuf>,
+    pypi_refreshes: &[(PathBuf, Refresh)],
     lockfile_dirs: &LockfileDirs,
 ) -> Result<Vec<LockfileRefreshResult>, GraphError> {
     let mut refresh_results: Vec<LockfileRefreshResult> = Vec::new();
@@ -683,13 +689,8 @@ fn refresh_lockfiles<R: CommandRunner>(
         )?);
     }
 
-    for dir in &lockfile_dirs.pypi {
-        for (file, program, args) in PYPI_REFRESH {
-            if path_exists(root, &dir.join(file))? {
-                refresh_results.push(refresh_in(runner, root, dir, file, program, args)?);
-                break;
-            }
-        }
+    for (dir, (file, program, args)) in pypi_refreshes {
+        refresh_results.push(refresh_in(runner, root, dir, file, program, args)?);
     }
 
     for dir in &lockfile_dirs.npm {
@@ -706,9 +707,45 @@ type Refresh = (&'static str, &'static str, &'static [&'static str]);
 /// For Python exactly one lockfile is refreshed per directory, in this order.
 const PYPI_REFRESH: [Refresh; 3] = [
     ("uv.lock", "uv", &["lock"]),
-    ("poetry.lock", "poetry", &["lock", "--no-update"]),
+    // Keeps locked choices from Poetry 2 on; Poetry 1 would update them, hence `REQUIRED_POETRY`.
+    ("poetry.lock", "poetry", &["lock"]),
     ("pdm.lock", "pdm", &["lock", "--update-reuse"]),
 ];
+
+const REQUIRED_POETRY: &str = ">=2";
+
+/// The Python lockfile refreshed in each of `lockfile_dirs.pypi`, checked before the first write: a refresh through
+/// Poetry needs Poetry 2 or later.
+///
+/// # Errors
+///
+/// `poetry --version` could not run, or reports a version below [`REQUIRED_POETRY`].
+fn pypi_lockfile_refreshes<R: CommandRunner>(
+    runner: &R,
+    root: &Path,
+    lockfile_dirs: &LockfileDirs,
+) -> Result<Vec<(PathBuf, Refresh)>, GraphError> {
+    let mut found = Vec::new();
+    for dir in &lockfile_dirs.pypi {
+        for refresh in PYPI_REFRESH {
+            if path_exists(root, &dir.join(refresh.0))? {
+                found.push((dir.clone(), refresh));
+                break;
+            }
+        }
+    }
+    if let Some((dir, (_, program, _))) = found.iter().find(|(_, (_, program, _))| *program == "poetry") {
+        let output = runner.run(program, &["--version"], &root.join(dir))?;
+        if !output.success() {
+            return Err(GraphError::Command(CommandError::Failed {
+                program: program.to_string(),
+                output,
+            }));
+        }
+        callisto_model::check_version(program, &output.stdout, REQUIRED_POETRY)?;
+    }
+    Ok(found)
+}
 
 type NpmRefresh = (&'static str, NpmPackageManager, &'static [&'static str]);
 

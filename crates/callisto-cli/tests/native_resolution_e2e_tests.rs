@@ -935,3 +935,72 @@ fn pnpm_workspace_shorthand_packs_current_target_versions() {
     assert_eq!(packed["dependencies"]["range"], "npm:@protocol/lib@^0.2.0");
     assert_eq!(packed["dependencies"]["path-lib"], "npm:@protocol/lib@0.2.3");
 }
+
+/// Poetry 2's `poetry lock` refreshes a bumped path dependency's locked version, and the lock stays consistent.
+#[test]
+fn poetry_lock_is_refreshed_after_version() {
+    if find_on_path("poetry").is_none() {
+        eprintln!("native coverage gap: poetry is not installed");
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    callisto_fixtures::git::init_repo(root);
+    fs::create_dir_all(root.join("core")).unwrap();
+    fs::write(
+        root.join("core/pyproject.toml"),
+        "[project]\nname = \"core-py\"\nversion = \"1.0.0\"\nrequires-python = \">=3.9\"\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("pyproject.toml"),
+        "[project]\nname = \"app-py\"\nversion = \"1.0.0\"\nrequires-python = \">=3.9\"\ndependencies = [\"core-py\"]\n\n\
+         [tool.poetry.dependencies]\ncore-py = { path = \"core\" }\n",
+    )
+    .unwrap();
+    // Local config, so the poetry that callisto runs keeps its virtualenv and cache out of the user's home too.
+    let cache = tempfile::tempdir().unwrap();
+    fs::write(
+        root.join("poetry.toml"),
+        format!(
+            "cache-dir = {:?}\n\n[virtualenvs]\ncreate = false\n",
+            cache.path().to_str().unwrap()
+        ),
+    )
+    .unwrap();
+    let poetry = |args: &[&str]| Command::new("poetry").args(args).current_dir(root).output().unwrap();
+    let locked = poetry(&["lock"]);
+    assert!(locked.status.success(), "{}", String::from_utf8_lossy(&locked.stderr));
+    callisto_fixtures::git::run_git(root, &["add", "-A"]);
+    callisto_fixtures::git::run_git(root, &["commit", "-q", "-m", "Initial commit"]);
+
+    let global = GlobalArgs {
+        format: OutputFormat::Json,
+        cwd: root.to_path_buf(),
+        dry_run: false,
+    };
+    let added = commands::add::handle(
+        AddArgs {
+            packages: vec!["pypi/core-py:major".to_string()],
+            summary: Some("Bump core-py".to_string()),
+        },
+        &global,
+    );
+    assert_eq!(added.unwrap(), std::process::ExitCode::SUCCESS);
+    let version = commands::version::handle(
+        VersionArgs {
+            no_refresh_lockfiles: false,
+            strict: false,
+            allow_empty_changesets: false,
+            emit_decision: None,
+            emit_preview: None,
+        },
+        &global,
+    );
+    assert_eq!(version.unwrap(), std::process::ExitCode::SUCCESS);
+
+    let lock = fs::read_to_string(root.join("poetry.lock")).unwrap();
+    assert!(lock.contains("name = \"core-py\"\nversion = \"2.0.0\""), "{lock}");
+    let checked = poetry(&["check", "--lock"]);
+    assert!(checked.status.success(), "{}", String::from_utf8_lossy(&checked.stderr));
+}
