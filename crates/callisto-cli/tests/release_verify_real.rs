@@ -1071,6 +1071,41 @@ fn a_changesets_pre_cycle_is_continued_and_exited_by_callisto() {
     }
 }
 
+/// Notes carrying Changesets' reserved `_` metadata in block, nested and flow form bump the packages changeset 3.x
+/// bumps, and nothing the metadata names.
+#[test]
+#[ignore = "needs the real changeset CLI; run via `just test-real-tools`"]
+fn notes_with_reserved_metadata_bump_as_changesets_does() {
+    let [changesets, _] = Changesets::pinned();
+    let dir = npm_workspace(&[
+        ("alpha", "1.0.0", None),
+        ("beta", "1.0.0", None),
+        ("gamma", "1.0.0", None),
+    ]);
+    let root = dir.path();
+    changesets.init(root, &[]);
+    for (id, source) in [
+        ("block", "---\n\"alpha\": minor\n_:\n  owner: docs\n---\n\nblock\n"),
+        (
+            "nested",
+            "---\n_:\n  nested:\n    - alpha: major\n\"beta\": patch\n---\n\nnested\n",
+        ),
+        ("flow", "---\n  _: { gamma: major }\n  \"gamma\": patch\n---\n\nflow\n"),
+    ] {
+        fs::write(root.join(format!(".changeset/{id}.md")), source).unwrap();
+    }
+    commit(root, "changesets");
+    let init = callisto(root, &["init", "--yes"]);
+    assert!(init.status.success(), "init failed: {}", stderr_of(&init));
+    commit(root, "callisto");
+
+    let planned = callisto_planned_versions(root);
+    changesets.run(root, &["version"]);
+    let real = manifest_versions(root);
+    assert_eq!(real["alpha"], "1.1.0", "changeset 3.x must read past the metadata");
+    assert_eq!(planned, real, "callisto's plan differs from changeset 3.x");
+}
+
 // ------------------------------------------------------------- yarn and bun
 
 /// Packs a released yarn or bun workspace whose dependent names its sibling `workspace:^` with the workspace's own

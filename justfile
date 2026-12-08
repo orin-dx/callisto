@@ -107,7 +107,7 @@ install-real-tools:
     tools=target/real-tools
     mkdir -p "$tools"
     export COREPACK_HOME="$PWD/$tools/corepack/home" COREPACK_ENABLE_AUTO_PIN=0
-    npm install --silent --prefer-offline --no-audit --no-fund --prefix "$tools/npm" verdaccio@6.10.4 pnpm@11.9.0 @changesets/cli@3.0.3 bun@1.4.5
+    npm install --silent --prefer-offline --no-audit --no-fund --prefix "$tools/npm" verdaccio@6.10.4 pnpm@11.9.0 @changesets/cli@3.1.0 bun@1.4.5
     # Its own prefix: the corepack package ships pnpm and npm shims that would replace the pinned pnpm.
     npm install --silent --prefer-offline --no-audit --no-fund --prefix "$tools/corepack-cli" corepack@0.36.0
     mkdir -p "$tools/corepack/bin"

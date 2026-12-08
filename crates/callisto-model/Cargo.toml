@@ -37,6 +37,7 @@ base64.workspace = true
 indexmap.workspace = true
 globset.workspace = true
 dunce.workspace = true
+yaml-rust2.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

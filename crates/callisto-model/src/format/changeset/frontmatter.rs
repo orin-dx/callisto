@@ -81,6 +81,14 @@ pub(crate) fn parse_entry_line(line: &str) -> Result<Entry, LineError> {
     Ok(Entry { name, severity })
 }
 
+/// The text after `_:` or `"_":`, the key Changesets reserves for metadata; `None` for any other key.
+pub(crate) fn metadata_value(line: &str) -> Option<&str> {
+    let trimmed = line.trim_start();
+    let key_rest = trimmed.strip_prefix("\"_\"").or_else(|| trimmed.strip_prefix('_'))?;
+    let value = key_rest.trim_start().strip_prefix(':')?;
+    (value.is_empty() || value.starts_with(char::is_whitespace)).then_some(value)
+}
+
 /// Quoted only when necessary on write. Conservative by construction — over-quoting is
 /// lossless, under-quoting corrupts output, so every character class that could make a bare
 /// scalar ambiguous or YAML-invalid triggers quoting.
