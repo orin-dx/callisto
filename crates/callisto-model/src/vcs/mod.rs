@@ -64,13 +64,6 @@ pub enum VcsError {
     #[diagnostic(code(E052), help("Check if reference or tag exists in local or remote Git refs."))]
     RefNotFound { ref_name: String },
 
-    #[error("tag glob pattern `{pattern}` is not a valid glob: {message}")]
-    #[diagnostic(
-        code(E053),
-        help("Fix the glob syntax (e.g. balance `{{`/`}}` and `[`/`]`) or use a literal tag name.")
-    )]
-    InvalidGlob { pattern: String, message: String },
-
     #[error("staged content for `{path}` no longer matches the index (worktree bytes hash to a different blob than the staged `{expected_sha}`)")]
     #[diagnostic(
         code(E059),
@@ -138,22 +131,6 @@ impl From<VcsError> for CommitWalkError {
 /// walk's output crosses the [`CommitWalker`] seam without a conversion and
 /// there is exactly one definition of a commit's shape in the workspace.
 pub type GitCommit = CommitRecord;
-
-/// Compiles `pattern` into a [`globset::GlobMatcher`], surfacing a malformed
-/// pattern as [`VcsError::InvalidGlob`] rather than letting it silently
-/// disable filtering -- which would match every tag, a real correctness
-/// risk for release tagging (a malformed tag template could make "last tag"
-/// resolution pick an unrelated package's tag). Shared by
-/// [`GitAccess::list_tags`] and `callisto-graph`'s `tags::matching_tags`, so
-/// both filter tag names with identical semantics.
-pub fn compile_tag_glob(pattern: &str) -> Result<globset::GlobMatcher, VcsError> {
-    globset::Glob::new(pattern)
-        .map(|g| g.compile_matcher())
-        .map_err(|e| VcsError::InvalidGlob {
-            pattern: pattern.to_string(),
-            message: e.to_string(),
-        })
-}
 
 /// Whether [`GitAccess::create_tag`] lets the ambient Git signing
 /// configuration (`tag.gpgSign`/`commit.gpgsign`) apply, or forces an

@@ -13,16 +13,15 @@ use crate::IdentityIndex;
 
 /// Fetches the full, unfiltered list of every tag name in the repository.
 ///
-/// Deliberately fetches with no glob pattern: callers filter afterwards via
-/// [`matching_tags`], so the fetch batches once across every package (see
-/// [`TagIndex::build`]) instead of one `git` spawn per package.
+/// Deliberately fetches with no pattern, so the fetch batches once across every package (see [`TagIndex::build`])
+/// instead of one `git` spawn per package.
 pub(crate) fn fetch_all_tags(git: &GitAccess<'_>) -> Result<Vec<String>, GraphError> {
-    let tags = git.list_tags(None)?;
+    let tags = git.list_tags()?;
     Ok(tags.into_iter().map(|t| t.as_str().to_string()).collect())
 }
 
-/// Tag names in byte order. The tags beginning with a literal prefix are one contiguous run, found by binary search, so
-/// matching a template against them does not test every tag in the repository.
+/// Tag names in byte order. The tags beginning with a template's literal prefix are one contiguous run, found by binary
+/// search, so matching a template does not test every tag in the repository.
 struct SortedTags<'a>(Vec<&'a str>);
 
 impl<'a> SortedTags<'a> {
@@ -32,95 +31,17 @@ impl<'a> SortedTags<'a> {
         SortedTags(sorted)
     }
 
-    fn starting_with(&self, prefix: &str) -> &[&'a str] {
+    /// The tags `template` may have rendered; its literal suffix is checked when each version is extracted.
+    fn candidates(&self, template: &TagTemplate) -> &[&'a str] {
+        let prefix = template.prefix();
         let start = self.0.partition_point(|tag| *tag < prefix);
         let run = self.0[start..].iter().take_while(|tag| tag.starts_with(prefix)).count();
         &self.0[start..start + run]
     }
-}
 
-/// Filters `all_tags` down to those matching `template`'s glob.
-///
-/// Compiles the glob via [`callisto_model::vcs::compile_tag_glob`] -- the same
-/// helper `GitAccess::list_tags` uses -- so tag selection is identical
-/// either way. Includes error behavior: a
-/// `template.glob()` that fails to compile surfaces as
-/// `Err(GraphError::Vcs(VcsError::InvalidGlob))` -- matching every tag is
-/// the unsafe alternative, since a malformed template must never silently
-/// make "last tag" resolution pick an unrelated package's tag.
-fn matching_tags<'a>(all_tags: &SortedTags<'a>, template: &TagTemplate) -> Result<Vec<&'a str>, GraphError> {
-    let glob = template.glob();
-    GLOB_COMPILE_COUNT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    let matcher = callisto_model::vcs::compile_tag_glob(&glob).map_err(GraphError::Vcs)?;
-
-    // A match must begin with the glob's literal text before its first wildcard, so only that run is tested.
-    let literal = glob
-        .split(['*', '?', '[', ']', '{', '}', '\\'])
-        .next()
-        .unwrap_or_default();
-    Ok(all_tags
-        .starting_with(literal)
-        .iter()
-        .copied()
-        .filter(|tag| matcher.is_match(tag))
-        .collect())
-}
-
-/// Test-observability counter: total number of times [`matching_tags`] has
-/// compiled a fresh `globset::Glob`. Production code never reads this; it
-/// exists so tests can assert `TagIndex::build` compiles/scans at most once
-/// per *distinct* tag-template glob, not once per package -- a
-/// glob `[[package]]` rule with a fixed (non-`{name}`) `tag-template` can
-/// apply the identical template string to many packages at once.
-static GLOB_COMPILE_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-
-/// Resets the internal glob-compile call counter to zero. Intended for use in test setup.
-///
-/// Process-global, like `callisto_manifests::reset_open_call_count` -- exact
-/// counts must be asserted from an isolated integration-test binary under
-/// `#[serial]`, not an inline unit test sharing this crate's `--lib`
-/// process with other, non-serial tests (see
-/// `tests/tag_glob_cache_count_test.rs`).
-pub fn reset_glob_compile_count() {
-    GLOB_COMPILE_COUNT.store(0, std::sync::atomic::Ordering::SeqCst);
-}
-
-/// Reads the current value of the internal glob-compile call counter.
-pub fn glob_compile_count() -> usize {
-    GLOB_COMPILE_COUNT.load(std::sync::atomic::Ordering::SeqCst)
-}
-
-/// Selects the highest-versioned tag matching `template` out of a full tag
-/// list obtained via [`fetch_all_tags`], reusing a `cache` of
-/// already-compiled/already-scanned candidates keyed by `template.glob()`
-/// -- a glob `[[package]]` rule with a fixed (non-`{name}`) `tag-template`
-/// string applies the identical template to every matching package, so
-/// without this cache `TagIndex::build`'s per-package loop would recompile
-/// the same `globset::Glob` and rescan the full tag list once per package
-/// sharing that template, instead of once per distinct template.
-fn select_from_tags_cached<'a>(
-    all_tags: &SortedTags<'a>,
-    template: &TagTemplate,
-    grammar: VersionGrammar,
-    cache: &mut std::collections::HashMap<String, Vec<&'a str>>,
-) -> Result<LastTagSelection, GraphError> {
-    let candidates = candidates_cached(all_tags, template, cache)?;
-    select_last_tag(template, grammar, candidates).map_err(GraphError::from)
-}
-
-/// The tags matching `template`, scanned once per distinct glob.
-fn candidates_cached<'a>(
-    all_tags: &SortedTags<'a>,
-    template: &TagTemplate,
-    cache: &mut std::collections::HashMap<String, Vec<&'a str>>,
-) -> Result<Vec<&'a str>, GraphError> {
-    let glob = template.glob();
-    if let Some(cached) = cache.get(&glob) {
-        return Ok(cached.clone());
+    fn select(&self, template: &TagTemplate, grammar: VersionGrammar) -> Result<LastTagSelection, GraphError> {
+        select_last_tag(template, grammar, self.candidates(template).iter().copied()).map_err(GraphError::from)
     }
-    let matched = matching_tags(all_tags, template)?;
-    cache.insert(glob, matched.clone());
-    Ok(matched)
 }
 
 /// Records each skipped-tag warning once, however many packages scan the same tags.
@@ -238,7 +159,6 @@ impl TagIndex {
             .collect();
         let all_tags_set: std::collections::BTreeSet<String> = all_tag_names.iter().cloned().collect();
         let all_tags = SortedTags::new(&all_tag_names);
-        let mut glob_cache: std::collections::HashMap<String, Vec<&str>> = std::collections::HashMap::new();
 
         let mut rosters = crate::history::Rosters::new(graph, identity);
         // A bare-named package's candidates are parsed and ordered once, here, and checked below.
@@ -253,10 +173,7 @@ impl TagIndex {
                 continue;
             };
             let tmpl = TagTemplate::default_for(&pkg.id);
-            let Ok(candidates) = candidates_cached(&all_tags, &tmpl, &mut glob_cache) else {
-                continue;
-            };
-            let Ok(tags) = rank_tags(&tmpl, grammar, candidates.iter().copied()) else {
+            let Ok(tags) = rank_tags(&tmpl, grammar, all_tags.candidates(&tmpl).iter().copied()) else {
                 continue;
             };
             if let Some(tag) = tags.ordered.first() {
@@ -278,12 +195,8 @@ impl TagIndex {
                 // commit did not hold the name in another ecosystem.
                 let tags = match ranked.remove(&pkg.id) {
                     Some(tags) => tags,
-                    None => rank_tags(
-                        &tmpl,
-                        grammar,
-                        candidates_cached(&all_tags, &tmpl, &mut glob_cache)?.iter().copied(),
-                    )
-                    .map_err(GraphError::from)?,
+                    None => rank_tags(&tmpl, grammar, all_tags.candidates(&tmpl).iter().copied())
+                        .map_err(GraphError::from)?,
                 };
                 record_skipped(tags.skipped, &mut diagnostics);
                 let mut chosen = None;
@@ -306,10 +219,7 @@ impl TagIndex {
                 }
                 chosen
             } else {
-                take_chosen(
-                    select_from_tags_cached(&all_tags, &tmpl, grammar, &mut glob_cache)?,
-                    &mut diagnostics,
-                )
+                take_chosen(all_tags.select(&tmpl, grammar)?, &mut diagnostics)
             };
             if chosen.is_none() {
                 let native_names: Vec<_> = identity.native_names(&pkg.id).collect();
@@ -317,10 +227,7 @@ impl TagIndex {
                     .map(|package_config| package_config.previous_tag_templates.as_slice())
                 {
                     for template in previous {
-                        chosen = take_chosen(
-                            select_from_tags_cached(&all_tags, template, grammar, &mut glob_cache)?,
-                            &mut diagnostics,
-                        );
+                        chosen = take_chosen(all_tags.select(template, grammar)?, &mut diagnostics);
                         if chosen.is_some() {
                             break;
                         }
@@ -335,7 +242,7 @@ impl TagIndex {
                     .filter(|p| p.id.ecosystem().is_some() && p.id.name() == pkg.id.name())
                     .collect();
                 let mut owned = Vec::new();
-                for tag in matching_tags(&all_tags, &unqualified)? {
+                for &tag in all_tags.candidates(&unqualified) {
                     let rev = rev_of(&tag_commits, tag);
                     if crate::history::sole_owner_at(git, &rev, pkg.id.name(), &same, identity, &mut rosters)?
                         .is_some_and(|owner| owner.id == pkg.id)
@@ -355,10 +262,7 @@ impl TagIndex {
                         ecosystem: manifest.ecosystem(),
                         name: pkg.id.name().to_string(),
                     });
-                    let qualified_last = take_chosen(
-                        select_last_tag(&qualified, grammar, all_tags.0.iter().copied()).map_err(GraphError::from)?,
-                        &mut diagnostics,
-                    );
+                    let qualified_last = take_chosen(all_tags.select(&qualified, grammar)?, &mut diagnostics);
                     chosen = newest(chosen, qualified_last);
                 }
             }

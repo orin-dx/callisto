@@ -6,7 +6,7 @@ One registry: every diagnostic code is a numeric `E####`, across every crate (`c
 
 "Fix" is the code's `help(...)` text verbatim. "—" means the variant has no help text in the source.
 
-Retired codes, no longer emitted and never reused: E008, E050, E187, E195, E199, E216, E217, E218, E248, E253, E254, E257, E258, E282, E318, E339. E254 once covered every invalid `callisto.toml` value, under the name "unknown key"; an unknown key is E325, and each value condition now has its own code (E330 to E338). E318 refused `release-pr decide` in pre mode; a release PR now runs a whole pre cycle.
+Retired codes, no longer emitted and never reused: E008, E050, E053, E187, E195, E199, E216, E217, E218, E248, E253, E254, E257, E258, E262, E282, E318, E339. E254 once covered every invalid `callisto.toml` value, under the name "unknown key"; an unknown key is E325, and each value condition now has its own code (E330 to E338). E318 refused `release-pr decide` in pre mode; a release PR now runs a whole pre cycle.
 
 ## callisto-model
 
@@ -60,7 +60,6 @@ Retired codes, no longer emitted and never reused: E008, E050, E187, E195, E199,
 | E259 | Tag template contains no `{version}` placeholder | Add a `{version}` placeholder to the tag template. |
 | E260 | Tag template contains `{version}` more than once | Use exactly one `{version}` placeholder in the tag template. |
 | E261 | Tag template contains an unknown placeholder | Remove the unknown placeholder; `{version}` is the only placeholder supported. |
-| E262 | Tag template contains a glob metacharacter outside the `{version}` placeholder | Remove the glob metacharacter from the template's literal text. |
 | E263 | Tag template has no literal text around `{version}`; its tag glob would be `*` | Add literal text before or after `{version}` so the tag glob is not `*`. |
 | E264 | Tag template renders a value that is not a legal Git ref name | Change the tag template so its rendered form is a legal Git ref name. |
 | E284 | Durable release intent uses a trust profile other than a clean Git commit | build the intent from a clean Git commit source with the GitCommit trust profile |
@@ -106,7 +105,6 @@ Retired codes, no longer emitted and never reused: E008, E050, E187, E195, E199,
 | --- | --- | --- |
 | E051 | Git error: <0> | Inspect the reported Git failure and its context; no more specific fix is known. |
 | E052 | Reference `<ref_name>` was not found | Check if reference or tag exists in local or remote Git refs. |
-| E053 | Tag glob pattern `<pattern>` is not a valid glob: <message> | Fix the glob syntax (e.g. balance `{`/`}` and `[`/`]`) or use a literal tag name. |
 | E059 | Staged content for `<path>` no longer matches the index (worktree bytes hash to a different blob than the staged `<expected_sha>`) | Re-stage the file with `git add` so the worktree matches the index, or read it again after staging. |
 | E265 | Release trust requires a SHA-1 Git object format; found `<found>` | Run release trust checks against a repository using the SHA-1 object format. |
 | E266 | Release trust requires a complete, non-shallow Git repository | Fetch full history with `git fetch --unshallow` before retrying. |
