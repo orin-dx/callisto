@@ -565,6 +565,7 @@ where
                                 "\nThe archived changeset `{}` names it; remove that entry or restore the package, then run `version` again.",
                                 cs.path.display()
                             ),
+                            path: Some(cs.path.clone()),
                         });
                     }
                     None => Some("references a package that is not in the workspace:"),

@@ -30,6 +30,7 @@ where
             return Err(GraphError::UnknownPackage {
                 id: id.clone(),
                 hint: String::new(),
+                path: None,
             });
         }
     }
