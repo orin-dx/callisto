@@ -290,3 +290,16 @@ fn a_tag_template_changed_later_does_not_reopen_a_finished_release() {
     let (_, found) = pending_after_config_change(CRATES_ONLY, &later);
     assert!(found.is_empty(), "{found:?}");
 }
+
+#[test]
+fn a_package_published_nowhere_at_its_release_is_not_reopened_by_a_later_target() {
+    let unpublished = "[[package]]\nmatch = \"cargo/release-fixture\"\npublish-to = [\"none\"]\n";
+    let (dir, _) = fixture();
+    let root = dir.path();
+    std::fs::write(root.join("callisto.toml"), unpublished).unwrap();
+    release_commit(root, "1.0.0");
+    std::fs::write(root.join("callisto.toml"), CRATES_ONLY).unwrap();
+    git(root, &["commit", "-q", "-a", "-m", "publish later releases"]);
+    let found = pending(root, 10, None).unwrap();
+    assert!(found.is_empty(), "{found:?}");
+}

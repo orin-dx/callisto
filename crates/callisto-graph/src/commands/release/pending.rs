@@ -133,7 +133,7 @@ fn release_gaps<R: CommandRunner, D: DependencyResolver, S: DependencyResolver>(
     let owners = ReleaseOwners::of(current);
     let required = ReleaseOwners::of(source);
     for entry in entries {
-        // A package that is gone, or published nowhere, cannot be released now.
+        // A package that is gone, or published nowhere now or at its release, has no tag to wait for.
         let Some(package) = owners.get(&entry.package) else {
             continue;
         };
@@ -141,6 +141,9 @@ fn release_gaps<R: CommandRunner, D: DependencyResolver, S: DependencyResolver>(
             continue;
         }
         let package = required.get(&entry.package).unwrap_or(package);
+        if !package.is_release_point() {
+            continue;
+        }
         let expected = tags.template(&package.id).render(&entry.target_version).to_string();
         // A package with several identities has one tag.
         if !seen.insert(expected.clone()) {
