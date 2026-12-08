@@ -132,8 +132,8 @@ impl Versioning for Pep440Versioning {
         let epoch = parsed.epoch();
         let (major, minor, patch) = release_triple(&parsed);
 
-        // Only a version below its own final release finalizes in place; `1.2.3.post1.dev1` is above 1.2.3.
-        let finalize_in_place = parsed < parsed.only_release().with_epoch(epoch);
+        // Only a version below the triple it bumps from finalizes in place; `1.2.3.post1.dev1` is above 1.2.3.
+        let finalize_in_place = parsed < pep440_rs::Version::new([major, minor, patch]).with_epoch(epoch);
 
         let overflow = || BumpError::Overflow {
             raw: current.render().to_string(),

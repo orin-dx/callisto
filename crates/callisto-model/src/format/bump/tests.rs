@@ -67,6 +67,9 @@ fn versioning_for_pep440_returns_an_impl() {
 #[case("1.2.3rc1.post1", Severity::Patch, "1.2.3")]
 #[case("1.2.3rc1.post1.dev1", Severity::Patch, "1.2.3")]
 #[case("1.2.3rc1.post1", Severity::Minor, "1.3.0")]
+// Components past the third are dropped, so a pre-release of 1.2.3.4 still outranks 1.2.3 and bumps forward.
+#[case("1.2.3.4rc1", Severity::Patch, "1.2.4")]
+#[case("1.2.3.4rc1.post1", Severity::Patch, "1.2.4")]
 // Epoch (N!) has no SemVer analogue and carries through unchanged.
 #[case("1!2.0.0", Severity::Major, "1!3.0.0")]
 #[case("1!2.0.0", Severity::Patch, "1!2.0.1")]
