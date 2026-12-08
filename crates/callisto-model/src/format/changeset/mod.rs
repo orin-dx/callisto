@@ -165,12 +165,14 @@ pub fn parse_changeset(source: &str) -> Result<Changeset, ParseError> {
         index += 1;
         let entry = match metadata_value(line) {
             Some(value) => {
-                // As in YAML, the value runs on through blank, comment and more deeply indented lines.
+                // As in YAML, the value runs on through blank, comment and more deeply indented lines, and a block
+                // list may sit at the key's own indent.
                 let mut text = value.to_string();
-                while let Some(&next) = frontmatter
-                    .get(index)
-                    .filter(|next| is_blank_or_comment(next) || indent(next) > indent(line))
-                {
+                while let Some(&next) = frontmatter.get(index).filter(|next| {
+                    is_blank_or_comment(next)
+                        || indent(next) > indent(line)
+                        || (indent(next) == indent(line) && is_list_item(next))
+                }) {
                     text.push('\n');
                     text.push_str(next);
                     index += 1;
@@ -228,6 +230,11 @@ fn is_blank_or_comment(line: &str) -> bool {
 /// YAML indents with spaces only.
 fn indent(line: &str) -> usize {
     line.len() - line.trim_start_matches(' ').len()
+}
+
+fn is_list_item(line: &str) -> bool {
+    let rest = line.trim_start_matches(' ').strip_prefix('-');
+    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace))
 }
 
 /// Whether `_`'s value is a mapping or a list, the only metadata `@changesets/parse` accepts.

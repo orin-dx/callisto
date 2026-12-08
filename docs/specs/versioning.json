@@ -28,7 +28,7 @@
   "acceptance_criteria": [
     {
       "id": "VER-CS-01",
-      "criterion": "A changeset is a Markdown file whose line 1 is `---`, followed by one `name: severity` entry per line, a closing `---` line and a free-text summary; blank lines and lines starting with `#` inside the frontmatter are ignored. The reserved `_` key (bare or quoted) holds Changesets metadata: its value, running on through blank, comment and more deeply space-indented lines, is read as YAML, must be a mapping or a list, is not a package and changes no bump, and an archived note keeps it byte for byte. Severities are `major`, `minor`, `patch` and `none` (ordered none < patch < minor < major), read case-insensitively and written lowercase."
+      "criterion": "A changeset is a Markdown file whose line 1 is `---`, followed by one `name: severity` entry per line, a closing `---` line and a free-text summary; blank lines and lines starting with `#` inside the frontmatter are ignored. The reserved `_` key (bare or quoted) holds Changesets metadata: its value, running on through blank, comment and more deeply space-indented lines and list items at the key's own indent, is read as YAML, must be a mapping or a list, is not a package and changes no bump, and an archived note keeps it byte for byte. Severities are `major`, `minor`, `patch` and `none` (ordered none < patch < minor < major), read case-insensitively and written lowercase."
     },
     {
       "id": "VER-CS-02",

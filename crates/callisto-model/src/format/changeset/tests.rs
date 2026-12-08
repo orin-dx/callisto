@@ -375,6 +375,8 @@ fn the_reserved_metadata_is_not_a_bump() {
         "---\n  probe: patch\n  _: {}\n  other: minor\n---\n\nA patch.\n",
         "---\nprobe: patch\n_: [1, 2]\nother: minor\n---\n\nA patch.\n",
         "---\nprobe: patch\n_:\n  - a\nother: minor\n---\n\nA patch.\n",
+        "---\nprobe: patch\n_:\n- a\n# comment\n\n- b: major\nother: minor\n---\n\nA patch.\n",
+        "---\n  probe: patch\n  _:\n  -\n  other: minor\n---\n\nA patch.\n",
         "---\nprobe: patch\n_: &x\n  a: 1\nother: minor\n---\n\nA patch.\n",
         "---\nprobe: patch\n_: !!map\n  a: 1\nother: minor\n---\n\nA patch.\n",
     ] {
