@@ -106,7 +106,7 @@ Callisto waits for a published version to appear before it announces anything: u
 
 ## Finding releases that did not finish
 
-`callisto release pending` lists the merged release commits whose release did not finish, oldest first, with what is missing. It reads each release commit's committed decision and checks that every package has its tag and every GitHub release is published, so it needs no checkout of the old commit and publishes nothing. A release publishes to the registries before it tags, so a missing tag means the release stopped early.
+`callisto release pending` lists the merged release commits whose release did not finish, oldest first, with what is missing. It reads each release commit's committed decision and checks that every package has its tag and every GitHub release is published, as that commit's `callisto.toml` configured them, so it needs no checkout of the old commit and publishes nothing. A release publishes to the registries before it tags, so a missing tag means the release stopped early.
 
 ```sh
 callisto release pending                    # text
