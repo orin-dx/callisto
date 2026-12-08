@@ -255,12 +255,12 @@ fn normalize_caret(rest: &str) -> Option<String> {
     let lower = format!("{major}.{}.{}", minor.unwrap_or(0), patch.unwrap_or(0));
 
     let upper = if major > 0 {
-        format!("{}.0.0", major + 1)
+        format!("{}.0.0", major.checked_add(1)?)
     } else if let Some(min) = minor {
         if min > 0 {
-            format!("0.{}.0", min + 1)
+            format!("0.{}.0", min.checked_add(1)?)
         } else if let Some(pat) = patch {
-            format!("0.0.{}", pat + 1)
+            format!("0.0.{}", pat.checked_add(1)?)
         } else {
             "0.1.0".to_string()
         }
@@ -279,8 +279,8 @@ fn normalize_tilde(rest: &str) -> Option<String> {
     let (major, minor, patch) = parse_version_core(rest)?;
     let lower = format!("{major}.{}.{}", minor.unwrap_or(0), patch.unwrap_or(0));
     let upper = match minor {
-        Some(min) => format!("{major}.{}.0", min + 1),
-        None => format!("{}.0.0", major + 1),
+        Some(min) => format!("{major}.{}.0", min.checked_add(1)?),
+        None => format!("{}.0.0", major.checked_add(1)?),
     };
     Some(format!(">={lower},<{upper}"))
 }
@@ -297,13 +297,13 @@ fn normalize_wildcard(clause: &str) -> Option<String> {
     let mut parts = core.split('.');
     let major: u64 = parts.next()?.parse().ok()?;
     match parts.next() {
-        None => Some(format!(">={major}.0.0,<{}.0.0", major + 1)),
+        None => Some(format!(">={major}.0.0,<{}.0.0", major.checked_add(1)?)),
         Some(minor_str) => {
             if parts.next().is_some() {
                 return None;
             }
             let minor: u64 = minor_str.parse().ok()?;
-            Some(format!(">={major}.{minor}.0,<{major}.{}.0", minor + 1))
+            Some(format!(">={major}.{minor}.0,<{major}.{}.0", minor.checked_add(1)?))
         }
     }
 }
@@ -866,16 +866,16 @@ fn rewrite_range(original: &str, target: &Version) -> Option<DepSpec> {
                 ([lower_major, lower_minor, ..], [upper_major, upper_minor, upper_rest @ ..]) => {
                     upper.epoch() == lower.epoch()
                         && upper_major == lower_major
-                        && *upper_minor == lower_minor + 1
+                        && lower_minor.checked_add(1) == Some(*upper_minor)
                         && upper_rest.iter().all(|&component| component == 0)
                 }
                 _ => false,
             });
     let epoch = epoch_prefix(target);
     let upper_bound = if one_minor_window {
-        format!("{epoch}{}.{}", target.major()?, target.minor()? + 1)
+        format!("{epoch}{}.{}", target.major()?, target.minor()?.checked_add(1)?)
     } else {
-        format!("{epoch}{}", target.major()? + 1)
+        format!("{epoch}{}", target.major()?.checked_add(1)?)
     };
     let rendered = format!(">={},<{upper_bound}", render_target(">=", target)?);
     let req = VersionReq::parse(&rendered, Ecosystem::Pypi).ok()?;
