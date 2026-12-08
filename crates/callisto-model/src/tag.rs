@@ -45,17 +45,6 @@ impl TagTemplate {
             });
         }
 
-        for (part, _name) in [(prefix, "prefix"), (suffix, "suffix")] {
-            for ch in part.chars() {
-                if matches!(ch, '*' | '?' | '[' | ']') {
-                    return Err(TagTemplateError::GlobMetacharacterInLiteral {
-                        template: raw.to_string(),
-                        ch,
-                    });
-                }
-            }
-        }
-
         let test_render = format!("{prefix}1.0.0{suffix}");
         if !is_valid_git_ref_name(&test_render) {
             return Err(TagTemplateError::InvalidGitRefName {
@@ -254,7 +243,7 @@ pub fn rank_tags<'a>(
                     code: DiagnosticCode::TagGlobNonVersionMatch,
                     severity: DiagnosticSeverity::Warning,
                     message: format!(
-                        "tag candidate `{candidate}` matched glob but placeholder `{extracted}` is not a valid {grammar:?} version"
+                        "tag candidate `{candidate}` matched the template but placeholder `{extracted}` is not a valid {grammar:?} version"
                     ),
                     package: None,
                     path: None,
@@ -313,10 +302,6 @@ pub enum TagTemplateError {
         help("Remove the unknown placeholder; `{{version}}` is the only placeholder supported.")
     )]
     UnknownPlaceholder { template: String, placeholder: String },
-
-    #[error("tag template `{template}` contains glob metacharacter `{ch}` outside the `{{version}}` placeholder")]
-    #[diagnostic(code(E262), help("Remove the glob metacharacter from the template's literal text."))]
-    GlobMetacharacterInLiteral { template: String, ch: char },
 
     #[error("tag template `{template}` has no literal text around `{{version}}`; its tag glob would be `*`")]
     #[diagnostic(

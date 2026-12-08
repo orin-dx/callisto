@@ -20,12 +20,13 @@ fn red_c3_renamed_tag_template_still_finds_prior_tags() {
     );
 }
 
-/// Braces in a template's literal text are part of the tag name, not glob alternation.
+/// A template's literal text is part of the tag name, not a glob.
 #[test]
 fn literal_braces_in_tag_templates_find_their_tags() {
     for (rule, tag) in [
         ("tag-template = \"foo{a,b}@{version}\"", "foo{a,b}@1.0.0"),
         ("tag-template = \"v{version}{rc}\"", "v1.0.0{rc}"),
+        ("tag-template = \"foo]x@{version}\"", "foo]x@1.0.0"),
         (
             "tag-template = \"bar@{version}\"\nprevious-tag-templates = [\"foo{a,b}@{version}\"]",
             "foo{a,b}@1.0.0",

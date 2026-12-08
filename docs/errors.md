@@ -6,7 +6,7 @@ One registry: every diagnostic code is a numeric `E####`, across every crate (`c
 
 "Fix" is the code's `help(...)` text verbatim. "—" means the variant has no help text in the source.
 
-Retired codes, no longer emitted and never reused: E008, E050, E187, E195, E199, E216, E217, E218, E248, E253, E254, E257, E258, E282, E318, E339. E254 once covered every invalid `callisto.toml` value, under the name "unknown key"; an unknown key is E325, and each value condition now has its own code (E330 to E338). E318 refused `release-pr decide` in pre mode; a release PR now runs a whole pre cycle.
+Retired codes, no longer emitted and never reused: E008, E050, E053, E187, E195, E199, E216, E217, E218, E248, E253, E254, E257, E258, E262, E282, E318, E339. E254 once covered every invalid `callisto.toml` value, under the name "unknown key"; an unknown key is E325, and each value condition now has its own code (E330 to E338). E318 refused `release-pr decide` in pre mode; a release PR now runs a whole pre cycle.
 
 ## callisto-model
 
@@ -60,7 +60,6 @@ Retired codes, no longer emitted and never reused: E008, E050, E187, E195, E199,
 | E259 | Tag template contains no `{version}` placeholder | Add a `{version}` placeholder to the tag template. |
 | E260 | Tag template contains `{version}` more than once | Use exactly one `{version}` placeholder in the tag template. |
 | E261 | Tag template contains an unknown placeholder | Remove the unknown placeholder; `{version}` is the only placeholder supported. |
-| E262 | Tag template contains a glob metacharacter outside the `{version}` placeholder | Remove the glob metacharacter from the template's literal text. |
 | E263 | Tag template has no literal text around `{version}`; its tag glob would be `*` | Add literal text before or after `{version}` so the tag glob is not `*`. |
 | E264 | Tag template renders a value that is not a legal Git ref name | Change the tag template so its rendered form is a legal Git ref name. |
 | E284 | Durable release intent uses a trust profile other than a clean Git commit | build the intent from a clean Git commit source with the GitCommit trust profile |

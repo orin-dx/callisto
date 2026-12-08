@@ -53,11 +53,11 @@ fn parse_rejects_multiple_version_placeholders() {
 }
 
 #[test]
-fn parse_rejects_glob_metacharacter_in_literal_text() {
+fn parse_rejects_literal_text_git_forbids_in_a_ref_name() {
     let err = TagTemplate::parse("v*{version}").unwrap_err();
     assert!(
-        matches!(err, TagTemplateError::GlobMetacharacterInLiteral { ch: '*', .. }),
-        "expected GlobMetacharacterInLiteral{{ch: '*'}}, got {err:?}"
+        matches!(err, TagTemplateError::InvalidGitRefName { .. }),
+        "expected InvalidGitRefName, got {err:?}"
     );
 }
 
