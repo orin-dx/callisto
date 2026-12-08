@@ -511,7 +511,7 @@ fn object_ids_rejects_an_answer_that_is_not_an_object_id() {
 /// A `git log` record with no message after its sha is a distinct, typed [`VcsError::MalformedLogOutput`] (E301).
 #[test]
 fn commits_since_rejects_a_record_with_no_field_separator() {
-    let stdout = format!("{}\0", "a".repeat(40));
+    let stdout = format!("\0{}\0", "a".repeat(40));
     let runner = FakeRunner {
         calls: Mutex::new(Vec::new()),
         response: Box::new(move |_args| Ok(ok(stdout.clone()))),

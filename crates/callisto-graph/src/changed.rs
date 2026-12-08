@@ -264,13 +264,13 @@ pub fn changed_source_files_of_uncovered(
 
 /// Which packages a path belongs to: those with a spec that is an ancestor directory of it, and those with the `.`
 /// spec, which every path falls under.
-struct SpecIndex<'a> {
+pub(crate) struct SpecIndex<'a> {
     by_directory: std::collections::HashMap<&'a Path, Vec<usize>>,
     everywhere: Vec<usize>,
 }
 
 impl<'a> SpecIndex<'a> {
-    fn new(specs: &'a [Vec<PathBuf>]) -> Self {
+    pub(crate) fn new(specs: &'a [Vec<PathBuf>]) -> Self {
         let mut by_directory: std::collections::HashMap<&Path, Vec<usize>> = std::collections::HashMap::new();
         let mut everywhere = Vec::new();
         for (package, package_specs) in specs.iter().enumerate() {
@@ -288,7 +288,7 @@ impl<'a> SpecIndex<'a> {
         }
     }
 
-    fn owners_of(&self, path: &Path, mut found: impl FnMut(usize)) {
+    pub(crate) fn owners_of(&self, path: &Path, mut found: impl FnMut(usize)) {
         for &package in &self.everywhere {
             found(package);
         }

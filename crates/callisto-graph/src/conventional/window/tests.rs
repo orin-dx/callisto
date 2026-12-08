@@ -42,6 +42,7 @@ fn record(sha: &str, summary: &str, body: Option<&str>) -> CommitRecord {
         sha: CommitSha::parse(sha).unwrap(),
         summary: summary.to_string(),
         body: body.map(str::to_string),
+        files: Vec::new(),
     }
 }
 
@@ -64,10 +65,10 @@ fn test_fetch_commits_accepts_any_commit_walker_impl() {
     let commits = fetch_commits(&walker, &InferenceWindow::FullHistory, &pathspecs).unwrap();
 
     assert_eq!(commits.len(), 2);
-    assert_eq!(commits[0].sha().as_str(), sha_a);
-    assert_eq!(commits[0].subject(), "add thing");
-    assert_eq!(commits[1].sha().as_str(), sha_b);
-    assert_eq!(commits[1].subject(), "bug");
+    assert_eq!(commits[0].0.sha().as_str(), sha_a);
+    assert_eq!(commits[0].0.subject(), "add thing");
+    assert_eq!(commits[1].0.sha().as_str(), sha_b);
+    assert_eq!(commits[1].0.subject(), "bug");
 
     let calls = walker.calls.lock().unwrap();
     assert_eq!(calls.len(), 1, "expected exactly one walk, got {calls:?}");
@@ -147,7 +148,7 @@ fn test_real_git_access_backend_satisfies_commit_walker_and_filters_by_pathspec(
         .expect("fetch_commits must succeed against a real repository");
 
     assert_eq!(commits.len(), 1);
-    assert_eq!(commits[0].subject(), "add pkg-a file");
+    assert_eq!(commits[0].0.subject(), "add pkg-a file");
 }
 
 /// Spec: an empty pathspecs slice returns every commit, mirroring
@@ -197,11 +198,11 @@ fn test_fetch_commits_since_commit_is_exclusive() {
     let commits = fetch_commits(&git, &window, &[]).unwrap();
 
     assert_eq!(commits.len(), 1);
-    assert_eq!(commits[0].subject(), "c2");
+    assert_eq!(commits[0].0.subject(), "c2");
 }
 
 /// A `CommandRunner` double standing in for the `git` binary. Returns a
-/// canned `git log` payload in the `-z --format=%H%n%B` record shape
+/// canned `git log` payload in the `-z --format=%x00%H%n%B` record shape
 /// `GitAccess` issues.
 struct FakeGitLogRunner {
     stdout: String,
@@ -236,7 +237,7 @@ fn test_inference_parses_commits_read_through_git_access() {
     let dir = tempfile::tempdir().unwrap();
     let sha_a = "a".repeat(40);
     let sha_b = "b".repeat(40);
-    let stdout = format!("{sha_a}\nfeat(core): add thing\n\nSome body text\n\0{sha_b}\nfix: bug\n\0");
+    let stdout = format!("\0{sha_a}\nfeat(core): add thing\n\nSome body text\n\0\0{sha_b}\nfix: bug\n\0");
     let runner = FakeGitLogRunner { stdout };
     let git = GitAccess::new(dir.path(), &runner);
 
@@ -244,10 +245,10 @@ fn test_inference_parses_commits_read_through_git_access() {
         fetch_commits(&git, &InferenceWindow::FullHistory, &[]).expect("inference must parse the git log records");
 
     assert_eq!(commits.len(), 2);
-    assert_eq!(commits[0].sha().as_str(), sha_a);
-    assert_eq!(commits[0].subject(), "add thing");
-    assert_eq!(commits[1].sha().as_str(), sha_b);
-    assert_eq!(commits[1].subject(), "bug");
+    assert_eq!(commits[0].0.sha().as_str(), sha_a);
+    assert_eq!(commits[0].0.subject(), "add thing");
+    assert_eq!(commits[1].0.sha().as_str(), sha_b);
+    assert_eq!(commits[1].0.subject(), "bug");
 }
 
 /// Spec: a `CommandError` raised deep inside the VCS backend keeps its

@@ -1398,11 +1398,10 @@ struct FixedInference {
 impl crate::infer::SeverityInference for FixedInference {
     fn infer(
         &self,
-        _pkg: &callisto_model::Package,
         _git: &callisto_model::vcs::GitAccess<'_>,
-        _window: crate::infer::InferenceWindowSpec<'_>,
-    ) -> Result<Option<crate::infer::InferenceOutcome>, GraphError> {
-        Ok(Some(self.outcome.clone()))
+        windows: &[crate::infer::InferenceWindowSpec],
+    ) -> Result<Vec<Option<crate::infer::InferenceOutcome>>, GraphError> {
+        Ok(vec![Some(self.outcome.clone()); windows.len()])
     }
 }
 

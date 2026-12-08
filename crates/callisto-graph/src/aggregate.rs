@@ -468,6 +468,9 @@ where
         git.require_full_history()?;
     }
 
+    // Every auto package's window is worked out first, so one inference call reads each shared history once.
+    let mut inferring = Vec::new();
+    let mut windows = Vec::new();
     for pkg in graph.packages() {
         let last_tag = tags.last_tag(&pkg.id);
         let cur_ver = last_tag
@@ -482,8 +485,7 @@ where
 
         // Changeset packages take severity from pending changesets only, and disabled inference infers nothing: neither
         // works out an inference window, which would otherwise peel tags package by package.
-        let inferred = if pkg.release_trigger == ReleaseTrigger::Auto && inference.is_active() {
-            let pathspecs: Vec<PathBuf> = crate::changed::package_paths(pkg);
+        if pkg.release_trigger == ReleaseTrigger::Auto && inference.is_active() {
             let native_names: Vec<_> = identity.native_names(&pkg.id).collect();
             let policy = resolve_package_config(&native_names, config)
                 .and_then(|pcfg| pcfg.pre_major_inference)
@@ -491,30 +493,35 @@ where
             let since = last_tag
                 .map(|t| resolve_since(git, tags, t.name.as_str()))
                 .transpose()?;
-            let window = crate::infer::InferenceWindowSpec {
-                pathspecs: &pathspecs,
+            inferring.push(&pkg.id);
+            windows.push(crate::infer::InferenceWindowSpec {
+                pathspecs: crate::changed::package_paths(pkg),
                 since,
-                current_version: &cur_ver,
+                current_version: cur_ver,
                 has_prior_release: last_tag.is_some(),
                 policy,
-            };
-            inference.infer(pkg, git, window)?
-        } else {
-            None
-        };
+            });
+        }
+    }
+    let outcomes = if windows.is_empty() {
+        Vec::new()
+    } else {
+        inference.infer(git, &windows)?
+    };
 
-        if let Some(outcome) = inferred
+    for (id, outcome) in inferring.into_iter().zip(outcomes) {
+        if let Some(outcome) = outcome
             && outcome.severity > Severity::None
         {
             agg.add(
-                &pkg.id,
+                id,
                 outcome.severity,
                 Source::Inference {
                     commits: outcome.commit_count,
                     remapped: outcome.remapped,
                 },
             );
-            agg.inference_commits.insert(pkg.id.clone(), outcome.commits.clone());
+            agg.inference_commits.insert(id.clone(), outcome.commits);
         }
     }
 
