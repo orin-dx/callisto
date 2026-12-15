@@ -40,12 +40,12 @@ fn nested_workspace_repo() -> tempfile::TempDir {
     .unwrap();
     fs::write(
         root.join("native/crates/a/Cargo.toml"),
-        "[package]\nname = \"a\"\nversion.workspace = true\nedition.workspace = true\n",
+        "[package]\nname = \"a\"\nversion.workspace = true\nedition.workspace = true\ndescription = \"a\"\nlicense = \"MIT\"\n",
     )
     .unwrap();
     fs::write(
         root.join("native/crates/b/Cargo.toml"),
-        "[package]\nname = \"b\"\nversion = \"0.1.0\"\nedition.workspace = true\n\n[dependencies]\na = { workspace = true }\n",
+        "[package]\nname = \"b\"\nversion = \"0.1.0\"\nedition.workspace = true\ndescription = \"b\"\nlicense = \"MIT\"\n\n[dependencies]\na = { workspace = true }\n",
     )
     .unwrap();
     fs::write(root.join("native/crates/a/src/lib.rs"), "\n").unwrap();

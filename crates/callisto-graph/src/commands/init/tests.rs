@@ -447,7 +447,11 @@ fn preview_matches_release_dry_run_without_writing() {
     let facts = detect_in(dir.path()).unwrap();
     let config = render_config(&facts, &INDEPENDENT);
     let locator = IgnoreWalkLocator::new(dir.path());
-    let preview = preview(&facts, &config, &locator, &RealGitRunner).unwrap().0.unwrap();
+    let preview = preview(&facts, &config, &locator, &RealGitRunner)
+        .unwrap()
+        .0
+        .unwrap()
+        .unwrap();
     assert!(!dir.path().join("callisto.toml").exists());
     let released: Vec<String> = preview
         .intent
@@ -477,6 +481,7 @@ fn preview_includes_artifact_uploads() {
     let plan = preview(&facts, &config, &IgnoreWalkLocator::new(dir.path()), &RealGitRunner)
         .unwrap()
         .0
+        .unwrap()
         .unwrap();
     assert!(plan.intent.operations().iter().any(|operation| matches!(
         operation.id().role,

@@ -295,7 +295,7 @@
     },
     {
       "id": "REL-PUB-16",
-      "criterion": "A package this repository has never tagged that publishes to crates.io must set `description` and either `license` or `license-file` in its `Cargo.toml`, directly or from `[workspace.package]`; an empty value counts as unset. Otherwise `release` and `release --dry-run` stop with E323 naming the package and the missing field, before any publish, tag or push.",
+      "criterion": "A package this repository has never tagged that publishes to crates.io must set `description` and either `license` or `license-file` in its `Cargo.toml`, directly or from `[workspace.package]`; an empty value counts as unset. Otherwise `release`, `release --dry-run`, `release plan` and the release PR body's publish plan stop with E323 naming the package and every missing field, before any publish, tag or push, and the init preview says the release would fail with it.",
       "is_error_case": true
     },
     {
@@ -368,7 +368,7 @@
     },
     {
       "id": "REL-GH-04",
-      "criterion": "Each artifact (a `[[release.artifact]]` or a `[release] targets` expansion) becomes one upload named `asset-name` on the product package's GitHub release, tagged with the product's own tag and prerelease flag regardless of the asset owner package's version. An artifact whose `package` is not in the release fails with E179, and a `product-package` that is missing or does not target `github-release` fails with E197. When an artifact's owner package is selected but the product package is not, Callisto warns on stderr, records a `product-artifact-owner-without-product` diagnostic (surfaced in `--format json`; see REL-CMD-04), and derives no slot for that asset.",
+      "criterion": "Each artifact (a `[[release.artifact]]` or a `[release] targets` expansion) becomes one upload named `asset-name` on the product package's GitHub release, tagged with the product's own tag and prerelease flag regardless of the asset owner package's version. An artifact whose `package` is not in the release fails with E179, and a `product-package` that does not target `github-release` fails with E197. When an artifact's owner package is selected but the product package is not, Callisto warns on stderr, records a `product-artifact-owner-without-product` diagnostic (surfaced in `--format json`; see REL-CMD-04), and derives no slot for that asset.",
       "is_error_case": true
     },
     {
@@ -442,7 +442,7 @@
     },
     {
       "id": "REL-ERR-03",
-      "criterion": "`[release] targets` with an `asset-name` template expands, in config resolution, to one artifact per target for the product package; `{target}` is the only placeholder. A `[release]` section fails config loading with E197 when it has neither `targets` nor a `[[release.artifact]]`, has only one of `targets` and `asset-name`, uses another placeholder, names a product target also declared by a `[[release.artifact]]`, or has an unsafe `target` or `asset-name`, or a duplicate `asset-name`. An unqualified `product-package` or artifact `package` fails config loading with E317 (a bare name) or E316 (the colon form). A `[release.profiles]` table is an unknown key and fails config loading.",
+      "criterion": "`[release] targets` with an `asset-name` template expands, in config resolution, to one artifact per target for the product package; `{target}` is the only placeholder. A `product-package` that names no workspace package fails workspace loading with E197, so `status --check` reports it. A `[release]` section fails config loading with E197 when it has neither `targets` nor a `[[release.artifact]]`, has only one of `targets` and `asset-name`, uses another placeholder, names a product target also declared by a `[[release.artifact]]`, or has an unsafe `target` or `asset-name`, or a duplicate `asset-name`. An unqualified `product-package` or artifact `package` fails config loading with E317 (a bare name) or E316 (the colon form). A `[release.profiles]` table is an unknown key and fails config loading.",
       "is_error_case": true
     }
   ],

@@ -305,10 +305,20 @@ fn matrix_warns_on_a_release_artifact_with_an_unknown_package() {
     let tmp = tempfile::TempDir::new().unwrap();
     callisto_fixtures::git::init_repo(tmp.path());
     let root = tmp.path();
-    std::fs::write(root.join("Cargo.toml"), "[workspace]\nmembers = []\nresolver = \"2\"\n").unwrap();
+    std::fs::write(
+        root.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"tool\"]\nresolver = \"2\"\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(root.join("tool/src")).unwrap();
+    std::fs::write(
+        root.join("tool/Cargo.toml"),
+        "[package]\nname = \"tool\"\nversion = \"1.0.0\"\nedition = \"2021\"\n",
+    )
+    .unwrap();
     std::fs::write(
         root.join("callisto.toml"),
-        "[release]\nproduct-package = \"cargo/missing\"\nforge-repository = \"example/tool\"\n\n\
+        "[release]\nproduct-package = \"cargo/tool\"\nforge-repository = \"example/tool\"\n\n\
          [[release.artifact]]\npackage = \"cargo/missing\"\ntarget = \"x86_64-unknown-linux-gnu\"\nasset-name = \"missing.tar.gz\"\n",
     )
     .unwrap();

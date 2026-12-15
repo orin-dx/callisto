@@ -107,46 +107,8 @@ pub fn derive_selected_release_decision<R: callisto_model::CommandRunner, D: Dep
     selections: &[ReleasePackageId],
 ) -> Result<ReleaseDecisionV1, GraphError> {
     let complete = derive_release_decision(workspace, plan)?;
-
-    let mut seen = std::collections::BTreeSet::new();
-    if let Some(duplicate) = selections.iter().find(|selection| !seen.insert(*selection)) {
-        return Err(GraphError::ReleaseSelectionInvalid {
-            package: duplicate.clone(),
-            reason: ReleaseSelectionInvalidReason::Duplicate,
-        });
-    }
-
-    let selected = selections.iter().collect::<std::collections::BTreeSet<_>>();
-    let owners = ReleaseOwners::of(workspace);
-    let released = complete
-        .entries()
-        .iter()
-        .map(|entry| &entry.package)
-        .collect::<std::collections::BTreeSet<_>>();
-    for selection in &selected {
-        let Some(package) = owners.get(selection) else {
-            let missing = callisto_model::PackageId::Prefixed {
-                ecosystem: selection.ecosystem(),
-                name: selection.name().to_string(),
-            };
-            return Err(GraphError::unknown_package(
-                missing,
-                workspace.graph.packages().map(Package::canonical_id),
-            ));
-        };
-        let reason = if !released.contains(*selection) {
-            ReleaseSelectionInvalidReason::NotARelease
-        } else if !package.is_release_point() {
-            ReleaseSelectionInvalidReason::NoDispatchableTarget
-        } else {
-            continue;
-        };
-        return Err(GraphError::ReleaseSelectionInvalid {
-            package: (*selection).clone(),
-            reason,
-        });
-    }
-
+    let owners = ReleaseOwners::of(workspace)?;
+    let selected = validate_selections(workspace, &owners, complete.entries(), selections)?;
     let entries = expand_selection(workspace, &owners, complete.into_entries(), &selected);
     ReleaseDecisionV1::new(entries).map_err(GraphError::from)
 }
@@ -175,13 +137,54 @@ pub fn pending_version_work<R: CommandRunner, D: DependencyResolver>(
     if plan.bumps.is_empty() {
         return Ok(Vec::new());
     }
-    let owners = ReleaseOwners::of(workspace);
+    let owners = ReleaseOwners::of(workspace)?;
     let mut entries = derive_release_decision(workspace, &plan)?.into_entries();
     entries.retain(|entry| owners.get(&entry.package).is_some_and(Package::is_release_point));
     if !selections.is_empty() {
         entries = expand_selection(workspace, &owners, entries, &selections.iter().collect());
     }
     Ok(entries.into_iter().map(|entry| entry.package).collect())
+}
+
+/// Checks each `--package` selection in the one order both release routes share: not repeated, a workspace package,
+/// one that publishes somewhere, and one `entries` releases.
+fn validate_selections<'s, R: callisto_model::CommandRunner, D: DependencyResolver>(
+    workspace: &Workspace<'_, R, D>,
+    owners: &ReleaseOwners<'_>,
+    entries: &[ReleaseDecisionEntry],
+    selections: &'s [ReleasePackageId],
+) -> Result<std::collections::BTreeSet<&'s ReleasePackageId>, GraphError> {
+    let mut seen = std::collections::BTreeSet::new();
+    if let Some(duplicate) = selections.iter().find(|selection| !seen.insert(*selection)) {
+        return Err(GraphError::ReleaseSelectionInvalid {
+            package: duplicate.clone(),
+            reason: ReleaseSelectionInvalidReason::Duplicate,
+        });
+    }
+    for selection in selections {
+        let Some(package) = owners.get(selection) else {
+            let missing = callisto_model::PackageId::Prefixed {
+                ecosystem: selection.ecosystem(),
+                name: selection.name().to_string(),
+            };
+            return Err(GraphError::unknown_package(
+                missing,
+                workspace.graph.packages().map(Package::canonical_id),
+            ));
+        };
+        let reason = if !package.is_release_point() {
+            ReleaseSelectionInvalidReason::NoDispatchableTarget
+        } else if !entries.iter().any(|entry| &entry.package == selection) {
+            ReleaseSelectionInvalidReason::NotARelease
+        } else {
+            continue;
+        };
+        return Err(GraphError::ReleaseSelectionInvalid {
+            package: selection.clone(),
+            reason,
+        });
+    }
+    Ok(seen)
 }
 
 /// Keeps the selected entries plus every entry sharing a fixed or linked group
@@ -262,44 +265,10 @@ pub(crate) fn derive_release_roster<R: callisto_model::CommandRunner, D: Depende
         }
     }
 
-    let mut seen = std::collections::BTreeSet::new();
-    let owners = ReleaseOwners::of(workspace);
-    let unreleased = entries
-        .iter()
-        .map(|entry| entry.package.clone())
-        .collect::<std::collections::BTreeSet<_>>();
-    for selection in selections {
-        if !seen.insert(selection) {
-            return Err(GraphError::ReleaseSelectionInvalid {
-                package: selection.clone(),
-                reason: ReleaseSelectionInvalidReason::Duplicate,
-            });
-        }
-        let Some(package) = owners.get(selection) else {
-            let missing = callisto_model::PackageId::Prefixed {
-                ecosystem: selection.ecosystem(),
-                name: selection.name().to_string(),
-            };
-            return Err(GraphError::unknown_package(
-                missing,
-                workspace.graph.packages().map(Package::canonical_id),
-            ));
-        };
-        if !package.is_release_point() {
-            return Err(GraphError::ReleaseSelectionInvalid {
-                package: selection.clone(),
-                reason: ReleaseSelectionInvalidReason::NoDispatchableTarget,
-            });
-        }
-        if !unreleased.contains(selection) {
-            return Err(GraphError::ReleaseSelectionInvalid {
-                package: selection.clone(),
-                reason: ReleaseSelectionInvalidReason::NotARelease,
-            });
-        }
-    }
+    let owners = ReleaseOwners::of(workspace)?;
+    let selected = validate_selections(workspace, &owners, &entries, selections)?;
     if !selections.is_empty() {
-        entries = expand_selection(workspace, &owners, entries, &seen);
+        entries = expand_selection(workspace, &owners, entries, &selected);
     }
     if entries.is_empty() {
         return Ok(None);
@@ -373,15 +342,15 @@ pub(crate) struct ReleaseOwners<'w>(std::collections::BTreeMap<ReleasePackageId,
 impl<'w> ReleaseOwners<'w> {
     pub(crate) fn of<R: callisto_model::CommandRunner, D: DependencyResolver>(
         workspace: &'w Workspace<'_, R, D>,
-    ) -> Self {
+    ) -> Result<Self, GraphError> {
         let mut owners = std::collections::BTreeMap::new();
         // By release identity, not name: a dual-manifest package's npm name can differ from its id.
         for package in workspace.graph.packages() {
-            for id in release_package_ids(&workspace.identity, package).unwrap_or_default() {
+            for id in release_package_ids(&workspace.identity, package)? {
                 owners.entry(id).or_insert(package);
             }
         }
-        Self(owners)
+        Ok(Self(owners))
     }
 
     /// The workspace package with this exact release identity.

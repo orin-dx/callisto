@@ -914,32 +914,22 @@ fn require_dependencies_selected<R: CommandRunner, D: DependencyResolver>(
     Ok(())
 }
 
-/// A configured product package must exist and publish to github-release; otherwise
-/// derivation would silently yield zero artifact slots.
+/// A configured product package must publish to github-release; otherwise derivation would silently yield zero
+/// artifact slots. That it exists is checked when the workspace loads.
 fn require_product_package_publishes_to_forge<R: CommandRunner, D: DependencyResolver>(
     workspace: &Workspace<'_, R, D>,
     product: &callisto_model::PackageId,
 ) -> Result<(), GraphError> {
-    let mut found = false;
-    for package in workspace.graph.packages() {
-        if !workspace.identity.identifies(product, &package.id) {
-            continue;
-        }
-        found = true;
-        if package
-            .publish_to
-            .iter()
-            .any(|target| matches!(target, PublishTarget::GitHubRelease))
-        {
-            return Ok(());
-        }
+    if workspace.graph.packages().any(|package| {
+        workspace.identity.identifies(product, &package.id)
+            && package.publish_to.contains(&PublishTarget::GitHubRelease)
+    }) {
+        return Ok(());
     }
-    let detail = if found {
-        format!("product-package `{product}` does not publish to github-release")
-    } else {
-        format!("product-package `{product}` is not a package in this workspace")
-    };
-    Err(crate::error::ConfigError::InvalidProductRelease { detail }.into())
+    Err(crate::error::ConfigError::InvalidProductRelease {
+        detail: format!("product-package `{product}` does not publish to github-release"),
+    }
+    .into())
 }
 
 /// Warns that `owner`'s asset has no release to attach to, since its product isn't selected for release.

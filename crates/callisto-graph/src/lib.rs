@@ -138,6 +138,9 @@ impl<'a, R: CommandRunner> Workspace<'a, R, ManifestWalkResolver> {
         let graph = ManifestWalkResolver::build(&root, locator, &config, &manifest_cache)?;
 
         config.groups = GroupTable::resolve(&config.raw_groups, graph.identity())?;
+        if let Some(product) = &config.product_release {
+            require_product_package(&graph, &product.package)?;
+        }
 
         let identity = graph.identity().clone();
 
@@ -153,6 +156,20 @@ impl<'a, R: CommandRunner> Workspace<'a, R, ManifestWalkResolver> {
             identity,
         })
     }
+}
+
+/// A configured product package must be a package in this workspace.
+fn require_product_package(graph: &ManifestWalkResolver, product: &PackageId) -> Result<(), GraphError> {
+    if graph
+        .packages()
+        .any(|package| graph.identity().identifies(product, &package.id))
+    {
+        return Ok(());
+    }
+    Err(ConfigError::InvalidProductRelease {
+        detail: format!("product-package `{product}` is not a package in this workspace"),
+    }
+    .into())
 }
 
 impl<'a, R: CommandRunner, D: DependencyResolver> Workspace<'a, R, D> {

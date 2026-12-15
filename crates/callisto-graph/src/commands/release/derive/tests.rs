@@ -1030,7 +1030,7 @@ fn dual_pair_repo(a_cargo: &str, b_cargo: &str, a_npm: &str, b_npm: &str) -> tem
 /// [`dual_pair_repo`] whose owners `a` and `b` publish to `targets`.
 fn dual_pair_repo_to(targets: [&str; 2], a_cargo: &str, b_cargo: &str, a_npm: &str, b_npm: &str) -> tempfile::TempDir {
     let cargo = |name: &str, table: &str| {
-        format!("[package]\nname = \"{name}\"\nversion = \"1.0.0\"\nedition = \"2021\"\n{table}")
+        format!("[package]\nname = \"{name}\"\nversion = \"1.0.0\"\nedition = \"2021\"\ndescription = \"x\"\nlicense = \"MIT\"\n{table}")
     };
     let npm = |name: &str, dependencies: &str| {
         format!(r#"{{"name":"{name}","version":"1.0.0","dependencies":{{{dependencies}}}}}"#)
@@ -1235,7 +1235,7 @@ fn a_dev_edge_is_not_dropped_for_a_cycle_through_another_ecosystem() {
 /// wait for its other distribution and close a loop no single ecosystem holds.
 fn fallback_loop_repo(a_table: &str) -> tempfile::TempDir {
     let cargo = |name: &str, table: &str| {
-        format!("[package]\nname = \"{name}\"\nversion = \"1.0.0\"\nedition = \"2021\"\n{table}")
+        format!("[package]\nname = \"{name}\"\nversion = \"1.0.0\"\nedition = \"2021\"\ndescription = \"x\"\nlicense = \"MIT\"\n{table}")
     };
     let npm = |name: &str, dependencies: &str| {
         format!(r#"{{"name":"{name}","version":"1.0.0","dependencies":{{{dependencies}}}}}"#)

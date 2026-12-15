@@ -845,6 +845,24 @@ fn release_candidate_without_publish_target_reports_no_dispatchable_target() {
     );
 }
 
+/// A package that publishes nowhere is `NoDispatchableTarget` whether or not it is pending, as the local route says.
+#[test]
+fn unpending_selection_without_publish_target_reports_no_dispatchable_target() {
+    let err = selection_error(
+        vec![cargo_package("pkg-a"), publishing_cargo_package("pkg-b")],
+        "pkg-b",
+        "pkg-a",
+    );
+    assert!(
+        matches!(
+            &err,
+            GraphError::ReleaseSelectionInvalid { package, reason: ReleaseSelectionInvalidReason::NoDispatchableTarget }
+                if package.name() == "pkg-a"
+        ),
+        "{err:?}"
+    );
+}
+
 /// Selection is by exact `ecosystem/name`; a same-named package in another
 /// ecosystem, or a name absent from the workspace, never matches.
 #[test]

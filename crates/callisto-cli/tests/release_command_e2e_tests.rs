@@ -181,7 +181,7 @@ fn a_first_release_without_the_metadata_crates_io_requires_is_refused_before_any
     assert!(!refused.status.success());
     let message = stderr(&refused);
     assert!(
-        message.contains("E323") && message.contains("description or license"),
+        message.contains("E323") && message.contains("description and license"),
         "{message}"
     );
     assert_no_effects(&rig, root);
@@ -189,6 +189,131 @@ fn a_first_release_without_the_metadata_crates_io_requires_is_refused_before_any
     fs::write(&manifest, complete).unwrap();
     let allowed = rig.run(root, &["--dry-run", "release"]);
     assert!(allowed.status.success(), "{}", stderr(&allowed));
+}
+
+/// One crate with no `description` or `license`, committed with a `[release]` section of `release_section`.
+fn bare_crate_repo(release_section: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    callisto_fixtures::git::init_repo(root);
+    git(
+        root,
+        &["remote", "add", "origin", "https://github.com/example/bare.git"],
+    );
+    fs::write(
+        root.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"core\"]\nresolver = \"2\"\n",
+    )
+    .unwrap();
+    fs::create_dir_all(root.join("core/src")).unwrap();
+    fs::write(root.join("core/src/lib.rs"), "\n").unwrap();
+    fs::write(
+        root.join("core/Cargo.toml"),
+        "[package]\nname = \"core\"\nversion = \"1.0.0\"\nedition = \"2021\"\n",
+    )
+    .unwrap();
+    fs::write(root.join("callisto.toml"), release_section).unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-qm", "fixture"]);
+    dir
+}
+
+fn output_text(output: &std::process::Output) -> String {
+    format!("{}{}", String::from_utf8_lossy(&output.stdout), stderr(output))
+}
+
+/// The release PR body and the CI plan refuse the crate `release --dry-run` refuses, naming every missing field.
+#[test]
+fn every_release_route_refuses_a_crate_crates_io_would_reject() {
+    let dir = bare_crate_repo("");
+    let root = dir.path();
+    let external = tempfile::tempdir().unwrap();
+    let preview = external.path().join("preview.json");
+    let add = callisto(root, &["add", "--package", "cargo/core:minor", "--summary", "x"]);
+    assert!(add.status.success(), "{}", stderr(&add));
+    git(root, &["add", "."]);
+    git(root, &["commit", "-qm", "changeset"]);
+    let version = callisto(
+        root,
+        &[
+            "version",
+            "--emit-preview",
+            preview.to_str().unwrap(),
+            "--emit-decision",
+            DECISION_PATH,
+        ],
+    );
+    assert!(version.status.success(), "{}", stderr(&version));
+
+    let body = callisto(
+        root,
+        &[
+            "compose-pr-body",
+            "--preview",
+            preview.to_str().unwrap(),
+            "--publish-plan",
+        ],
+    );
+    let text = output_text(&body);
+    assert!(
+        text.contains("E323") && text.contains("description and license"),
+        "{text}"
+    );
+
+    git(root, &["add", "."]);
+    git(root, &["commit", "-qm", "version"]);
+    let release_commit = git(root, &["rev-parse", "HEAD"]);
+    git(root, &["checkout", "-q", "--detach", &release_commit]);
+    let intent = external.path().join("intent.json");
+    let plan = callisto(
+        root,
+        &[
+            "release",
+            "plan",
+            "--from-release-commit",
+            &release_commit,
+            "--decision",
+            DECISION_PATH,
+            "--out",
+            intent.to_str().unwrap(),
+        ],
+    );
+    assert!(!plan.status.success());
+    let text = output_text(&plan);
+    assert!(
+        text.contains("E323") && text.contains("description and license"),
+        "{text}"
+    );
+    assert!(!intent.exists());
+}
+
+/// A `product-package` naming no package fails the config check, the version preview and the release plan alike.
+#[test]
+fn every_route_refuses_a_product_package_that_is_not_in_the_workspace() {
+    let dir = bare_crate_repo(
+        "[release]\nproduct-package = \"cargo/nope\"\ntargets = [\"x86_64-unknown-linux-gnu\"]\nasset-name = \"nope-{target}\"\n",
+    );
+    let root = dir.path();
+    let external = tempfile::tempdir().unwrap();
+    let preview = external.path().join("preview.json");
+    let intent = external.path().join("intent.json");
+    for args in [
+        vec!["status", "--check"],
+        vec!["version", "--emit-preview", preview.to_str().unwrap()],
+        vec![
+            "release",
+            "plan",
+            "--package",
+            "cargo/core",
+            "--out",
+            intent.to_str().unwrap(),
+        ],
+    ] {
+        let output = callisto(root, &args);
+        assert!(!output.status.success(), "{args:?}");
+        let text = output_text(&output);
+        assert!(text.contains("E197") && text.contains("cargo/nope"), "{args:?}: {text}");
+    }
 }
 
 /// A dirty worktree blocks the run but not the preview; ignored files never count.

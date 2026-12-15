@@ -70,7 +70,7 @@ pub fn pending_releases<R: CommandRunner, D: DependencyResolver>(
             message: error.to_string(),
         };
         let released: ReleasedEntries = serde_json::from_str(&text).map_err(decode_error)?;
-        let missing = release_gaps(workspace, &context, tags, forge.as_deref(), &released.entries);
+        let missing = release_gaps(workspace, &context, tags, forge.as_deref(), &released.entries)?;
         if missing.is_empty() {
             break;
         }
@@ -103,10 +103,10 @@ fn release_gaps<R: CommandRunner, D: DependencyResolver>(
     tags: &TagIndex,
     forge: Option<&str>,
     entries: &[ReleaseDecisionEntry],
-) -> Vec<String> {
+) -> Result<Vec<String>, GraphError> {
     let mut gaps = Vec::new();
     let mut seen = BTreeSet::new();
-    let owners = ReleaseOwners::of(workspace);
+    let owners = ReleaseOwners::of(workspace)?;
     for entry in entries {
         // A package that is gone, or published nowhere, cannot be released now.
         let Some(package) = owners.get(&entry.package) else {
@@ -131,7 +131,7 @@ fn release_gaps<R: CommandRunner, D: DependencyResolver>(
             gaps.push(format!("published GitHub release for {tag}"));
         }
     }
-    gaps
+    Ok(gaps)
 }
 
 /// A release that cannot be read counts as not published, so the release is rerun: that adopts what already landed.
