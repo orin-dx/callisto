@@ -185,6 +185,8 @@ fn a_first_release_without_the_metadata_crates_io_requires_is_refused_before_any
         "{message}"
     );
     assert_no_effects(&rig, root);
+    // The refusal is offline: no registry was asked first.
+    assert_eq!(rig.effects(), "");
 
     fs::write(&manifest, complete).unwrap();
     let allowed = rig.run(root, &["--dry-run", "release"]);

@@ -310,6 +310,7 @@ pub fn build_release_intent<L: ProjectLocator, R: CommandRunner>(
 ) -> Result<(ReleaseIntentV1, Vec<callisto_model::Diagnostic>), GraphError> {
     let root = canonical_root(root)?;
     let workspace = Workspace::load(root.clone(), locator, runner)?;
+    super::local::refuse_a_crate_crates_io_would_reject(&workspace, decision)?;
     let source = observe_source(&workspace, trust_profile, ReleaseCheckout::Detached)?;
     let mut diagnostics = Vec::new();
     let intent = derive_release_intent_unmoved(
@@ -340,7 +341,6 @@ pub(super) fn derive_release_intent_unmoved<R: CommandRunner, D: DependencyResol
     remote: GitRemoteRequirement,
     diagnostics: &mut Vec<callisto_model::Diagnostic>,
 ) -> Result<ReleaseIntentV1, GraphError> {
-    refuse_a_crate_crates_io_would_reject(workspace, decision)?;
     let intent = derive_release_intent(
         workspace,
         decision,
@@ -358,54 +358,6 @@ pub(super) fn derive_release_intent_unmoved<R: CommandRunner, D: DependencyResol
         });
     }
     Ok(intent)
-}
-
-/// Refuses a first release to crates.io of a crate that lacks the metadata crates.io requires.
-///
-/// Cargo only warns about it locally; crates.io rejects the upload, which can land after other packages published.
-fn refuse_a_crate_crates_io_would_reject<R: CommandRunner, D: DependencyResolver>(
-    workspace: &Workspace<'_, R, D>,
-    decision: &ReleaseDecisionV1,
-) -> Result<(), GraphError> {
-    let tags = workspace.tags()?;
-    let owners = crate::commands::release_decision::ReleaseOwners::of(workspace)?;
-    for entry in decision.entries() {
-        let Some(package) = owners.get(&entry.package) else {
-            continue;
-        };
-        if entry.package.ecosystem() != callisto_model::Ecosystem::Cargo
-            || !package.publish_to.contains(&callisto_model::PublishTarget::CratesIo)
-            || tags.last_tag(&package.id).is_some()
-        {
-            continue;
-        }
-        let Some(manifest) = package
-            .canonical_manifests()
-            .find(|manifest| manifest.format == callisto_model::ManifestFormat::CargoToml)
-            .map(|manifest| manifest.path.clone())
-        else {
-            continue;
-        };
-        let Some(text) = callisto_manifests::read_manifest_text(&workspace.root)(&manifest)? else {
-            continue;
-        };
-        let document = callisto_manifests::parse_manifest(&manifest, &text)?;
-        let root = callisto_manifests::enclosing_workspace_manifest(&workspace.root, &manifest, &document)?;
-        let root_document = match root {
-            Some(root) => callisto_manifests::read_manifest_text(&workspace.root)(&root)?
-                .map(|text| callisto_manifests::parse_manifest(&root, &text))
-                .transpose()?,
-            None => None,
-        };
-        let missing = callisto_manifests::missing_crates_io_metadata(&document, root_document.as_ref());
-        if !missing.is_empty() {
-            return Err(GraphError::ReleaseMetadataMissing {
-                package: entry.package.to_string(),
-                missing: missing.join(" and "),
-            });
-        }
-    }
-    Ok(())
 }
 
 /// Re-observes root, config, package discovery, manifests, Git evidence, and

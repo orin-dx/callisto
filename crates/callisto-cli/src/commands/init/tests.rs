@@ -1932,6 +1932,8 @@ fn a_skipped_workflow_warning_prints_once_beside_a_preview_error() {
         "{}",
         run.err
     );
+    // The diagnostics list, and so the JSON report, carries it too.
+    assert!(run.err.contains("[warning] This release would fail:"), "{}", run.err);
 }
 
 #[test]

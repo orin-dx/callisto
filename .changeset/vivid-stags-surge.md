@@ -6,5 +6,5 @@ callisto-cli: patch
 
 - The release PR body, `release plan` in CI and the `init` preview stop with E323 for a first crates.io release with no `description` or `license`, naming every missing field.
 - `status --check`, `version` and every other command fail with E197 when `[release] product-package` names no package in the workspace.
-- `init` writes the config even when the release it previews would fail, and prints `This release would fail:` with the error.
+- `init` writes the config even when the release it previews would fail, and reports the error as a `release-blocked` warning, in `--format json` too.
 - `release plan --package` on a package with no publish target now says so (E169), as `release --package` does.

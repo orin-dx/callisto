@@ -373,8 +373,17 @@ fn run_queued<'a, R: CommandRunner>(
                     }
                 }
                 Err(error) => {
-                    let code = miette::Diagnostic::code(&error).map_or_else(String::new, |code| format!("{code}: "));
-                    writeln!(human!(), "This release would fail: {code}{error}")?;
+                    let message = format!("This release would fail: {error}");
+                    writeln!(human!(), "{message}")?;
+                    notes.items.push(callisto_model::Diagnostic {
+                        code: callisto_model::DiagnosticCode::ReleaseBlocked,
+                        severity: callisto_model::DiagnosticSeverity::Warning,
+                        message,
+                        package: None,
+                        path: None,
+                        escalated_by: None,
+                        governed_by: None,
+                    });
                 }
             }
             let pending = super::release::PendingWork::of(pending);
