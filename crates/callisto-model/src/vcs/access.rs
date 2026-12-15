@@ -734,10 +734,11 @@ impl GitAccess<'_> {
             .is_ok_and(|output| output.exit_code == Some(1))
     }
 
-    /// Tracked paths, relative to the root and limited to it, whose worktree
+    /// Tracked paths, relative to the root and limited to it and to `pathspecs` (empty is everything), whose worktree
     /// contents differ from `since_ref`.
-    pub fn paths_differing_from(&self, since_ref: &str) -> Result<Vec<PathBuf>, VcsError> {
-        self.name_only(&[
+    pub fn paths_differing_from(&self, since_ref: &str, pathspecs: &[PathBuf]) -> Result<Vec<PathBuf>, VcsError> {
+        let pathspecs: Vec<Pathspec> = pathspecs.iter().map(|path| Pathspec::literal(path)).collect();
+        let mut args = vec![
             "diff",
             "--no-renames",
             "--relative",
@@ -745,7 +746,9 @@ impl GitAccess<'_> {
             "-z",
             since_ref,
             "--",
-        ])
+        ];
+        args.extend(pathspecs.iter().map(Pathspec::as_str));
+        self.name_only(&args)
     }
 
     /// Tracked paths, relative to the root and limited to it.
