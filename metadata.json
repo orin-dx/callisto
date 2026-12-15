@@ -21,23 +21,23 @@
     "output_tokens": 0,
     "api_call_count": 0,
     "subagent_tokens": {
-      "input_tokens": 36,
-      "cache_creation_tokens": 74782,
-      "cache_read_tokens": 1754559,
-      "output_tokens": 9255,
-      "api_call_count": 18
+      "input_tokens": 79,
+      "cache_creation_tokens": 193458,
+      "cache_read_tokens": 3043525,
+      "output_tokens": 18274,
+      "api_call_count": 41
     },
     "subagent_tokens_complete": true
   },
   "redaction": {
-    "replacements": 1173,
+    "replacements": 1181,
     "layers": {
       "betterleaks": 20,
       "connection_string": 0,
       "credential_key": 0,
       "credential_value": 39,
       "credentialed_uri": 14,
-      "entropy": 1110,
+      "entropy": 1118,
       "key_context": 0,
       "provider_token": 0,
       "shell_stdin": 0
