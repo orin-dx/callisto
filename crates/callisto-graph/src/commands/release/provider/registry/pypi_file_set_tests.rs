@@ -239,6 +239,16 @@ impl CommandRunner for PypiRunner {
         self.handle(program, args)
     }
 
+    fn run_with_env(
+        &self,
+        program: &str,
+        args: &[&str],
+        _cwd: &Path,
+        _env: &[(&str, &str)],
+    ) -> Result<CommandOutput, CommandError> {
+        self.handle(program, args)
+    }
+
     fn run_with_stdin(
         &self,
         program: &str,

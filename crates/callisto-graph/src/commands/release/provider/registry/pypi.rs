@@ -279,13 +279,24 @@ impl PypiRegistry {
     }
 
     /// Runs the build into `outdir`, with file timestamps pinned to the release commit.
+    ///
+    /// It builds in a copy of the committed tree, so what a backend writes beside its sources (setuptools'
+    /// `build/` and `*.egg-info`) never dirties the checkout the release checks.
     pub(crate) fn build_into(
         context: &ProviderContext<'_>,
         operation: &RegistryPublishOperation,
         outdir: &std::path::Path,
     ) -> Result<(), GraphError> {
-        let epoch = callisto_model::vcs::GitAccess::new(context.root(), context.runner()).commit_time("HEAD")?;
-        let build = registry_argv::pypi_build_argv(context.root(), &operation.package_dir, outdir, epoch)?;
+        let git = callisto_model::vcs::GitAccess::new(context.root(), context.runner());
+        let epoch = git.commit_time("HEAD")?;
+        let source = tempfile::tempdir().map_err(|error| {
+            GraphError::Command(callisto_model::CommandError::Io {
+                program: "python -m build".to_string(),
+                message: error.to_string(),
+            })
+        })?;
+        git.export_tree("HEAD", source.path())?;
+        let build = registry_argv::pypi_build_argv(&source.path().join(&operation.package_dir), outdir, epoch)?;
         let built = run_build_argv(context, &build)?;
         if built.exit_code != Some(0) {
             return Err(GraphError::ReleaseCommand {

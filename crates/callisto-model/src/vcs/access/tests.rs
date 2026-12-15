@@ -346,6 +346,46 @@ fn a_checkpoint_records_the_tree_leaves_the_user_state_alone_and_is_held_once() 
     assert!(git.checkpoint(super::super::VERSION_CHECKPOINT).unwrap().is_none());
 }
 
+/// An export holds the committed tree through the root attributes' filters, whatever the sparse checkout, and leaves
+/// the user's index and working tree as they were.
+#[test]
+fn an_export_writes_the_committed_tree_and_leaves_the_user_state_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dunce::canonicalize(dir.path()).unwrap();
+    real_git(&root, &["init", "-q"]);
+    real_git(&root, &["config", "filter.up.smudge", "tr a-z A-Z"]);
+    real_git(&root, &["config", "filter.up.clean", "cat"]);
+    std::fs::create_dir_all(root.join("pkg/src")).unwrap();
+    std::fs::write(root.join(".gitattributes"), "*.dat filter=up\n").unwrap();
+    std::fs::write(root.join("pkg/src/a.py"), "committed\n").unwrap();
+    std::fs::write(root.join("pkg/src/data.dat"), "hello\n").unwrap();
+    std::fs::write(root.join("other.txt"), "other\n").unwrap();
+    real_git(&root, &["add", "."]);
+    real_git(&root, &["commit", "-q", "-m", "one"]);
+    real_git(&root, &["sparse-checkout", "set", "--cone", "pkg"]);
+    std::fs::write(root.join("pkg/src/a.py"), "edited\n").unwrap();
+    let status = || {
+        let out = crate::vcs::tests::hermetic("git")
+            .args(["status", "--porcelain", "--untracked-files=all"])
+            .current_dir(&root)
+            .output()
+            .unwrap();
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let before = status();
+    let dest = tempfile::tempdir().unwrap();
+
+    GitAccess::new(root.clone(), &RealGit)
+        .export_tree("HEAD", dest.path())
+        .unwrap();
+
+    let read = |path: &str| std::fs::read_to_string(dest.path().join(path)).unwrap();
+    assert_eq!(read("pkg/src/a.py"), "committed\n");
+    assert_eq!(read("pkg/src/data.dat"), "HELLO\n");
+    assert_eq!(read("other.txt"), "other\n");
+    assert_eq!(status(), before);
+}
+
 #[test]
 fn probes_tell_an_absent_answer_from_a_failure_against_real_git() {
     let dir = tempfile::tempdir().unwrap();
