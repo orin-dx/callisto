@@ -867,7 +867,7 @@ fn matrix_workflow_plan_job_runs_release_plan() {
     let plan = job(&workflow, "plan");
     assert!(
         plan.contains(
-            "callisto release plan --from-release-commit \"$GITHUB_SHA\" --decision .callisto/release-decision.json"
+            "callisto release plan --from-release-commit \"$RELEASE_SOURCE\" --decision .callisto/release-decision.json"
         ),
         "{plan}"
     );
@@ -1088,10 +1088,9 @@ fn matrix_workflow_keeps_the_simple_version_pr_job() {
     assert!(job(&matrix, "version-pr").contains("with: {mode: version-pr, branch: \"main\"}"));
 }
 
-// No recovery, coordinator, or SHA-based release-candidate detection; the
-// only gate is the decision-file content precondition.
+// No coordinator or dispatch: `release pending` picks the release, and every later job builds that source.
 #[test]
-fn matrix_workflow_has_no_recovery_or_sha_gating() {
+fn matrix_workflow_releases_the_pending_source() {
     let workflow = render_matrix_workflow();
     for absent in [
         "recovery",
@@ -1104,19 +1103,22 @@ fn matrix_workflow_has_no_recovery_or_sha_gating() {
     ] {
         assert!(!workflow.contains(absent), "`{absent}` present:\n{workflow}");
     }
-    // `release plan`, `build-python`, `pack-npm` and `execute` require a detached HEAD (E170), and a push checkout is attached.
-    for name in ["plan", "build-python", "package-cargo", "pack-npm", "execute"] {
-        assert!(
-            job(&workflow, name).contains("ref: \"${{ github.sha }}\""),
-            "`{name}` must check out the commit, not the branch:\n{workflow}"
-        );
-    }
-    assert_eq!(workflow.matches("github.sha").count(), 5, "{workflow}");
-    assert_eq!(
-        workflow.matches("steps.decision.outputs.release == 'true'").count(),
-        4,
+    // The release commands require a detached HEAD (E170), and a push checkout is attached.
+    assert!(
+        job(&workflow, "plan").contains("ref: \"${{ github.sha }}\""),
         "{workflow}"
     );
+    assert!(
+        job(&workflow, "plan").contains("git checkout --quiet --detach \"$source\""),
+        "{workflow}"
+    );
+    for name in ["build", "build-python", "package-cargo", "pack-npm", "execute"] {
+        assert!(
+            job(&workflow, name).contains("ref: \"${{ needs.plan.outputs.source }}\""),
+            "`{name}` must check out the pending release commit:\n{workflow}"
+        );
+    }
+    assert_eq!(workflow.matches("github.sha").count(), 1, "{workflow}");
 }
 
 fn all_ecosystem_facts() -> InitFacts {

@@ -37,7 +37,7 @@ If a local release tags a version but fails before pushing the tag or completing
 
 Init never overwrites an existing file. This repo's [release workflow](../.github/workflows/callisto-release.yml) is a worked example.
 
-- **Simple shape** (no artifact slots or napi platform packages): `version-pr` maintains the release PR. On each default-branch push, `package` (no secrets) checks whether the commit adds or modifies the release decision, and if so plans the release, builds Python distributions and packs npm packages, and hands them to `execute`, which publishes exactly those files. On that push `version-pr` waits for `execute`, so the next release PR is built from the new tags. A push that merely contains an untagged version publishes nothing; recovery is "Re-run failed jobs".
+- **Simple shape** (no artifact slots or napi platform packages): `version-pr` maintains the release PR. On each default-branch push, `package` (no secrets) asks [`callisto release pending`](#finding-releases-that-did-not-finish) for the oldest merged release that did not finish, wherever it sits in the push. It plans that release from its commit, builds Python distributions and packs npm packages, and hands them to `execute`, which publishes exactly those files. On that push `version-pr` waits for `execute`, so the next release PR is built from the new tags. Runs go one at a time, and a failed release is picked up again on the next push or by "Re-run failed jobs".
 - **Build-matrix shape** (artifact slots or napi platform packages): a release PR, then plan, build (read-only), attest (no checkout, no commands), optional Python build, crate packaging and npm pack jobs (no credentials), and execute. As in the simple shape, `version-pr` waits for `execute` on a release push. The build covers configured targets and artifact slots.
 - Maturin builds, and platform packages without `napi.targets`, get no generated workflow.
 
@@ -52,7 +52,7 @@ Generated build support has these boundaries:
 
 The default branch is the approval boundary: a merge to it publishes. Protect it with a rule that requires pull requests and reviews (GitHub -> Settings -> Rules). Init prints this reminder after writing the file.
 
-The workflow opens the release PR with `GITHUB_TOKEN`, so turn on "Allow GitHub Actions to create and approve pull requests" (GitHub -> Settings -> Actions -> General). Until then the `version-pr` job fails with `GitHub Actions is not permitted to create or approve pull requests`. Init lists this step.
+The workflow opens the release PR with `GITHUB_TOKEN`, so turn on "Allow GitHub Actions to create and approve pull requests" (GitHub -> Settings -> Actions -> General). Until then the `version-pr` job fails with `GitHub Actions is not permitted to create or approve pull requests`. Init lists this step. GitHub starts no workflow runs for a PR opened or updated with `GITHUB_TOKEN`, so required checks never report on the release PR; if your branch rule requires checks, pass a GitHub App or fine-grained token to the `version-pr` step's `github_token` input.
 
 Pin the Callisto actions by commit with the version in a comment, such as `uses: orin-dx/callisto/.github/actions/callisto-action@<sha> # callisto@1.0.0`. The action installs the release that commit belongs to. From 1.0.0 the floating tag `v1` also works (`@v1`): each stable 1.x release moves it to its release commit, never backwards, and the action installs that release. A mutable tag is only as safe as the repository that moves it, so a pinned commit stays the stricter choice.
 
