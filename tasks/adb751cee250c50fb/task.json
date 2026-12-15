@@ -1,0 +1,14 @@
+{
+  "tool_use_id": "adb751cee250c50fb",
+  "agent_id": "adb751cee250c50fb",
+  "subagent_type": "workflow-subagent",
+  "token_usage": {
+    "input_tokens": 257,
+    "cache_creation_tokens": 222181,
+    "cache_read_tokens": 20590183,
+    "output_tokens": 76218,
+    "api_call_count": 135
+  },
+  "started_at": "2026-12-14T22:19:05.882837-08:00",
+  "completed_at": "2026-12-14T22:51:49.347084-08:00"
+}
