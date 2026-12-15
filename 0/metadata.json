@@ -1,0 +1,99 @@
+{
+  "cli_version": "0.13.7-nightly.202612050615.a1966955a",
+  "checkpoint_id": "01M9W63RMMDGCZNHJJBAE13Y66",
+  "session_id": "01a27860-7560-7372-801b-7bda4d9a2bfe",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-15T06:27:00.399574Z",
+  "branch": "wp-release-docs-truth",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    ".changeset/vivid-cobras-spin.md",
+    "crates/callisto-graph/src/commands/pr_body.rs",
+    "crates/callisto-graph/src/commands/pr_body/snapshots/callisto_graph__commands__pr_body__tests__changes_render_as_the_changelog_will_write_them.snap",
+    "crates/callisto-graph/src/commands/pr_body/snapshots/callisto_graph__commands__pr_body__tests__compose_pr_body_snapshot.snap",
+    "crates/callisto-graph/src/commands/pr_body/snapshots/callisto_graph__commands__pr_body__tests__dependency_updates_nest_under_patch_as_the_changelog_writes_them.snap",
+    "crates/callisto-graph/src/commands/pr_body/snapshots/callisto_graph__commands__pr_body__tests__each_dependency_update_names_only_its_own_packages.snap",
+    "docs/releasing.md",
+    "docs/stability.md"
+  ],
+  "agent": "Codex",
+  "model": "gpt-6.1-sol",
+  "turn_id": "4d7bfdc4145b",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 58732,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 331254,
+    "output_tokens": 2453,
+    "api_call_count": 8
+  },
+  "session_token_usage": {
+    "input_tokens": 58732,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 331254,
+    "output_tokens": 2453,
+    "api_call_count": 8
+  },
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 1
+  },
+  "summary": {
+    "intent": "Perform a read-only correctness review of an uncommitted diff that rewords the release PR body manual-edit bullet, the 'A stale release PR' docs section, and the JSON usage-error exit code in stability docs, verifying each claim against the code.",
+    "outcome": "The review found no false or misleading statements; the new wording matches the PR update script, CLI exit handling, init implementation, and both generated workflow templates. No files were edited.",
+    "learnings": {
+      "repo": [
+        "The workflow that `callisto init` generates comes from two templates (simple and matrix) in crates/callisto-graph/src/templates/, and rendered output is pinned by insta snapshots under crates/callisto-graph/src/commands/init/snapshots/.",
+        "`callisto init` never generates a 'Hold release PR' workflow, which is why the docs claims about it were removed.",
+        "The release PR update script (.github/actions/callisto-action/scripts/create-or-update-release-pr.sh) force-updates the release branch from the base checkout, so manual edits to the release PR branch get overwritten.",
+        "Usage-error exit codes, including those for `--format json`, are handled in crates/callisto-cli/src/main.rs and error.rs, with tests in crates/callisto-cli/tests/usage_exit_codes_tests.rs.",
+        "The pr_body.rs change has insta snapshot files that must stay in sync with the wording, along with a changeset file (.changeset/vivid-cobras-spin.md)."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-cli/tests/usage_exit_codes_tests.rs",
+          "line": 1,
+          "end_line": 175,
+          "finding": "Tests that pin usage-error exit codes, used to confirm the JSON usage-error exit code wording in docs/stability.md."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/release_decision.rs",
+          "line": 395,
+          "end_line": 715,
+          "finding": "Release decision logic that was checked against the stale release PR documentation claims."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/release_pr.rs",
+          "line": 1,
+          "end_line": 180,
+          "finding": "Release PR command logic that was checked against the docs' description of how stale release PRs behave."
+        }
+      ],
+      "workflow": [
+        "Entire's code index (`entire brain inspect`) was unavailable, so verification fell back to reading source directly with rg, cat and sed.",
+        "The generated workflow templates exist in more than one location (commands/templates and templates), so a first path guess can miss; listing files with `rg --files` first finds the real one.",
+        "Verifying docs claims is most reliable when traced to the generating template or snapshot rather than to the docs themselves."
+      ]
+    },
+    "friction": [
+      "`entire brain inspect` and `brain brief` did not produce usable results because the code index was unavailable.",
+      "Several guessed paths (e.g. crates/callisto-graph/src/commands/templates/, commands/init/ directory greps) missed, costing extra search calls before the templates were found at crates/callisto-graph/src/templates/.",
+      "The transcript lists modified files even though the task was read-only; those edits came from the diff under review, not from this session."
+    ],
+    "open_items": []
+  }
+}
