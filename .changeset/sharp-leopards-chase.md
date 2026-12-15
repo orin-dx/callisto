@@ -6,5 +6,6 @@ callisto-cli: patch
 
 - The workflow asks `callisto release pending` for the oldest merged release that did not finish, so a release that failed or was skipped is picked up again on the next push.
 - Workflow runs now go one at a time, so two runs never publish the same release.
+- A pending release holds back the next release PR until it finishes. To abandon one that cannot finish, revert its release payload, including `.callisto/release-decision.json`: `callisto release pending` no longer lists releases older than that revert.
 
 **Action:** regenerate your release workflow to get this: delete `.github/workflows/callisto-release.yml` and run `callisto init --workflow`.

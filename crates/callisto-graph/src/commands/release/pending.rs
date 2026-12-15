@@ -62,8 +62,9 @@ pub fn pending_releases<R: CommandRunner, D: DependencyResolver>(
         let source = CommitSha::parse(&commit).map_err(|error| GraphError::ReleaseInvariant {
             detail: format!("git named the release commit `{commit}`: {error}"),
         })?;
+        // A commit that removed the decision reverted it, withdrawing every older release.
         let Some(text) = git.read_at(&commit, decision_path)? else {
-            continue;
+            break;
         };
         let decode_error = |error: serde_json::Error| GraphError::ReleaseDecisionDecode {
             path: decision_path.to_path_buf(),
