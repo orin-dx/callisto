@@ -1,5 +1,163 @@
 # callisto-cli
 
+## 0.23.0
+
+_2026-12-16 · [compare](https://github.com/orin-dx/callisto/compare/callisto@0.22.0...callisto@0.23.0)_
+
+### Minor Changes
+
+- **A local-path or `file://` `origin` previews like no `origin`.** `init` and `release --dry-run` work in such a repository, and a real release explains which `origin` it needs.
+
+  - `release --dry-run` shows the plan with one note saying why tags are not bound.
+  - `init` sets up the workspace and notes once that `origin` is not hosted.
+  - `callisto release` refuses it and names the accepted forms: an `https://` or `ssh://git@` URL, or `git@host:owner/repo`.
+  - The error never prints the URL; run `git remote get-url --push origin` to see it.
+- **`setup-callisto` and `callisto-action` no longer install moon.** Jobs that only run Callisto skip the moon and proto download.
+
+  **Breaking:** Both actions used to install moon 2.6.3 and the `.prototools` toolchain through `moonrepo/setup-toolchain`. They now install only Rust and Callisto.
+
+  **Action:** If a job runs moon after either action, add `uses: moonrepo/setup-toolchain@<sha>` to that job before the moon step.
+- **`setup-callisto` always verifies the Callisto release it installs.** The job that holds your publish credentials only runs a binary the Callisto release workflow attested.
+
+  **Breaking:** `setup-callisto` no longer accepts the `verification` input and never falls back to crates.io. It downloads the release archive and runs `gh attestation verify` before extracting it; a missing platform asset, a failed verification or a missing `gh` fails the step.
+
+  **Action:** Remove `verification:` from your workflow. On runners without `gh`, or on other CI systems, follow `docs/install-in-ci.md`.
+
+  - GitHub-hosted runners include `gh`, so most workflows need no other change.
+  - The `version` input takes `latest`, a version such as `0.21.0`, or a tag such as `callisto@0.21.0`.
+  - Releases made before the first attested release cannot be installed by the action.
+- **Callisto reads only the release files it writes.** A release never runs from a decision file this version could misread: you get a clear error instead.
+
+  **Breaking:** Release decision files (`.callisto/release-decision.json`) written by older Callisto versions were still read, by `release plan`, `release pending` and inside release intents. They are now refused with E166, naming the version found. `release pending` still recognizes a release an older version finished, so it keeps finding newer unfinished releases.
+
+  **Action:** Before upgrading, finish any merged release with the Callisto version that made it. After upgrading, re-run the release-PR workflow so an open release PR is written again with a new decision.
+- **`release --dry-run` tells you to run `callisto version` first.** A preview that shows less than you expect now names the next step.
+
+  - It appears while changesets are waiting to be versioned for the packages being released, and when `release` has nothing to release yet.
+  - With `--package`, only the selected packages and their groups count.
+  - It does not appear in a prerelease cycle, where `callisto version` is already the next step.
+- **`callisto add` starts from what you changed.** Packages changed since their last release are listed first and marked `*`, so a typical changeset is Enter, pick bumps, type a summary.
+
+  **Choosing packages**
+
+  - Pick by number, range (`1-3`) or package name on one line; Enter keeps the marked ones.
+  - An exact package name wins over a row number.
+  - When a listed name cannot be typed, such as one with a space, the list asks for row numbers.
+  - `init` asks for the product package the same way, and accepts any name `--product-package` accepts.
+
+  **Writing the summary**
+
+  - A review shows each bump and the summary before anything is written.
+  - Leave the summary empty to write a longer one in `$VISUAL` or `$EDITOR`.
+
+  **Cancelling**
+
+  - Esc or Ctrl-C at any `add` or `init` question prints `Cancelled, nothing written.` and exits 130.
+
+  **Breaking:** `add` and `init` prompt only when stdin and stderr are terminals and the format is text. Before, a terminal on stdin was enough, so `callisto add 2>log` or `callisto --format json add` opened the wizard; now `add` exits 2 with E214 and `init` with E240. In scripts, pass `--package` and `--summary` to `add`, and `--yes` to `init`.
+- **`init` output is shorter.** It summarizes the workflow it writes in one line instead of printing the file, and shows each note once.
+
+  - The summary names the workflow file, the branch it runs on and what it does.
+  - In an interactive run, the notes come before the write question.
+  - With `--format json`, the report lists the notes too.
+  - `init --workflow` in a configured workspace says it wrote the workflow, not that it initialized the configuration.
+
+### Patch Changes
+
+- **Python version ranges keep their precision when a bound has a suffix.** A dependent requirement with a post, dev or pre-release bound is rewritten at the precision it was written with.
+
+  - `>=1.2.3.post1,<1.3` becomes `>=1.2.4,<1.3` instead of widening to `<2`.
+  - `~=1.2.post1` becomes `~=1.2` instead of narrowing to `~=1.2.1`.
+- **`setup-callisto` no longer installs Rust when it downloads Callisto.** Release jobs that only need the binary start faster, and the publishing job no longer restores a Cargo cache that a build job saved.
+
+  - A Rust toolchain and the shared Cargo cache are set up only for `source: local`, which builds Callisto from source.
+- **An explicit `[cascade] bump-severity = "patch"` is no longer labeled `(default)`.** `version` explanations now show the setting as configured in `callisto.toml`.
+- **Release tags reach exactly the repositories `git push origin` would.** Callisto pushes, checks and confirms each release tag at every `origin` push URL, as Git resolves it.
+
+  - A tag counts as released only when every push URL holds it; a push URL that cannot be read leaves the release unfinished.
+  - The push carries only the release tag: `push.followTags`, a mirror `origin` and `submodule.recurse` add nothing.
+  - Push URLs naming different GitHub repositories, or containing whitespace or control characters, are refused with E132 before anything happens.
+- **Changesets 3.1 notes with `_` metadata are read.** A note that carries the reserved `_:` metadata mapping now bumps its packages instead of failing to parse; the metadata is kept when the note is archived but is not used in changelogs.
+- **A release asset whose file changed after verification is no longer uploaded.** The executing job re-hashes each GitHub release asset just before `gh release upload` and stops with the byte-mismatch error, instead of attaching the wrong bytes to the draft release and failing afterwards.
+- **Faster commit inference for many auto packages.** `version` and `status` now read history once for all `release-trigger = "auto"` packages that share a last release, instead of once per package.
+- **An archived changeset naming a removed package exits 1, not 2.** Scripts can tell a workspace file to fix from a mistyped `--package`, which still exits 2; the JSON error now carries the changeset's `path`.
+- **`callisto init` always ends with its next steps.** They print even when no workflow was written, and point at `callisto version --dry-run` to preview the bumps.
+
+  - With a workflow, they say to turn on "Allow GitHub Actions to create and approve pull requests" (Settings, Actions, General); the release PR job also names that setting when GitHub refuses the PR.
+  - The `callisto add` wizard's next step points at `callisto version --dry-run`.
+- **Files whose path starts with a colon are no longer refused as ignored.** A plan writing `:core/Cargo.toml` is refused only when Git really ignores that file, not because `.gitignore` lists `core/`.
+- **A crates.io-only release no longer fails with a false dependency cycle (E104).** A package with both a `Cargo.toml` and a `package.json` releases its crates even when its npm manifests depend on each other.
+
+  - A cycle among packages the release actually publishes still fails with E104.
+- **`release pending` judges each release by its own config.** Adding `github-release`, publishing a package that was `publish-to = ["none"]`, or changing a tag template no longer reopens releases that already finished, and removing a target no longer hides a GitHub release an older release still owes.
+- **A prerelease baseline stays with the package that recorded it after the package gains a manifest in another ecosystem.** `version` no longer drops the baseline or fails with E245 when unrelated packages share its old name.
+- **`callisto release pending` now checks GitHub releases without a `[release]` table.** A package with `github-release` in `publish-to` whose tag exists but whose GitHub release is missing, a draft or unreadable is listed as unfinished, so the release workflow reruns it instead of treating it as done.
+- **The release-PR action no longer deletes a `body.json` in your working directory.** It writes its GitHub request to a temporary file, so your file with that name is left untouched.
+- **The generated release workflow reliably detects a release commit.** Its check no longer depends on a `grep` pipeline that can fail spuriously under `pipefail`, and it still finds the decision file when the job runs from a subdirectory. To pick it up, delete `.github/workflows/callisto-release.yml` and run `callisto init --workflow`.
+- **Release PRs and changelogs name the dependency version actually released.** A dependent bumped by a dependency's change reports that dependency's final version, including after a fixed group realigns it.
+- **Poetry constraints at the numeric limit no longer crash Callisto.** A caret, tilde or wildcard constraint whose upper bound would pass 18446744073709551615 is now kept as written and shown as an unsupported constraint instead of aborting `status` and `version`.
+- **A failed `callisto init` can be run again.** If `init` cannot write `.changeset/README.md`, it stops before writing `callisto.toml`, so rerunning it once the directory is writable finishes the setup.
+- **Python builds no longer dirty the checkout.** A setuptools package's `build/` and `*.egg-info` no longer fail the next release step with E267.
+
+  - The sdist and wheel are built in a temporary copy of the committed tree, with your `.gitattributes` filters such as Git LFS applied.
+  - A build cannot read untracked or ignored files, or the Git history.
+- **Python versions with a post segment and a pre-release or dev segment are now prereleases.** Versions such as `1.2.3.post1.dev1` and `1.2.3rc1.post1` are finalized by `callisto pre exit` and marked as prereleases on GitHub releases, and finalizing never moves a version backwards.
+- **`version` and `release` read renamed changesets and files correctly, and your Git config no longer changes which history they read.** A renamed changeset now keeps the pull request that renamed it, and settings such as `log.follow`, `log.diffMerges=off`, `log.showRoot=false` and `diff.renames` no longer hide a merge's files, a file added in the first commit or a staged manifest removal.
+- **A failed tool's own error now reaches you.** When pnpm, twine, git or another tool fails, the error shows its exit status as a plain number (`exited with status 1`, or `was killed by a signal`) and the end of what the tool printed on stderr and stdout, so pnpm's message on stdout is no longer lost. Credentials stay redacted.
+- **Commands return sooner.** `status`, `version` and `release --dry-run` take about half as long, and the release PR body of a large workspace builds several times faster.
+- **`release --dry-run` says when it could not check a package name.** When the registry cannot be reached, the preview still shows the plan and adds a note naming each first release whose name it could not check, instead of looking as if the name were free.
+- **`pre enter` and `pre exit` stage only their own `pre.json`.** A changesets directory named with glob characters, such as `notes*`, no longer also stages a neighbouring `notes-other/pre.json`.
+- **A release is no longer refused over a dependency in a manifest it does not publish.** Releasing only a crate proceeds even when the same package's npm manifest depends on something you have not released.
+
+  - A dependency is required only when the dependent's own manifest declares it and the dependency publishes to that registry.
+- **Callisto's git commands behave the same on every machine.** Git never waits on a credential prompt, and your git settings and language no longer change what Callisto reads.
+
+  - A missing credential fails the command instead of hanging.
+  - Colour and path settings such as `color.grep` and `grep.fullName` no longer hide which package owned an older tag.
+  - An `origin` push URL containing a line break is refused with E132 before anything happens.
+- **Generated release workflows publish a release commit wherever it lands in a push.** A merged release PR followed by another commit in the same push, as a merge queue can batch it, now publishes instead of being skipped for good.
+
+  - The workflow asks `callisto release pending` for the oldest merged release that did not finish, so a release that failed or was skipped is picked up again on the next push.
+  - Workflow runs now go one at a time, so two runs never publish the same release.
+  - A pending release holds back the next release PR until it finishes. To abandon one that cannot finish, revert its release payload, including `.callisto/release-decision.json`: `callisto release pending` no longer lists releases older than that revert.
+
+  **Action:** regenerate your release workflow to get this: delete `.github/workflows/callisto-release.yml` and run `callisto init --workflow`.
+- **`callisto status | head` and other early-closing pipes no longer fail.** A closed stdout ends the output quietly, and a closed stderr no longer changes how a command exits.
+
+  - This holds for every command, `help`, `--help` and `--version` included, in text and JSON.
+  - A command still fails when it cannot show something you must answer or confirm, such as `add`'s questions or `init`'s review, or cannot write a file such as a changeset.
+- **Package names with whitespace at either end are no longer lost from changesets.** `callisto add` quotes such names, so `status` reads the change back.
+
+  - A package name with a line break fails with E268 before anything is written.
+- **Faster `status`, `version` and `release` on large workspaces whose packages moved or share names.** Working out which package owned a `pre.json` baseline or a tag now starts the same few git processes however many packages the workspace has.
+
+  - Before, each package that had moved since its tag or since the prerelease began, and each `pre.json` key in another ecosystem's name, cost several git processes.
+- **The generated workflow releases pnpm, yarn and Bun workspaces.** The jobs that pack npm packages and refresh lockfiles now install the workspace's package manager, and the pack job installs dependencies from the lockfile first, so `workspace:` ranges resolve in a fresh CI checkout.
+
+  - pnpm and Bun use the version `packageManager` or `devEngines.packageManager` pins, else a pinned default; yarn comes from Corepack.
+
+  **Action:** If you release a pnpm, yarn or Bun workspace with the generated workflow, delete `.github/workflows/callisto-release.yml` and run `callisto init --workflow` to regenerate it.
+- **Tag templates are read as literal text.** A `tag-template` or `previous-tag-templates` entry such as `api{v2}@{version}` now reads the tags it made as the last release instead of missing them and proposing a spurious bump.
+
+  - A template may contain `]`, which Git allows in tag names; it no longer fails with E262.
+- **The release PR shows each change exactly as the changelog will.** What's Changing lists every entry as it will appear in `CHANGELOG.md`, grouped under collapsible Major, Minor and Patch blocks.
+
+  - Triggered by names the changesets behind each bump, or counts them when there are more than three.
+- **The release PR no longer invites edits to its branch.** Its workflow instructions said you could edit the release branch by hand, but each push to the base branch rebuilds it and overwrites those edits; they now say so, and point you at the changesets instead.
+- **`callisto version` refreshes `poetry.lock` with Poetry 2.** It now runs `poetry lock`, which keeps your locked dependency versions, instead of the `--no-update` flag Poetry 2 removed, so the version run no longer fails with E208 after bumping manifests.
+
+  **Action:** Upgrade to Poetry 2 or later if a `poetry.lock` is refreshed. With Poetry 1, `callisto version` stops with E021 before changing any file, because Poetry 1's `poetry lock` would update locked dependencies. Pass `--no-refresh-lockfiles` to skip the refresh instead.
+- **Release checks run before merge, not only at `callisto release`.** A crate missing what crates.io requires, or a `product-package` that is not in the workspace, now fails where you can still fix it.
+
+  - The release PR body, `release plan` in CI and the `init` preview stop with E323 for a first crates.io release with no `description` or `license`, naming every missing field.
+  - `status --check`, `version` and every other command fail with E197 when `[release] product-package` names no package in the workspace.
+  - `init` writes the config even when the release it previews would fail, and reports the error as a `release-blocked` warning, in `--format json` too.
+  - `release plan --package` on a package with no publish target now says so (E169), as `release --package` does.
+- Dependency updates
+  - `callisto-graph` → `0.23.0`
+  - `callisto-manifests` → `0.23.0`
+  - `callisto-model` → `0.23.0`
+
 ## 0.22.0
 
 _2026-11-21 · [compare](https://github.com/orin-dx/callisto/compare/callisto@0.21.1...callisto@0.22.0)_
