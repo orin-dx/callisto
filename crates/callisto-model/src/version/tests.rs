@@ -192,15 +192,22 @@ fn semver_whitespace_padded_input_is_rejected() {
     assert!(result.is_err());
 }
 
+/// PEP 440 classifies any pre-release or development segment as a prerelease, with or without a post segment.
 #[test]
-fn pep440_post_dev_version_is_not_prerelease() {
-    // PEP 440 orders 1.2.3.post1.dev1 above 1.2.3, so it is not a prerelease; treating it as one
-    // would make bump() finalize down to 1.2.3.
-    let v = Version::parse("1.2.3.post1.dev1", VersionGrammar::Pep440).unwrap();
-    assert!(
-        !v.is_prerelease(),
-        "1.2.3.post1.dev1 is above 1.2.3 in PEP 440 and must not be a pre-release"
-    );
+fn pep440_prerelease_is_any_pre_or_dev_segment() {
+    for (raw, prerelease) in [
+        ("1.2.3", false),
+        ("1.2.3.post1", false),
+        ("1.2.3rc1", true),
+        ("1.2.3.dev1", true),
+        ("1.2.3rc1.dev1", true),
+        ("1.2.3.post1.dev1", true),
+        ("1.2.3rc1.post1", true),
+        ("1.2.3rc1.post1.dev1", true),
+    ] {
+        let version = Version::parse(raw, VersionGrammar::Pep440).unwrap();
+        assert_eq!(version.is_prerelease(), prerelease, "{raw}");
+    }
 }
 
 #[test]

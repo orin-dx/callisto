@@ -149,7 +149,7 @@ fn workflow_instructions(branch: &str) -> String {
     out.push_str("- **Merging this PR**: Merging publishes all updated packages to their release registries.\n");
     out.push_str("- **Adding more changesets**: If additional changesets land on the base branch, Callisto will automatically re-calculate and update this PR.\n");
     out.push_str(&format!(
-        "- **Manual edits**: You can make manual adjustments directly on the `{branch}` branch if needed.\n\n"
+        "- **Manual edits**: Each push to the base branch rebuilds `{branch}`, overwriting edits made there. Change the changesets on the base branch instead.\n\n"
     ));
     out.push_str("</details>\n");
     out

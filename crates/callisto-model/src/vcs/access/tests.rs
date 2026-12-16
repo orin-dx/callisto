@@ -136,39 +136,6 @@ fn git_commit_trust_rejects_sha256_or_shallow_repositories() {
     }
 }
 
-#[test]
-fn test_list_tags_fetches_unfiltered_and_filters_locally_with_globset() {
-    let runner = FakeRunner {
-        calls: Mutex::new(Vec::new()),
-        response: Box::new(|_args| Ok(ok("pkg-a@1.0.0\npkg-ab@1.0.0\nunrelated\n"))),
-    };
-    let git = GitAccess::new(PathBuf::from("."), &runner);
-
-    let tags = git.list_tags(Some("pkg-a@*")).unwrap();
-
-    assert_eq!(
-        tags.into_iter().map(|t| t.as_str().to_string()).collect::<Vec<_>>(),
-        vec!["pkg-a@1.0.0".to_string()]
-    );
-    // Exactly one shell call, and it must not bake the glob into the
-    // command -- filtering happens locally so both backends share
-    // identical semantics.
-    assert_eq!(*runner.calls.lock().unwrap(), vec![vec!["tag", "--list"]]);
-}
-
-#[test]
-fn test_list_tags_rejects_malformed_glob() {
-    let runner = FakeRunner {
-        calls: Mutex::new(Vec::new()),
-        response: Box::new(|_args| Ok(ok("pkg-a@1.0.0\n"))),
-    };
-    let git = GitAccess::new(PathBuf::from("."), &runner);
-
-    let result = git.list_tags(Some("pkg-a@{malformed"));
-
-    assert!(matches!(result, Err(VcsError::InvalidGlob { .. })));
-}
-
 /// A failing `git tag --list` for a reason OTHER than "no repository
 /// here" (e.g. a corrupted or locked repository) must surface as
 /// `Err`, not be silently treated as "zero tags" -- every sibling
@@ -188,7 +155,7 @@ fn test_list_tags_errors_on_failed_git_invocation() {
     };
     let git = GitAccess::new(PathBuf::from("."), &runner);
 
-    let result = git.list_tags(None);
+    let result = git.list_tags();
 
     assert!(
         matches!(result, Err(VcsError::Git(ref msg)) if msg.contains("unable to read current working directory")),
@@ -211,7 +178,7 @@ fn test_list_tags_errors_when_there_is_no_git_repository() {
     };
     let git = GitAccess::new(PathBuf::from("."), &runner);
 
-    assert!(matches!(git.list_tags(None), Err(VcsError::Git(_))));
+    assert!(matches!(git.list_tags(), Err(VcsError::Git(_))));
 }
 
 /// Runs the real `git`, which is the only way to know which exit code means "absent" and which means "broken".
@@ -346,6 +313,46 @@ fn a_checkpoint_records_the_tree_leaves_the_user_state_alone_and_is_held_once() 
     assert!(git.checkpoint(super::super::VERSION_CHECKPOINT).unwrap().is_none());
 }
 
+/// An export holds the committed tree through the root attributes' filters, whatever the sparse checkout, and leaves
+/// the user's index and working tree as they were.
+#[test]
+fn an_export_writes_the_committed_tree_and_leaves_the_user_state_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dunce::canonicalize(dir.path()).unwrap();
+    real_git(&root, &["init", "-q"]);
+    real_git(&root, &["config", "filter.up.smudge", "tr a-z A-Z"]);
+    real_git(&root, &["config", "filter.up.clean", "cat"]);
+    std::fs::create_dir_all(root.join("pkg/src")).unwrap();
+    std::fs::write(root.join(".gitattributes"), "*.dat filter=up\n").unwrap();
+    std::fs::write(root.join("pkg/src/a.py"), "committed\n").unwrap();
+    std::fs::write(root.join("pkg/src/data.dat"), "hello\n").unwrap();
+    std::fs::write(root.join("other.txt"), "other\n").unwrap();
+    real_git(&root, &["add", "."]);
+    real_git(&root, &["commit", "-q", "-m", "one"]);
+    real_git(&root, &["sparse-checkout", "set", "--cone", "pkg"]);
+    std::fs::write(root.join("pkg/src/a.py"), "edited\n").unwrap();
+    let status = || {
+        let out = crate::vcs::tests::hermetic("git")
+            .args(["status", "--porcelain", "--untracked-files=all"])
+            .current_dir(&root)
+            .output()
+            .unwrap();
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let before = status();
+    let dest = tempfile::tempdir().unwrap();
+
+    GitAccess::new(root.clone(), &RealGit)
+        .export_tree("HEAD", dest.path())
+        .unwrap();
+
+    let read = |path: &str| std::fs::read_to_string(dest.path().join(path)).unwrap();
+    assert_eq!(read("pkg/src/a.py"), "committed\n");
+    assert_eq!(read("pkg/src/data.dat"), "HELLO\n");
+    assert_eq!(read("other.txt"), "other\n");
+    assert_eq!(status(), before);
+}
+
 #[test]
 fn probes_tell_an_absent_answer_from_a_failure_against_real_git() {
     let dir = tempfile::tempdir().unwrap();
@@ -405,7 +412,7 @@ fn probes_fail_loudly_outside_a_git_repository_against_real_git() {
         .files_containing_at("HEAD", &["x"], &[Pathspec::named_anywhere("a")])
         .is_err());
     assert!(git.commit_adding(Path::new("a.txt")).is_err());
-    assert!(git.list_tags(None).is_err());
+    assert!(git.list_tags().is_err());
 }
 
 #[test]
@@ -511,7 +518,7 @@ fn object_ids_rejects_an_answer_that_is_not_an_object_id() {
 /// A `git log` record with no message after its sha is a distinct, typed [`VcsError::MalformedLogOutput`] (E301).
 #[test]
 fn commits_since_rejects_a_record_with_no_field_separator() {
-    let stdout = format!("{}\0", "a".repeat(40));
+    let stdout = format!("\0{}\0", "a".repeat(40));
     let runner = FakeRunner {
         calls: Mutex::new(Vec::new()),
         response: Box::new(move |_args| Ok(ok(stdout.clone()))),

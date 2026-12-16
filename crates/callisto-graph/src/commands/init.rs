@@ -255,7 +255,7 @@ fn io_err(path: &Path) -> impl Fn(std::io::Error) -> GraphError + '_ {
 }
 
 fn ensure_uninitialized(root: &Path) -> Result<(), GraphError> {
-    let path = root.join("callisto.toml");
+    let path = root.join(crate::config::resolve::CONFIG_FILE);
     if callisto_model::strict_fs::exists(&path).map_err(io_err(&path))? {
         return Err(GraphError::InitAlreadyInitialized { path });
     }
@@ -304,7 +304,7 @@ pub fn detect_initialized<L: ProjectLocator, R: CommandRunner>(
 ///
 /// The path cannot be inspected.
 pub fn is_initialized(root: &Path) -> Result<bool, GraphError> {
-    let path = root.join("callisto.toml");
+    let path = root.join(crate::config::resolve::CONFIG_FILE);
     callisto_model::strict_fs::exists(&path).map_err(io_err(&path))
 }
 
@@ -314,7 +314,7 @@ pub fn is_initialized(root: &Path) -> Result<bool, GraphError> {
 ///
 /// The file cannot be read or does not resolve, or an artifact's owner is not a Cargo package.
 pub fn existing_config_ships_binaries(root: &Path) -> Result<bool, GraphError> {
-    let path = root.join("callisto.toml");
+    let path = root.join(crate::config::resolve::CONFIG_FILE);
     let text = callisto_model::strict_fs::read_optional(&path)
         .map_err(io_err(&path))?
         .unwrap_or_default();
@@ -672,7 +672,7 @@ pub fn render_config(facts: &InitFacts, answers: &InitAnswers) -> String {
 }
 
 fn resolve_config_text(root: &Path, text: &str) -> Result<ResolvedConfig, GraphError> {
-    let raw = crate::config::resolve::parse_raw(&root.join("callisto.toml"), text)?;
+    let raw = crate::config::resolve::parse_raw(&root.join(crate::config::resolve::CONFIG_FILE), text)?;
     Ok(crate::config::resolve(root, raw)?)
 }
 
@@ -730,7 +730,7 @@ pub fn validate_targets(targets: &[String]) -> Result<Vec<String>, GraphError> {
 /// The README's existence cannot be determined.
 pub fn init_files(root: &Path, workflow: bool) -> Result<Vec<PathBuf>, GraphError> {
     let readme = root.join(".changeset/README.md");
-    let mut files = vec![root.join("callisto.toml")];
+    let mut files = vec![root.join(crate::config::resolve::CONFIG_FILE)];
     if !callisto_model::strict_fs::exists(&readme).map_err(io_err(&readme))? {
         files.push(readme);
     }
@@ -747,7 +747,7 @@ pub fn init_files(root: &Path, workflow: bool) -> Result<Vec<PathBuf>, GraphErro
 /// `callisto.toml` already exists, or a write fails.
 pub fn write(root: &Path, config: &str, permit: &ApplyPermit) -> Result<InitReport, GraphError> {
     ensure_uninitialized(root)?;
-    let config_path = root.join("callisto.toml");
+    let config_path = root.join(crate::config::resolve::CONFIG_FILE);
     let files = init_files(root, false)?;
     // `callisto.toml` marks the workspace initialized, so it is written last and a failed README leaves a retry open.
     write_changeset_readme(root, permit)?;
