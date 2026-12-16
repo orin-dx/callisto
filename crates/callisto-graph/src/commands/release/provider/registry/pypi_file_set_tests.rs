@@ -802,16 +802,20 @@ fn a_build_pins_source_date_epoch_to_the_release_commit_time() {
 }
 
 /// Verification happened when the run started; the upload must not trust it blindly.
+#[cfg(unix)]
 #[test]
-fn a_sealed_file_changed_after_verification_is_not_uploaded() {
-    let run = Run::new();
-    let sealed = Sealed::new(&BUILD);
-    let artifacts = sealed.verified();
-    let runner = PypiRunner::new(&[]);
-    std::fs::write(sealed.dir.path().join(WHEEL), "swapped after verification").unwrap();
-    let error = publish_and_confirm_with(&run, &runner, Some(&artifacts)).unwrap_err();
-    assert!(matches!(error, GraphError::ArtifactBytesMismatch { .. }), "{error:?}");
-    assert_eq!(runner.count("twine"), 0);
+fn a_sealed_file_swapped_after_verification_is_not_uploaded() {
+    use crate::commands::release_test_support::ArtifactSwap;
+    for swap in ArtifactSwap::ALL {
+        let run = Run::new();
+        let sealed = Sealed::new(&BUILD);
+        let artifacts = sealed.verified();
+        let runner = PypiRunner::new(&[]);
+        let _swapped = swap.apply(&sealed.dir.path().join(WHEEL), b"wheel bytes");
+        let error = publish_and_confirm_with(&run, &runner, Some(&artifacts)).unwrap_err();
+        assert!(swap.is_refusal(&error), "{swap:?}: {error:?}");
+        assert_eq!(runner.count("twine"), 0, "{swap:?}");
+    }
 }
 
 #[test]
