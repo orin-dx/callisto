@@ -431,14 +431,9 @@ fn npm_publish_flags(
 
 // ----------------------------------------------------------------- pypi
 
-/// `python -m build --sdist --wheel --outdir <outdir>` in the package directory, with the first interpreter on PATH
-/// and `SOURCE_DATE_EPOCH` set so backends that honor it stamp the same time into every rebuild.
-pub fn pypi_build_argv(
-    workspace_root: &Path,
-    package_dir: &Path,
-    outdir: &Path,
-    source_date_epoch: u64,
-) -> Result<Argv, GraphError> {
+/// `python -m build --sdist --wheel --outdir <outdir>` in `source_dir`, with the first interpreter on PATH and
+/// `SOURCE_DATE_EPOCH` set so backends that honor it stamp the same time into every rebuild.
+pub fn pypi_build_argv(source_dir: &Path, outdir: &Path, source_date_epoch: u64) -> Result<Argv, GraphError> {
     let interpreter = resolve_python_interpreter(std::env::var_os("PATH").as_deref())?;
     Ok(Argv {
         program: "env".to_string(),
@@ -452,7 +447,7 @@ pub fn pypi_build_argv(
             "--outdir".to_string(),
             outdir.to_string_lossy().into_owned(),
         ],
-        cwd: workspace_root.join(package_dir),
+        cwd: source_dir.to_path_buf(),
     })
 }
 

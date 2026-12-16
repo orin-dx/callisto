@@ -106,7 +106,7 @@ Callisto waits for a published version to appear before it announces anything: u
 
 ## Finding releases that did not finish
 
-`callisto release pending` lists the merged release commits whose release did not finish, oldest first, with what is missing. It reads each release commit's committed decision and checks that every package has its tag and every GitHub release is published, so it needs no checkout of the old commit and publishes nothing. A release publishes to the registries before it tags, so a missing tag means the release stopped early.
+`callisto release pending` lists the merged release commits whose release did not finish, oldest first, with what is missing. It reads each release commit's committed decision and checks that every package has its tag and every GitHub release is published, as that commit's `callisto.toml` configured them, so it needs no checkout of the old commit and publishes nothing. A release publishes to the registries before it tags, so a missing tag means the release stopped early.
 
 ```sh
 callisto release pending                    # text
@@ -118,9 +118,9 @@ Recover each one with the dispatch below, oldest first.
 
 ## A stale release PR
 
-Callisto's workflow rebuilds the release PR on every push to `main`. While that rebuild is pending the PR is stale: if changesets changed on `main` since it was built, merging it releases the wrong set. So a second workflow, `Hold release PR`, turns the open release PR into a draft the moment `main` moves, and the release workflow marks it ready only after a rebuild from the new tip. If the rebuild fails, the PR stays a draft and cannot be merged. Re-run that `Release` workflow run, and the PR becomes ready when it succeeds. A transient GitHub error during the rebuild is attempted up to four times in all before it fails.
+Callisto's workflow rebuilds the release PR on every push to `main`. While that rebuild is pending the PR is stale: if changesets changed on `main` since it was built, merging it releases the wrong set. Wait for the latest `Release` run to finish before merging. A rebuild that finds `main` moved on while it ran leaves the PR a draft for the next run. A transient GitHub error during the rebuild is attempted up to four times in all before it fails.
 
-If a stale release PR whose changesets were already consumed on `main` was merged anyway, the release fails with [E165](errors.md) because the changesets the merge deleted are not the ones its decision recorded, and every later push to `main` retries it. A stale PR that deletes no changesets, one that releases only bumps inferred from commits or a prerelease PR of a Changesets v2 pre cycle, gets no E165 from its changesets. E165 still refuses it when `main` already holds its versions, and `Hold release PR` keeps a stale PR in draft. Nothing was published. Revert the merge's release payload (the version bumps, changelog entries and `.callisto/release-decision.json`, not the changeset files) in a pull request to `main`. The next push rebuilds the release PR from the changesets that are really pending.
+If a stale release PR whose changesets were already consumed on `main` was merged anyway, the release fails with [E165](errors.md) because the changesets the merge deleted are not the ones its decision recorded, and every later push to `main` retries it. A stale PR that deletes no changesets, one that releases only bumps inferred from commits or a prerelease PR of a Changesets v2 pre cycle, gets no E165 from its changesets. E165 still refuses it when `main` already holds its versions. Nothing was published. Revert the merge's release payload (the version bumps, changelog entries and `.callisto/release-decision.json`, not the changeset files) in a pull request to `main`. The next push rebuilds the release PR from the changesets that are really pending.
 
 ## Recovering an older release
 

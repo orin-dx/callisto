@@ -305,6 +305,42 @@ fn commits_since_keeps_commits_whose_change_a_merge_discarded() {
     );
 }
 
+/// Each commit lists every file it changed relative to the root, whatever the repository's diff config or where the
+/// workspace sits in it: a rename lists both sides, the root commit its files, and files outside the root nothing.
+#[test]
+fn commits_since_lists_each_commits_files_relative_to_the_root() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path();
+    init_repo(repo);
+    git(repo, &["config", "log.showRoot", "false"]);
+    git(repo, &["config", "diff.renames", "copies"]);
+    git(repo, &["config", "diff.relative", "false"]);
+    commit_file(repo, "ws/a/x", b"1\n", "feat: a");
+    commit_file(repo, "outside.txt", b"1\n", "chore: outside");
+    git(repo, &["mv", "ws/a/x", "ws/b"]);
+    git(repo, &["commit", "-q", "-m", "refactor: move a into b"]);
+    git(repo, &["commit", "-q", "--allow-empty", "-m", "chore: empty"]);
+
+    let commits = GitAccess::new(repo.join("ws"), &SystemGit)
+        .commits_since(None, &[])
+        .unwrap();
+
+    let files: Vec<(&str, Vec<&Path>)> = commits
+        .iter()
+        .map(|c| (c.summary.as_str(), c.files.iter().map(PathBuf::as_path).collect()))
+        .collect();
+    let none: Vec<&Path> = Vec::new();
+    assert_eq!(
+        files,
+        [
+            ("chore: empty", none.clone()),
+            ("refactor: move a into b", vec![Path::new("a/x"), Path::new("b")]),
+            ("chore: outside", none),
+            ("feat: a", vec![Path::new("a/x")]),
+        ]
+    );
+}
+
 /// No rename detection: moving a file out of a path touches that path.
 #[test]
 fn commits_since_counts_a_rename_out_of_the_path() {
@@ -387,29 +423,6 @@ fn resolve_commit_peels_tags_and_misses_cleanly() {
     assert_eq!(git_access.resolve_commit("v1.0.0").unwrap(), Some(head(root)));
     assert_eq!(git_access.resolve_commit("missing").unwrap(), None);
     assert_eq!(git_access.head_sha().unwrap(), head(root));
-}
-
-#[test]
-fn list_tags_filters_with_globset() {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    init_repo(root);
-    commit_file(root, "a.txt", b"1\n", "feat: first");
-    git(root, &["tag", "pkg-a@1.0.0"]);
-    git(root, &["tag", "pkg-ab@1.0.0"]);
-    let git_access = GitAccess::new(root, &SystemGit);
-
-    let tags: Vec<String> = git_access
-        .list_tags(Some("pkg-a@*"))
-        .unwrap()
-        .into_iter()
-        .map(|t| t.as_str().to_string())
-        .collect();
-    assert_eq!(tags, ["pkg-a@1.0.0"]);
-    assert!(matches!(
-        git_access.list_tags(Some("pkg-a@{malformed")),
-        Err(VcsError::InvalidGlob { .. })
-    ));
 }
 
 fn tag_object(root: &Path, name: &str) -> String {

@@ -503,6 +503,8 @@ fn run_with_timeout_impl(
     const READER_GRACE: Duration = Duration::from_secs(3);
 
     let deadline = Instant::now() + timeout;
+    // Most children exit within milliseconds, so the poll starts short and backs off.
+    let mut poll = Duration::from_millis(1);
     let status = loop {
         match child.try_wait().map_err(|e| CommandError::Io {
             program: program.to_string(),
@@ -531,7 +533,8 @@ fn run_with_timeout_impl(
                         seconds: timeout.as_secs(),
                     });
                 }
-                std::thread::sleep(Duration::from_millis(50));
+                std::thread::sleep(poll);
+                poll = (poll * 2).min(Duration::from_millis(50));
             }
         }
     };

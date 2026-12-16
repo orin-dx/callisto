@@ -471,13 +471,7 @@ fn scoped_npm_package_without_explicit_access_publishes_public() {
 
 #[test]
 fn pypi_build_argv_builds_both_distributions_into_the_given_directory() {
-    let build = pypi_build_argv(
-        Path::new("/workspace"),
-        Path::new("packages/my-pkg"),
-        Path::new("/tmp/out"),
-        1_700_000_000,
-    )
-    .unwrap();
+    let build = pypi_build_argv(Path::new("/tmp/src"), Path::new("/tmp/out"), 1_700_000_000).unwrap();
     assert_eq!(build.program, "env");
     assert_eq!(build.args[0], "SOURCE_DATE_EPOCH=1700000000");
     assert!(
@@ -489,7 +483,7 @@ fn pypi_build_argv_builds_both_distributions_into_the_given_directory() {
         build.args[2..],
         ["-m", "build", "--sdist", "--wheel", "--outdir", "/tmp/out"]
     );
-    assert_eq!(build.cwd, Path::new("/workspace/packages/my-pkg"));
+    assert_eq!(build.cwd, Path::new("/tmp/src"));
 }
 
 /// Only the named files are uploaded, with no glob and no `--skip-existing` for any target.

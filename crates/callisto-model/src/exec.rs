@@ -198,7 +198,7 @@ pub enum CommandError {
     NotFound { program: String },
 
     #[error("`{program}` reports version `{found}`, but callisto requires {required}")]
-    #[diagnostic(code(E021), help("Upgrade program to meet version requirement."))]
+    #[diagnostic(code(E021), help("Upgrade `{program}` to a version matching `{required}`."))]
     IncompatibleVersion {
         program: String,
         found: String,
@@ -227,7 +227,7 @@ pub enum CommandError {
 /// `semver` would otherwise interpret as pre-release/build metadata (a
 /// hyphen or plus) or a non-numeric trailing suffix, since a git version's
 /// own reported string was never intended to carry semver's meaning for
-/// those -- see [`check_git_version`]'s doc comment.
+/// those -- see [`check_version`]'s doc comment.
 fn leading_digits(s: &str) -> &str {
     let end = s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
     &s[..end]
@@ -235,25 +235,29 @@ fn leading_digits(s: &str) -> &str {
 
 /// Validates git version against the [`REQUIRED_GIT`] floor.
 ///
-/// `reported` is raw `git --version` output (e.g. `"git version 2.39.5"`,
-/// `"...2.39.5.windows.1"` on Windows, `"...2.39.5-rc1"` for a pre-release).
-/// Only the leading `major.minor.patch` triple is parsed, each component
-/// truncated at its first non-digit char (`5-rc1` -> `5`) before reaching
-/// `semver`: an unstripped hyphenated suffix would make `semver::VersionReq`
-/// exclude it from the `>=2.20` floor entirely, since semver reqs never
-/// match a pre-release unless the requirement itself carries a matching
-/// tag -- irrelevant to a real git build tag. Extra dot-separated
-/// components (`.windows.1`) are ignored; a missing minor/patch defaults
-/// to `0`.
+/// # Errors
 ///
-/// Comparison itself is delegated to [`semver::VersionReq`] parsing
-/// [`REQUIRED_GIT`], so the floor lives in one place, not a hand-maintained
-/// duplicate that could drift from the error message's constant.
+/// [`CommandError::IncompatibleVersion`] when `reported` is below the floor or carries no version.
 pub fn check_git_version(reported: &str) -> Result<(), CommandError> {
+    check_version("git", reported, REQUIRED_GIT)
+}
+
+/// Validates `program`'s raw `--version` output against `required`, a [`semver::VersionReq`] string.
+///
+/// `reported` is the tool's own wording (e.g. `"git version 2.39.5"`, `"...2.39.5.windows.1"`, `"Poetry (version
+/// 2.2.1)"`). The first word starting with a digit is the version; only its leading `major.minor.patch` is parsed, each
+/// component truncated at its first non-digit (`5-rc1` -> `5`, `1)` -> `1`), because semver would read a hyphenated
+/// build tag as a pre-release that no plain requirement matches. Extra components are ignored and a missing minor or
+/// patch is `0`.
+///
+/// # Errors
+///
+/// [`CommandError::IncompatibleVersion`] when the version does not meet `required` or cannot be read.
+pub fn check_version(program: &str, reported: &str, required: &str) -> Result<(), CommandError> {
     let incompatible = || CommandError::IncompatibleVersion {
-        program: "git".to_string(),
-        found: reported.to_string(),
-        required: REQUIRED_GIT.to_string(),
+        program: program.to_string(),
+        found: reported.trim().to_string(),
+        required: required.to_string(),
     };
 
     let version_str = reported.trim();
@@ -269,7 +273,7 @@ pub fn check_git_version(reported: &str) -> Result<(), CommandError> {
     let core = format!("{major}.{minor}.{patch}");
 
     let version = semver::Version::parse(&core).map_err(|_parse_err| incompatible())?;
-    let required = semver::VersionReq::parse(REQUIRED_GIT).map_err(|_parse_err| incompatible())?;
+    let required = semver::VersionReq::parse(required).map_err(|_parse_err| incompatible())?;
 
     if required.matches(&version) {
         Ok(())

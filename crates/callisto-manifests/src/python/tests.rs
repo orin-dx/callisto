@@ -563,6 +563,23 @@ fn normalize_poetry_leaves_pep440_operator_wildcard_untouched() {
     assert_eq!(normalize_poetry_version_spec("==1.2.*"), "==1.2.*");
 }
 
+/// A successor bound past `u64::MAX` cannot be written, so the clause stays as written and the dependency opaque.
+#[test]
+fn normalize_poetry_leaves_a_clause_with_an_unrepresentable_upper_bound_untouched() {
+    let max = u64::MAX;
+    for raw in [
+        format!("^{max}"),
+        format!("^0.{max}"),
+        format!("^0.0.{max}"),
+        format!("~{max}"),
+        format!("~1.{max}"),
+        format!("{max}.*"),
+        format!("1.{max}.*"),
+    ] {
+        assert_eq!(normalize_poetry_version_spec(&raw), raw);
+    }
+}
+
 #[test]
 fn normalize_poetry_leaves_plain_pep440_range_untouched() {
     assert_eq!(normalize_poetry_version_spec(">=1.2,<1.5"), ">=1.2,<1.5");
@@ -972,6 +989,27 @@ fn round_trip_exact_pin_rewrites_to_new_version() {
     let spec = make_pypi_spec("==1.2.3");
     let target = make_pep440_version("2.0.0");
     assert_eq!(raw_of(round_trip(&spec, &target)).as_deref(), Some("==2.0.0"));
+}
+
+/// A range whose rewritten upper bound would pass `u64::MAX` is left as written.
+#[test]
+fn round_trip_leaves_a_range_with_an_unrepresentable_upper_bound_alone() {
+    let max = u64::MAX;
+    for (raw, target) in [
+        (">=1.0,<2.0".to_string(), format!("{max}.0.0")),
+        (">=0.1.0,<0.2".to_string(), format!("1.{max}.0")),
+    ] {
+        assert!(
+            round_trip(&make_pypi_spec(&raw), &make_pep440_version(&target)).is_none(),
+            "{raw} -> {target}"
+        );
+    }
+    // A lower minor at the limit has no one-minor successor, so the range widens to the next major as usual.
+    let lower_at_max = make_pypi_spec(&format!(">=1.{max},<1.0"));
+    assert_eq!(
+        raw_of(round_trip(&lower_at_max, &make_pep440_version("2.0.0"))).as_deref(),
+        Some(">=2.0.0,<3")
+    );
 }
 
 /// A wildcard or arbitrary-equality pin would change meaning as an exact pin, so it is not rewritten.

@@ -348,7 +348,6 @@ dependencies = [
  "base64",
  "camino",
  "dunce",
- "globset",
  "indexmap",
  "michi-graph",
  "miette",
@@ -363,6 +362,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "thiserror",
+ "yaml-rust2",
 ]
 
 [[package]]
