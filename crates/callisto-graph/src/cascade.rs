@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
@@ -101,6 +102,16 @@ pub fn coverage(spec: &DepSpec, new: &Version) -> Result<Coverage, GrammarMismat
         DepSpec::Workspace(_) => Ok(Coverage::Covers),
         DepSpec::WorkspaceProtocol(workspace) => workspace.coverage(new),
         DepSpec::Catalog(_) | DepSpec::Opaque(_) => Ok(Coverage::Unknown),
+    }
+}
+
+/// The spec as the dependent last published it, with a `workspace:` shorthand resolved against the current version.
+fn published_spec<'a>(edge: &'a DepEdge, base: &BTreeMap<PackageId, Version>) -> Cow<'a, DepSpec> {
+    match (&edge.spec, base.get(&edge.to)) {
+        (DepSpec::WorkspaceProtocol(workspace), Some(current)) => {
+            Cow::Owned(DepSpec::WorkspaceProtocol(workspace.published(current)))
+        }
+        _ => Cow::Borrowed(&edge.spec),
     }
 }
 
@@ -238,10 +249,12 @@ pub fn solve_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Resul
 
             let dependents: Vec<DepEdge> = input.graph.dependents_of(&pkg).cloned().collect();
             for edge in dependents {
-                let cov = coverage(&edge.spec, &new_version).map_err(|source| GraphError::GrammarMismatch {
-                    from: edge.from.clone(),
-                    to: edge.to.clone(),
-                    source,
+                let cov = coverage(&published_spec(&edge, input.base), &new_version).map_err(|source| {
+                    GraphError::GrammarMismatch {
+                        from: edge.from.clone(),
+                        to: edge.to.clone(),
+                        source,
+                    }
                 })?;
 
                 let d = cascade_action(edge.kind, cov, src_sev, input.cfg);
@@ -422,12 +435,19 @@ pub fn solve_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Resul
     for (pkg, new_version) in out.targets.iter() {
         let src_sev = out.severities[pkg];
         for edge in input.graph.dependents_of(pkg) {
-            let cov = coverage(&edge.spec, new_version.version()).map_err(|source| GraphError::GrammarMismatch {
-                from: edge.from.clone(),
-                to: edge.to.clone(),
-                source,
-            })?;
-            let d = cascade_action(edge.kind, cov, src_sev, input.cfg);
+            let covers = |spec: &DepSpec| {
+                coverage(spec, new_version.version()).map_err(|source| GraphError::GrammarMismatch {
+                    from: edge.from.clone(),
+                    to: edge.to.clone(),
+                    source,
+                })
+            };
+            let d = cascade_action(
+                edge.kind,
+                covers(&published_spec(edge, input.base))?,
+                src_sev,
+                input.cfg,
+            );
 
             if d.rewrite || d.severity > Severity::None {
                 out.dependency_updates
@@ -436,7 +456,8 @@ pub fn solve_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Resul
                     .insert(edge.to.clone(), edge.kind);
             }
 
-            if d.rewrite {
+            // pnpm resolves a `workspace:` shorthand at publish, so only a written range is rewritten.
+            if covers(&edge.spec)? == Coverage::DoesNotCover {
                 match rewrite_edge(edge, new_version, input.cfg)? {
                     RewriteOutcome::Rewritten(to_spec) => {
                         let key = dependency_rewrite_key(edge);

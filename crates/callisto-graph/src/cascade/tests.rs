@@ -2373,3 +2373,64 @@ fn cascade_reason_names_the_final_version_after_a_fixed_group_realigns() {
     };
     assert_eq!(dependency_to, &final_b);
 }
+
+#[test]
+fn workspace_shorthand_cascades_when_the_new_version_leaves_its_published_range() {
+    let npm = |name: &str| PackageId::Prefixed {
+        ecosystem: Ecosystem::Npm,
+        name: name.to_string(),
+    };
+    let a = npm("a");
+    let dependents = [("b", "*"), ("c", "^"), ("d", "~")].map(|(name, suffix)| (npm(name), suffix));
+    let edges = dependents
+        .iter()
+        .map(|(from, suffix)| DepEdge {
+            spec: DepSpec::WorkspaceProtocol(callisto_model::WorkspaceSpec {
+                kind: callisto_model::WorkspaceKind::Pnpm,
+                suffix: (*suffix).into(),
+            }),
+            from_manifest: std::path::PathBuf::from(format!("{}/package.json", from.name())),
+            ..make_dep_edge(from, &a, "^1.0.0", Ecosystem::Npm)
+        })
+        .collect();
+    let graph = TestGraph {
+        packages: std::iter::once(&a)
+            .chain(dependents.iter().map(|(id, _)| id))
+            .map(bare_package)
+            .collect(),
+        edges,
+    };
+    let base = graph
+        .packages
+        .iter()
+        .map(|p| (p.id.clone(), Version::semver(1, 0, 0)))
+        .collect();
+    let seed = BTreeMap::from([(a.clone(), Severity::Minor)]);
+    let cfg = CascadeConfig {
+        mode: CascadeMode::OutOfRange,
+        bump_severity: CascadeBumpSeverity::Patch,
+        peer_escalation: false,
+        preserve_npm_ranges: true,
+    };
+    let outcome = run_cascade(CascadeInput {
+        graph: &graph,
+        groups: &GroupTable::default(),
+        cfg: &cfg,
+        seed: &seed,
+        reasons: &BTreeMap::new(),
+        base: &base,
+        pre: None,
+        tags: &TagIndex::empty(),
+        identity: &IdentityIndex::default(),
+    })
+    .unwrap();
+
+    assert_eq!(outcome.severities.get(&npm("b")), Some(&Severity::Patch));
+    assert_eq!(outcome.severities.get(&npm("c")), None);
+    assert_eq!(outcome.severities.get(&npm("d")), Some(&Severity::Patch));
+    assert!(outcome.rewrites.is_empty(), "pnpm rewrites a shorthand at publish");
+    assert_eq!(
+        outcome.dependency_updates.keys().collect::<Vec<_>>(),
+        [&npm("b"), &npm("d")]
+    );
+}
