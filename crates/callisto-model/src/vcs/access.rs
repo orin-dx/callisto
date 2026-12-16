@@ -487,6 +487,22 @@ impl GitAccess<'_> {
         Ok(Some(output.into_text()))
     }
 
+    /// Writes `rev`'s tree into the empty directory `dest` through a temporary index, with the committed attributes'
+    /// filters applied, so neither the user's index nor their working tree is touched.
+    pub fn export_tree(&self, rev: &str, dest: &Path) -> Result<(), VcsError> {
+        let scratch = tempfile::tempdir().map_err(|error| VcsError::Git(format!("temporary index: {error}")))?;
+        let index = scratch.path().join("index");
+        let env = [("GIT_INDEX_FILE", &*index.to_string_lossy())];
+        let prefix = format!("--prefix={}/", dest.display());
+        for args in [&["read-tree", rev][..], &["checkout-index", "--all", &prefix]] {
+            let output = self.runner.run_with_env("git", args, &self.root, &env)?;
+            if !output.success() {
+                return Err(probe_failed(args, &self.root, &output));
+            }
+        }
+        Ok(())
+    }
+
     /// The most recent commit that added `path`, if it is committed.
     pub fn commit_adding(&self, path: &Path) -> Result<Option<String>, VcsError> {
         // A repository with no commits has no history to search; `git log` would fail there.

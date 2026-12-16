@@ -435,7 +435,6 @@ fn pypi_release_fixture(registries: &str) -> (tempfile::TempDir, String) {
     callisto_fixtures::git::init_repo(root);
     git(root, &["remote", "add", "origin", PYPI_ORIGIN]);
     fs::write(root.join("Cargo.toml"), "[workspace]\nmembers = []\nresolver = \"2\"\n").unwrap();
-    fs::write(root.join(".gitignore"), "/pkg/dist/\n/pkg/build/\n*.egg-info/\n").unwrap();
     fs::create_dir_all(root.join("pkg/callisto_verify_py")).unwrap();
     fs::write(root.join("pkg/callisto_verify_py/__init__.py"), "\n").unwrap();
     fs::write(

@@ -856,6 +856,16 @@ pub const TOOL_SHAPES: &[ToolShape] = &[
     },
     ToolShape {
         tool: "git",
+        subcommand: &["read-tree"],
+        flags: &[],
+    },
+    ToolShape {
+        tool: "git",
+        subcommand: &["checkout-index"],
+        flags: &["--all", "--prefix"],
+    },
+    ToolShape {
+        tool: "git",
         subcommand: &["for-each-ref"],
         flags: &["--format"],
     },
