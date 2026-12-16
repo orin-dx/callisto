@@ -50,15 +50,11 @@ jobs:
       - name: Install workflow validation tools
         uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
-          tool: ripgrep,zizmor@1.30.0
+          tool: ripgrep
+      - uses: $/.github/actions/install-workflow-linters
       - name: Lint workflow and action metadata
-        # actionlint v1.7.12 predates GitHub's documented $/ self-repository
-        # syntax. Keep all other actionlint diagnostics strict.
-        uses: docker://rhysd/actionlint@sha256:9d36088643581e728c969f35141f88139fec77280b2be23c1f66f8e40e1025e7 # v1.7.12
-        with:
-          # Docker action arguments are passed directly, rather than through a
-          # shell. Keep the exception as one argument so its regex is intact.
-          args: -color -ignore=\$/.+
+        # actionlint v1.7.12 predates GitHub's documented $/ self-repository syntax; all else stays strict.
+        run: actionlint -color '-ignore=\$/.+'
       - name: Install just
         uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
