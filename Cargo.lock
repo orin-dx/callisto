@@ -348,7 +348,6 @@ dependencies = [
  "base64",
  "camino",
  "dunce",
- "globset",
  "indexmap",
  "michi-graph",
  "miette",

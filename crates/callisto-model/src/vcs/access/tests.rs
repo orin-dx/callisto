@@ -136,39 +136,6 @@ fn git_commit_trust_rejects_sha256_or_shallow_repositories() {
     }
 }
 
-#[test]
-fn test_list_tags_fetches_unfiltered_and_filters_locally_with_globset() {
-    let runner = FakeRunner {
-        calls: Mutex::new(Vec::new()),
-        response: Box::new(|_args| Ok(ok("pkg-a@1.0.0\npkg-ab@1.0.0\nunrelated\n"))),
-    };
-    let git = GitAccess::new(PathBuf::from("."), &runner);
-
-    let tags = git.list_tags(Some("pkg-a@*")).unwrap();
-
-    assert_eq!(
-        tags.into_iter().map(|t| t.as_str().to_string()).collect::<Vec<_>>(),
-        vec!["pkg-a@1.0.0".to_string()]
-    );
-    // Exactly one shell call, and it must not bake the glob into the
-    // command -- filtering happens locally so both backends share
-    // identical semantics.
-    assert_eq!(*runner.calls.lock().unwrap(), vec![vec!["tag", "--list"]]);
-}
-
-#[test]
-fn test_list_tags_rejects_malformed_glob() {
-    let runner = FakeRunner {
-        calls: Mutex::new(Vec::new()),
-        response: Box::new(|_args| Ok(ok("pkg-a@1.0.0\n"))),
-    };
-    let git = GitAccess::new(PathBuf::from("."), &runner);
-
-    let result = git.list_tags(Some("pkg-a@{malformed"));
-
-    assert!(matches!(result, Err(VcsError::InvalidGlob { .. })));
-}
-
 /// A failing `git tag --list` for a reason OTHER than "no repository
 /// here" (e.g. a corrupted or locked repository) must surface as
 /// `Err`, not be silently treated as "zero tags" -- every sibling
@@ -188,7 +155,7 @@ fn test_list_tags_errors_on_failed_git_invocation() {
     };
     let git = GitAccess::new(PathBuf::from("."), &runner);
 
-    let result = git.list_tags(None);
+    let result = git.list_tags();
 
     assert!(
         matches!(result, Err(VcsError::Git(ref msg)) if msg.contains("unable to read current working directory")),
@@ -211,7 +178,7 @@ fn test_list_tags_errors_when_there_is_no_git_repository() {
     };
     let git = GitAccess::new(PathBuf::from("."), &runner);
 
-    assert!(matches!(git.list_tags(None), Err(VcsError::Git(_))));
+    assert!(matches!(git.list_tags(), Err(VcsError::Git(_))));
 }
 
 /// Runs the real `git`, which is the only way to know which exit code means "absent" and which means "broken".
@@ -405,7 +372,7 @@ fn probes_fail_loudly_outside_a_git_repository_against_real_git() {
         .files_containing_at("HEAD", &["x"], &[Pathspec::named_anywhere("a")])
         .is_err());
     assert!(git.commit_adding(Path::new("a.txt")).is_err());
-    assert!(git.list_tags(None).is_err());
+    assert!(git.list_tags().is_err());
 }
 
 #[test]
