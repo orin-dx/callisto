@@ -23,7 +23,7 @@ fn parses_a_single_entry_changeset() {
     );
 }
 
-// A leading byte-order mark and CRLF or lone-CR line endings are normalized before parsing.
+// A leading byte-order mark and CRLF or lone-CR line endings parse the same.
 #[test]
 fn a_byte_order_mark_and_every_line_ending_style_parse_the_same() {
     let expected = cs(vec![("cargo/foo", Severity::Minor)], "Bumps the widget API.");
@@ -84,34 +84,6 @@ fn missing_opening_delimiter_is_an_error() {
 fn unclosed_frontmatter_is_an_error() {
     let err = parse_changeset("---\ncargo/foo: patch\n\nSummary.\n").unwrap_err();
     assert_eq!(err, ParseError::UnclosedFrontmatter);
-}
-
-#[test]
-fn duplicate_raw_name_is_an_error() {
-    let source = "---\ncargo/foo: patch\ncargo/foo: minor\n---\n\nSummary.\n";
-    let err = parse_changeset(source).unwrap_err();
-    assert_eq!(
-        err,
-        ParseError::DuplicateEntry {
-            line: 3,
-            first_line: 2,
-            name: "cargo/foo".to_string()
-        }
-    );
-}
-
-#[test]
-fn line_numbers_in_errors_are_absolute_not_frontmatter_relative() {
-    let source = "---\ncargo/foo: patch\ncargo/foo: minor\n---\n\nSummary.\n";
-    // Line 1 is `---`, line 2 is the first entry, line 3 is the duplicate.
-    let err = parse_changeset(source).unwrap_err();
-    match err {
-        ParseError::DuplicateEntry { line, first_line, .. } => {
-            assert_eq!(first_line, 2);
-            assert_eq!(line, 3);
-        }
-        other => panic!("expected DuplicateEntry, got {other:?}"),
-    }
 }
 
 #[test]
@@ -270,6 +242,11 @@ fn names_with_boundary_whitespace_or_delimiters_read_back_unchanged() {
         "plain",
         "-dash",
         "---",
+        "42",
+        "true",
+        "null",
+        "1.5",
+        "0x1F",
     ] {
         let changeset = cs(vec![(name, Severity::Minor)], "Summary.");
         let written = write_changeset(&changeset).unwrap();
@@ -305,21 +282,56 @@ fn write_rejects_whitespace_only_summary_with_entries() {
     assert_eq!(err, WriteError::EmptySummary);
 }
 
-/// parse_changeset must reject a file that has entries but an empty summary body.
+/// Each source reads as `@changesets/parse` 1.1.0 (`@changesets/cli` 3.1.0) reads it: frontmatter is YAML.
 #[test]
-fn parse_rejects_empty_summary_with_entries() {
-    let malformed = "---\ncargo/foo: minor\n---\n\n   \n";
-    let err = parse_changeset(malformed).unwrap_err();
-    assert_eq!(err, ParseError::EmptySummary);
+fn frontmatter_parses_as_yaml() {
+    let expected = cs(vec![("y", Severity::Patch), ("@scope/x", Severity::Minor)], "Summary.");
+    for source in [
+        "---\ny: patch\n'@scope/x': minor\n---\n\nSummary.\n",
+        "---\ny: patch # why\n\"@scope/x\": minor\n---\n\nSummary.\n",
+        "---\ny: \"patch\"\n\"@scope/x\": 'minor'\n---\n\nSummary.\n",
+        "---\n{ y: patch, \"@scope/x\": minor }\n---\n\nSummary.\n",
+        "\n\n---\ny: patch\n\"@scope/x\": minor\n  ---  \nSummary.\n",
+    ] {
+        assert_eq!(parse_changeset(source).unwrap(), expected, "source: {source:?}");
+    }
+    let colon = parse_changeset("---\nmaven/org.example:core: major\n---\n\nSummary.\n").unwrap();
+    assert_eq!(colon, cs(vec![("maven/org.example:core", Severity::Major)], "Summary."));
+    let scalars = parse_changeset("---\n42: patch\ntrue: minor\n---\n\nSummary.\n").unwrap();
+    assert_eq!(
+        scalars,
+        cs(vec![("42", Severity::Patch), ("true", Severity::Minor)], "Summary.")
+    );
+    let no_summary = parse_changeset("---\ny: patch\n---\n").unwrap();
+    assert_eq!(no_summary, cs(vec![("y", Severity::Patch)], ""));
 }
 
-/// parse_changeset must reject a file with entries and only whitespace after the closing
-/// delimiter.
+/// Each source is one `@changesets/parse` 1.1.0 rejects.
 #[test]
-fn parse_rejects_whitespace_only_summary_with_entries() {
-    let malformed = "---\ncargo/foo: minor\n---\n\n  \t  \n\n";
-    let err = parse_changeset(malformed).unwrap_err();
-    assert_eq!(err, ParseError::EmptySummary);
+fn frontmatter_changesets_rejects_is_an_error() {
+    let parse = |frontmatter: &str| parse_changeset(&format!("---\n{frontmatter}\n---\n\nSummary.\n")).unwrap_err();
+    assert!(matches!(
+        parse("@scope/x: minor"),
+        ParseError::InvalidYaml { line: 2, .. }
+    ));
+    assert!(matches!(
+        parse("a: patch\na: minor"),
+        ParseError::InvalidYaml { line: 3, .. }
+    ));
+    assert!(matches!(parse("no colon here"), ParseError::InvalidYaml { .. }));
+    assert!(matches!(parse("- a"), ParseError::InvalidYaml { .. }));
+    assert!(matches!(parse("\"\": patch"), ParseError::InvalidName { .. }));
+    assert!(matches!(parse("null: patch"), ParseError::InvalidName { .. }));
+    assert!(matches!(
+        parse("1: patch\n\"1\": minor"),
+        ParseError::InvalidYaml { .. }
+    ));
+    for severity in ["Patch", "MAJOR", "critical", "", "1"] {
+        assert!(
+            matches!(parse(&format!("y: {severity}")), ParseError::InvalidSeverity { .. }),
+            "{severity:?}"
+        );
+    }
 }
 
 use proptest::prelude::*;
@@ -393,21 +405,25 @@ fn a_reserved_key_without_a_collection_is_an_error() {
         "---\nprobe: patch\n\"_\": minor\n---\n\nA patch.\n",
         "---\nprobe: patch\n_:\n---\n\nA patch.\n",
         "---\n_:\n  # no entries\nprobe: patch\n---\n\nA patch.\n",
+    ] {
+        assert_eq!(
+            parse_changeset(source),
+            Err(ParseError::InvalidMetadata),
+            "source: {source:?}"
+        );
+    }
+    for source in [
         "---\n_: {}\n  probe: patch\n---\n\nA patch.\n",
         "---\n_:\n\tchild: 1\nprobe: patch\n---\n\nA patch.\n",
     ] {
         assert!(
-            matches!(parse_changeset(source), Err(ParseError::InvalidMetadata { .. })),
+            matches!(parse_changeset(source), Err(ParseError::InvalidYaml { .. })),
             "source: {source:?}"
         );
     }
     assert!(matches!(
         parse_changeset("---\n_: {}\nprobe: patch\n_: {}\n---\n\nA patch.\n"),
-        Err(ParseError::DuplicateEntry {
-            line: 4,
-            first_line: 2,
-            ..
-        })
+        Err(ParseError::InvalidYaml { line: 4, .. })
     ));
     let changeset = cs(vec![("_", Severity::Patch)], "Summary.");
     assert_eq!(
@@ -417,4 +433,32 @@ fn a_reserved_key_without_a_collection_is_an_error() {
             name: "_".to_string()
         }
     );
+}
+
+#[test]
+fn needs_quoting_flags_npm_scoped_names() {
+    assert!(needs_quoting("@myorg/foo"));
+}
+
+#[test]
+fn needs_quoting_allows_bare_cargo_style_names() {
+    assert!(!needs_quoting("cargo/foo"));
+}
+
+#[test]
+fn needs_quoting_flags_names_containing_colon() {
+    assert!(needs_quoting("maven/org.example:foo-core"));
+}
+
+#[test]
+fn needs_quoting_flags_empty_name() {
+    assert!(needs_quoting(""));
+}
+
+#[test]
+fn needs_quoting_flags_boundary_whitespace() {
+    for name in ["foo ", " foo", "\tfoo", "foo\t", "\u{a0}foo", "foo\u{3000}"] {
+        assert!(needs_quoting(name), "{name:?}");
+    }
+    assert!(!needs_quoting("in\tside"));
 }
