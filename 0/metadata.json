@@ -1,0 +1,174 @@
+{
+  "cli_version": "0.14.2-nightly.202612150944.ce26f17de",
+  "checkpoint_id": "01MA09MR6061D0JC6MVYCK10VX",
+  "session_id": "d58474bb-d86a-4bc1-a0f7-dfd7661b6cbe",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-16T20:45:45.387733Z",
+  "branch": "wp-groups-prerelease-match-changesets",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    ".changeset/steady-groups-match.md"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "e522a5320fba",
+  "checkpoint_transcript_start": 40300,
+  "transcript_lines_at_start": 40300,
+  "compact_transcript_start": 3100,
+  "token_usage": {
+    "input_tokens": 26,
+    "cache_creation_tokens": 181002,
+    "cache_read_tokens": 1553504,
+    "output_tokens": 10170,
+    "api_call_count": 13,
+    "subagent_tokens": {
+      "input_tokens": 574,
+      "cache_creation_tokens": 2187124,
+      "cache_read_tokens": 38143255,
+      "output_tokens": 182230,
+      "api_call_count": 285
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 5422,
+    "cache_creation_tokens": 23552091,
+    "cache_read_tokens": 1157159956,
+    "output_tokens": 1516680,
+    "api_call_count": 2440,
+    "subagent_tokens": {
+      "input_tokens": 14130,
+      "cache_creation_tokens": 35103734,
+      "cache_read_tokens": 659396675,
+      "output_tokens": 3795725,
+      "api_call_count": 7265
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 1333,
+    "layers": {
+      "betterleaks": 20,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 39,
+      "credentialed_uri": 14,
+      "entropy": 1270,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "prompt-skill-claude-code-send-to-project-2026-12-01T19:10:17.995915Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "send-to-project"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "ef06b2d0e408",
+      "timestamp": "2026-12-01T19:10:17.995915Z",
+      "native": {
+        "command": "/send-to-project"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/send-to-project",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_013RwkJ5d5DCzi9x94XgANdc",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "workflow-authoring"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "27f89c4611ae",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 27709,
+        "end": 27710,
+        "entry_ids": [
+          "b4448200-86cf-4a93-a5ee-22728fd88efd"
+        ],
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: workflow-authoring",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 578
+  },
+  "summary": {
+    "intent": "Land Wave 2 batch 2 of the Callisto project: make its versioning behavior match Changesets semantics (VERS-1/2/3/5/6/9 and RELE-7), with one branch per lane, then review the lane results.",
+    "outcome": "A parallel workflow of 4 agents finished and pushed signed commits. Two lanes were fully reported: changeset frontmatter now parses as YAML (64b71d94), and the workspace shorthand cascade is fixed (552d6d21). The user was reading the truncated lane B-D results when the session was interrupted by the computer sleeping, and only .changeset/steady-groups-match.md was modified.",
+    "learnings": {
+      "repo": [
+        "Callisto is a Rust workspace with a justfile. Gates are `just pre-push`, `just doc-check`, `just test`, `just ci` (coverage gate), `just test-real-tools` and `just license-boundary`.",
+        "Real-tool differential tests live in crates/callisto-cli/tests/release_verify_real.rs. They run real Changesets (3.1.0 and 2.31.1) against callisto and compare results.",
+        "Error codes are documented in docs/errors.md, and versioning criteria (VER-CS-*, VER-CAS-*) are in docs/specs/versioning.json. Behavior changes must update both.",
+        "Every user-visible change needs a .changeset/*.md file, and breaking changes need a **Breaking:** paragraph.",
+        "yaml-rust2 is already a direct dependency of callisto-model, so YAML parsing needs no Cargo.toml change.",
+        "Changeset frontmatter follows @changesets/parse 3.1.0. It opens at the first `---` and closes at the next `---` line. Package names must be a YAML mapping, and change types must be exactly lowercase major/minor/patch/none. Unquoted `@scope/x` is rejected, and single-quoted names are accepted.",
+        "Changesets treats `workspace:*`, `workspace:^` and `workspace:~` as the exact, caret or tilde range on the dependency's current version, and bare `workspace:` as always covering. Relative paths like `workspace:../a` never cascade."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-model/src/dependency.rs",
+          "finding": "WorkspaceSpec::published(current) turns workspace shorthand into the range pnpm writes at publish, reusing with_range. A private written_range helper backs both it and range()."
+        },
+        {
+          "path": "crates/callisto-graph/src/cascade.rs",
+          "finding": "The published_spec(edge, base) helper resolves the workspace shorthand against the dependency's current version. Both the worklist and converged passes decide through the existing coverage path. Rewriting ranges is still decided by the range as written."
+        },
+        {
+          "path": "crates/callisto-model/src/format/changeset/mod.rs",
+          "finding": "needs_quoting moved here after frontmatter.rs was deleted. The writer now also quotes names that would read back as another YAML type, such as null or 0x1F."
+        },
+        {
+          "path": "crates/callisto-graph/tests/changeset_loading_tests.rs",
+          "finding": "Entries with an empty summary are now accepted, and the two tests that rejected them were merged into one. In the changelog, an empty summary produces no bullet because indent_changeset_summary returns None."
+        }
+      ],
+      "workflow": [
+        "Writing the real-tool test first showed the old parser failing (exit 100, E210) before the fix, which confirms the test catches the regression.",
+        "The sandbox blocks PTY tests from opening a terminal (EPERM), so the full gate has to run outside the sandbox.",
+        "Reading the installed Changesets source (@changesets/assemble-release-plan) settles semantics questions more reliably than the docs.",
+        "Parallel workflow lanes each pushed a signed commit to their own branch with no PR, and each result carries a diff_stat, gate_exit and signature status for quick review."
+      ]
+    },
+    "friction": [
+      "One gate run failed on a leaked handle in an unrelated `add` dry-run test, and reruns did not reproduce it, so it looks flaky.",
+      "The workflow result was truncated (about 10.6k chars), so lanes B-D had to be read from the output file.",
+      "The computer went to sleep mid-response, which interrupted the review of the lane results.",
+      "Parse errors other than E044 lost their line numbers because yaml-rust2 does not expose them without a custom event receiver."
+    ],
+    "open_items": [
+      "`just ci` (coverage gate) and the full `just test-real-tools` (registries and native install matrix) were not run for the frontmatter lane.",
+      "Callisto still differs from Changesets in some YAML edge cases: a number and a quoted string naming the same package fail with E044, a top-level YAML list is refused, the 214-character name limit is not enforced, and decimal keys like `1.50` are not normalized.",
+      "Line numbers on non-E044 parse errors could be restored with a custom yaml-rust2 event receiver.",
+      "No PRs have been opened for the pushed branches (wp-changeset-frontmatter-yaml, wp-workspace-shorthand-cascade, and the other lanes).",
+      "The results for lanes B-D and the new .changeset/steady-groups-match.md still need review, since the output was cut off by the sleep interruption."
+    ]
+  }
+}

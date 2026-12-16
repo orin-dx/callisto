@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.14.2-nightly.202612150944.ce26f17de",
+  "checkpoint_id": "01MA09MR6061D0JC6MVYCK10VX",
+  "strategy": "manual-commit",
+  "branch": "wp-groups-prerelease-match-changesets",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/steady-groups-match.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 26,
+    "cache_creation_tokens": 181002,
+    "cache_read_tokens": 1553504,
+    "output_tokens": 10170,
+    "api_call_count": 13,
+    "subagent_tokens": {
+      "input_tokens": 574,
+      "cache_creation_tokens": 2187124,
+      "cache_read_tokens": 38143255,
+      "output_tokens": 182230,
+      "api_call_count": 285
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 1333,
+    "layers": {
+      "betterleaks": 20,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 39,
+      "credentialed_uri": 14,
+      "entropy": 1270,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
