@@ -31,7 +31,7 @@ Retired codes, no longer emitted and never reused: E008, E050, E187, E195, E199,
 | E018 | Operation is not supported for this manifest's format | — |
 | E019 | Format-preserving write would not round-trip | Ensure CST document retains formatting structure. |
 | E020 | `<program>` was not found; callisto requires it to be available | Ensure program is installed and available on system PATH. |
-| E021 | `<program>` reports version `<found>`, but callisto requires <required> | Upgrade program to meet version requirement. |
+| E021 | `<program>` reports version `<found>`, but callisto requires <required> | Upgrade `<program>` to a version matching `<required>`. |
 | E022 | Executing `<program>` is not supported on this surface: <reason> | Run this command on a surface where `<program>` can be executed. |
 | E023 | `<program>` failed: <exit status>: <end of its output> | Inspect the reported output to diagnose why `<program>` failed. |
 | E024 | Failed to run `<program>`: <message> | Check that `<program>` is installed and executable, then retry. |
