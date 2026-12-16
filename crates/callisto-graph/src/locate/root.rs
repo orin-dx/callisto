@@ -87,7 +87,7 @@ fn is_workspace_root(dir: &Path) -> Result<bool, LocateError> {
 
     Ok(path_exists(&dir.join("pnpm-workspace.yaml"))?
         || dir.join(".moon").is_dir()
-        || path_exists(&dir.join("callisto.toml"))?)
+        || path_exists(&dir.join(crate::config::resolve::CONFIG_FILE))?)
 }
 
 #[cfg(test)]

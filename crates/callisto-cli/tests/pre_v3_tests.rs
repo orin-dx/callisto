@@ -413,7 +413,11 @@ fn exit_refuses_while_an_archived_note_names_a_removed_package() {
 
     let run = callisto(root, &["version", "--no-refresh-lockfiles"]);
     let stderr = String::from_utf8_lossy(&run.stderr);
-    assert!(!run.status.success(), "{stderr}");
+    assert_eq!(
+        run.status.code(),
+        Some(1),
+        "a workspace file error, not command-line usage: {stderr}"
+    );
     assert!(
         stderr.contains("E102") && stderr.contains("pkg-b") && stderr.contains("both.md"),
         "{stderr}"
@@ -696,4 +700,22 @@ fn a_plain_patch_note_is_its_own_changelog_entry_and_reason() {
     assert!(section.starts_with("1.0.1"), "{section}");
     assert!(section.contains("- Note fix."), "{section}");
     assert_eq!(reason, "Changeset (`fix`)");
+}
+
+/// A note with Changesets' reserved `_` metadata bumps only its packages, is archived byte for byte and reads back
+/// from the archive on the next run.
+#[test]
+fn a_note_with_reserved_metadata_is_archived_unchanged() {
+    let dir = v3_cycle();
+    let root = dir.path();
+    let note = "---\ncargo/pkg-alpha: patch\n_:\n  your: \"metadata here\"\n  number: 123\n---\n\nA patch.\n";
+    fs::write(root.join(".changeset/meta.md"), note).unwrap();
+    run_git(root, &["add", "-A"]);
+    run_git(root, &["commit", "-q", "-m", "meta"]);
+    version(root);
+    assert_eq!(manifest_version(root), "1.0.1-beta.0");
+    assert_eq!(fs::read_to_string(root.join(".changeset/pre/meta.md")).unwrap(), note);
+    add_changeset(root, "second", "patch");
+    version(root);
+    assert_eq!(manifest_version(root), "1.0.1-beta.1");
 }
