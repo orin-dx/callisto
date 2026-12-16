@@ -63,13 +63,25 @@ fn versioning_for_pep440_returns_an_impl() {
 // A post segment combined with dev still outranks the final release, so it bumps forward,
 // never finalizing in place.
 #[case("1.2.3.post1.dev1", Severity::Patch, "1.2.4")]
+// A post segment on a pre-release still precedes the final release, so it finalizes in place.
+#[case("1.2.3rc1.post1", Severity::Patch, "1.2.3")]
+#[case("1.2.3rc1.post1.dev1", Severity::Patch, "1.2.3")]
+#[case("1.2.3rc1.post1", Severity::Minor, "1.3.0")]
+// Components past the third are dropped, so a pre-release of 1.2.3.4 still outranks 1.2.3 and bumps forward.
+#[case("1.2.3.4rc1", Severity::Patch, "1.2.4")]
+#[case("1.2.3.4rc1.post1", Severity::Patch, "1.2.4")]
 // Epoch (N!) has no SemVer analogue and carries through unchanged.
 #[case("1!2.0.0", Severity::Major, "1!3.0.0")]
 #[case("1!2.0.0", Severity::Patch, "1!2.0.1")]
 fn test_pep440_bump_matrix(#[case] input: &str, #[case] sev: Severity, #[case] expected: &str) {
     let v = Version::parse(input, VersionGrammar::Pep440).unwrap();
     let versioning = versioning_for(VersionGrammar::Pep440).expect("pep440 versioning should be registered");
-    assert_eq!(versioning.bump(&v, sev).unwrap().render(), expected);
+    let bumped = versioning.bump(&v, sev).unwrap();
+    assert_eq!(bumped.render(), expected);
+    assert!(
+        sev == Severity::None || bumped.compare(&v).unwrap().is_gt(),
+        "{input} must move forward"
+    );
 }
 
 #[test]
@@ -110,12 +122,7 @@ fn pep440_bump_prerelease_falls_back_to_dev_for_unrecognized_tag() {
     assert_eq!(pre1.render(), "1.1.1.dev1");
 }
 
-/// Epoch + post + dev combined in a single version. The epoch-carry
-/// logic and the "post outranks dev/pre, always bump forward" branch have
-/// only ever been exercised separately (see `1!2.0.0` and `.post1.dev1`
-/// cases above); this exercises both simultaneously. Observed/expected:
-/// the epoch is preserved unchanged and the release bumps forward exactly
-/// as the post-only case does (post always wins over the attached dev tag).
+/// Epoch + post + dev combined: the epoch carries through and the release bumps forward, since it is above 2.3.
 #[rstest]
 #[case("1!2.3.post1.dev1", Severity::Patch, "1!2.3.1")]
 #[case("1!2.3.post1.dev1", Severity::Minor, "1!2.4.0")]
