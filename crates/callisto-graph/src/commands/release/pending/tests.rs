@@ -81,6 +81,19 @@ fn pending_releases_come_oldest_first_and_stop_at_the_newest_finished_one() {
 }
 
 #[test]
+fn reverting_the_decision_withdraws_every_older_release() {
+    let (dir, _) = fixture();
+    let root = dir.path();
+    release_commit(root, "1.0.0");
+    git(root, &["rm", "-q", DECISION]);
+    git(root, &["commit", "-q", "-m", "revert release 1.0.0"]);
+    assert!(pending(root, 10, None).unwrap().is_empty());
+
+    let newest = release_commit(root, "1.0.0");
+    assert_eq!(sources(&pending(root, 10, None).unwrap()), [&newest]);
+}
+
+#[test]
 fn from_starts_at_a_release_commit_and_an_unknown_one_is_an_error() {
     let (dir, _) = fixture();
     let root = dir.path();

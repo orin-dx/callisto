@@ -1,5 +1,5 @@
 name: 'Setup Callisto Environment'
-description: 'Sets up Rust toolchain, Cargo cache and Callisto CLI'
+description: 'Installs the Callisto CLI; builds it with a Rust toolchain and Cargo cache only for source local'
 inputs:
   source:
     description: 'Where to obtain Callisto: auto installs the requested release version; local builds validated Callisto checkout source and ignores version. Release jobs must use local.'
@@ -16,7 +16,9 @@ inputs:
 runs:
   using: 'composite'
   steps:
+    # Only a source build needs Rust: a downloaded binary never restores a cache a code-running job saved.
     - name: Install Rust Toolchain & Cache
+      if: inputs.source == 'local'
       # orin-dx/actions/setup-rust v1.1
       uses: orin-dx/actions/setup-rust@2521888266780dabc7f5fd4c32b02d6ab82849db
       with:
