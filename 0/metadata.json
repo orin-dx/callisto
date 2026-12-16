@@ -1,0 +1,156 @@
+{
+  "cli_version": "0.14.2-nightly.202612150944.ce26f17de",
+  "checkpoint_id": "01MA0A2J39FVRHEWP1N6CCSPTX",
+  "session_id": "d58474bb-d86a-4bc1-a0f7-dfd7661b6cbe",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-16T20:53:13.7891Z",
+  "branch": "worktree-wp-actionlint-without-docker-hub",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    ".github/workflows/callisto-ci.yml"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "166715164d11",
+  "checkpoint_transcript_start": 40674,
+  "transcript_lines_at_start": 40674,
+  "compact_transcript_start": 3105,
+  "token_usage": {
+    "input_tokens": 30,
+    "cache_creation_tokens": 16449,
+    "cache_read_tokens": 2432701,
+    "output_tokens": 5638,
+    "api_call_count": 15
+  },
+  "session_token_usage": {
+    "input_tokens": 5452,
+    "cache_creation_tokens": 23568540,
+    "cache_read_tokens": 1159592657,
+    "output_tokens": 1522318,
+    "api_call_count": 2455,
+    "subagent_tokens": {
+      "input_tokens": 14130,
+      "cache_creation_tokens": 35103734,
+      "cache_read_tokens": 659396675,
+      "output_tokens": 3795725,
+      "api_call_count": 7265
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 1338,
+    "layers": {
+      "betterleaks": 20,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 39,
+      "credentialed_uri": 14,
+      "entropy": 1275,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "prompt-skill-claude-code-send-to-project-2026-12-01T19:10:17.995915Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "send-to-project"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "ef06b2d0e408",
+      "timestamp": "2026-12-01T19:10:17.995915Z",
+      "native": {
+        "command": "/send-to-project"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/send-to-project",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_013RwkJ5d5DCzi9x94XgANdc",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "workflow-authoring"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "27f89c4611ae",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 27709,
+        "end": 27710,
+        "entry_ids": [
+          "b4448200-86cf-4a93-a5ee-22728fd88efd"
+        ],
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: workflow-authoring",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 579
+  },
+  "summary": {
+    "intent": "Find out whether the triggered release (0.23.0) ran and passed, and keep the wave 2 changeset work moving by fixing lane C's changeset before opening PRs.",
+    "outcome": "The release CI failure was a Docker Hub auth error on the actionlint image pull, not a code problem. The CI rerun passed, but the Release run was still queued on a macOS runner, so 0.23.0 was not yet published. Three of the four wave 2 lanes (A, B, C) were pushed with passing local checks and lane D needed no change, but no PRs were opened.",
+    "learnings": {
+      "repo": [
+        "The Workflow Contracts job in callisto-ci.yml pulls rhysd/actionlint as a Docker image, so Docker Hub auth failures break CI and the release gate.",
+        "The Release workflow has a CI check job that evaluates the CI result. If it fails against a bad CI run, publishing is skipped until the Release run is re-run after CI goes green.",
+        "A Release run that is still queued (waiting on a macOS runner) cannot be re-run until it finishes.",
+        "Callisto treats already-landed publish steps as done, so re-running a partially failed release completes the rest.",
+        "Changesets in the repo use frontmatter parsed with yaml-rust2, which is already a dependency. Breaking changes are documented in a **Breaking:** paragraph in the changeset.",
+        "Local verification commands are `just pre-push && just doc-check && just test`. `just ci` and the full `just test-real-tools` were not run.",
+        "Wave 2 lane D (release revert) was already fixed on main by #702, with a test.",
+        "Work is done in git worktrees under .claude/worktrees/, with branches named wp-*, and PRs are opened through Entire, trailing issue #511."
+      ],
+      "code": [
+        {
+          "path": ".github/workflows/callisto-ci.yml",
+          "finding": "The Workflow Contracts job uses the actionlint Docker image. Switching to the actionlint release binary with a checksum would avoid the Docker Hub dependency. It was recommended only if the failure recurs."
+        }
+      ],
+      "workflow": [
+        "Check the failed job's log tail first to separate infrastructure flakes (Docker Hub auth) from real failures before changing code.",
+        "Re-run only the failed jobs. Builds that already passed are reused.",
+        "Run the real-Changesets tests so they fail before the fix and pass after, which confirms they test the change."
+      ]
+    },
+    "friction": [
+      "Docker Hub refused the actionlint image pull with 'authentication required', which failed CI on the release merge commit.",
+      "The Release run was stuck queued waiting for a macOS runner, which delayed re-running its failed gate job.",
+      "A non-zero `callisto check` on lane C was pushed past and had to be investigated afterward.",
+      "The CI rerun and wait commands were issued more than once."
+    ],
+    "open_items": [
+      "Confirm the Release run finishes, re-run its failed jobs, and verify 0.23.0 is published.",
+      "Open PRs for lanes A, B and C through Entire and link the branches to trail #511.",
+      "Verify lane C's changeset commit signature on GitHub.",
+      "Run `just ci` and the full `just test-real-tools`, which were not run.",
+      "Consider replacing the actionlint Docker image with the checksummed release binary if the Docker Hub failure recurs.",
+      "`init` could translate a Changesets `linked` key directly now that the behaviour matches.",
+      "`DepSpec::Workspace` looks like a dead variant and could be deleted in wave 3."
+    ]
+  }
+}
