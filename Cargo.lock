@@ -362,6 +362,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "thiserror",
+ "yaml-rust2",
 ]
 
 [[package]]
