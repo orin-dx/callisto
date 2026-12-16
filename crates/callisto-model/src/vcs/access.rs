@@ -487,6 +487,22 @@ impl GitAccess<'_> {
         Ok(Some(output.into_text()))
     }
 
+    /// Writes `rev`'s tree into the empty directory `dest` through a temporary index, with the committed attributes'
+    /// filters applied, so neither the user's index nor their working tree is touched.
+    pub fn export_tree(&self, rev: &str, dest: &Path) -> Result<(), VcsError> {
+        let scratch = tempfile::tempdir().map_err(|error| VcsError::Git(format!("temporary index: {error}")))?;
+        let index = scratch.path().join("index");
+        let env = [("GIT_INDEX_FILE", &*index.to_string_lossy())];
+        let prefix = format!("--prefix={}/", dest.display());
+        for args in [&["read-tree", rev][..], &["checkout-index", "--all", &prefix]] {
+            let output = self.runner.run_with_env("git", args, &self.root, &env)?;
+            if !output.success() {
+                return Err(probe_failed(args, &self.root, &output));
+            }
+        }
+        Ok(())
+    }
+
     /// The most recent commit that added `path`, if it is committed.
     pub fn commit_adding(&self, path: &Path) -> Result<Option<String>, VcsError> {
         // A repository with no commits has no history to search; `git log` would fail there.
@@ -574,12 +590,6 @@ impl GitAccess<'_> {
         Ok(touches)
     }
 
-    /// Lists tag names, optionally filtered by `glob` (a [`globset::Glob`]
-    /// pattern; `None` matches every tag).
-    ///
-    /// Always fetches the full tag list and filters locally with the same
-    /// `globset` matcher `callisto-graph`'s `tags::matching_tags` uses, never
-    /// `git tag --list <pattern>`'s different glob dialect.
     /// Whether the repository holds its whole history. A shallow clone does not, and a failing answer is not "yes".
     pub fn has_full_history(&self) -> Result<bool, VcsError> {
         let shallow = self
@@ -598,15 +608,12 @@ impl GitAccess<'_> {
         }
     }
 
-    pub fn list_tags(&self, glob: Option<&str>) -> Result<Vec<TagName>, VcsError> {
+    /// Lists every tag name.
+    pub fn list_tags(&self) -> Result<Vec<TagName>, VcsError> {
         let output = GitStdout::of(self.runner.run("git", &["tag", "--list"], &self.root)?)
             .map_err(|output| probe_failed(&["tag", "--list"], &self.root, &output))?;
-        let all = output.lines();
-
-        let matcher = glob.map(crate::vcs::compile_tag_glob).transpose()?;
-
-        Ok(all
-            .filter(|t| matcher.as_ref().is_none_or(|m| m.is_match(t)))
+        Ok(output
+            .lines()
             // A legal Git ref is not necessarily safe as a bare CLI positional (a leading `-`).
             .filter_map(|t| TagName::parse(t).ok())
             .collect())
@@ -670,9 +677,8 @@ impl GitAccess<'_> {
         Ok(CommitSha::parse(sha_str).ok())
     }
 
-    /// Lists non-merge commits reachable from `HEAD`, down to (exclusive)
-    /// `since_ref` when given, keeping those that touch at least one of
-    /// `pathspecs` (empty keeps every commit).
+    /// Lists non-merge commits reachable from `HEAD`, down to (exclusive) `since_ref` when given, keeping those that
+    /// touch at least one of `pathspecs` (empty keeps every commit), each with the files it changed.
     ///
     /// `--full-history`: a commit touching a pathspec counts even when a
     /// later merge discarded its change (e.g. `merge -s ours`); default
@@ -681,16 +687,24 @@ impl GitAccess<'_> {
     /// A `since_ref` that is given but does not resolve is
     /// [`VcsError::RefNotFound`], never a silent unbounded walk.
     pub fn commits_since(&self, since_ref: Option<&str>, pathspecs: &[PathBuf]) -> Result<Vec<GitCommit>, VcsError> {
-        let mut args: Vec<String> = vec![
-            "log".to_string(),
-            "--no-show-signature".to_string(),
+        // `--name-only` lists each commit's files; the flags pin it against `diff.renames`,
+        // `log.showRoot` and `diff.relative`, so every file a commit touched is listed relative to the root.
+        let mut args: Vec<String> = [
+            "log",
+            "--no-show-signature",
             // A configured `log.follow` would trace a lone path back past a rename.
-            "--no-follow".to_string(),
-            "--no-merges".to_string(),
-            "--full-history".to_string(),
-            "-z".to_string(),
-            "--format=%H%n%B".to_string(),
-        ];
+            "--no-follow",
+            "--no-merges",
+            "--full-history",
+            "--no-renames",
+            "--root",
+            "--relative",
+            "--name-only",
+            "-z",
+            &LogEntry::format("%H%n%B"),
+        ]
+        .map(str::to_owned)
+        .into();
 
         match since_ref {
             Some(r) => args.push(format!("{r}..HEAD")),
@@ -724,7 +738,14 @@ impl GitAccess<'_> {
             }
         };
 
-        parse_git_log_output(&output, &self.root)
+        output
+            .log_entries()?
+            .into_iter()
+            .map(|entry| {
+                let files = entry.files.into_iter().map(PathBuf::from).collect();
+                parse_commit_record(entry.header, files, &self.root)
+            })
+            .collect()
     }
 
     /// A repository with no commits yet; a damaged one must not look empty, so HEAD is not peeled.
@@ -734,10 +755,11 @@ impl GitAccess<'_> {
             .is_ok_and(|output| output.exit_code == Some(1))
     }
 
-    /// Tracked paths, relative to the root and limited to it, whose worktree
+    /// Tracked paths, relative to the root and limited to it and to `pathspecs` (empty is everything), whose worktree
     /// contents differ from `since_ref`.
-    pub fn paths_differing_from(&self, since_ref: &str) -> Result<Vec<PathBuf>, VcsError> {
-        self.name_only(&[
+    pub fn paths_differing_from(&self, since_ref: &str, pathspecs: &[PathBuf]) -> Result<Vec<PathBuf>, VcsError> {
+        let pathspecs: Vec<Pathspec> = pathspecs.iter().map(|path| Pathspec::literal(path)).collect();
+        let mut args = vec![
             "diff",
             "--no-renames",
             "--relative",
@@ -745,7 +767,9 @@ impl GitAccess<'_> {
             "-z",
             since_ref,
             "--",
-        ])
+        ];
+        args.extend(pathspecs.iter().map(Pathspec::as_str));
+        self.name_only(&args)
     }
 
     /// Tracked paths, relative to the root and limited to it.
@@ -877,37 +901,35 @@ impl GitAccess<'_> {
     }
 }
 
-/// Parses the `-z --format=%H%n%B` `git log` output produced by [`GitAccess::commits_since`] into [`GitCommit`]s,
-/// splitting each raw message on its first blank line into `summary`/`body`.
-fn parse_git_log_output(stdout: &GitStdout, cwd: &Path) -> Result<Vec<GitCommit>, VcsError> {
-    let mut commits = Vec::new();
+/// Reads one `%H%n%B` commit header, splitting the raw message on its first blank line into `summary`/`body`.
+fn parse_commit_record(record: &str, files: Vec<PathBuf>, cwd: &Path) -> Result<GitCommit, VcsError> {
+    // Split before trimming: an empty message leaves `<sha>\n`, which is a commit, not a malformed record.
+    let Some((sha_str, message)) = record.split_once('\n') else {
+        return Err(VcsError::MalformedLogOutput {
+            detail: format!(
+                "in `{}`: expected a `<sha>\\n<message>` record, got: {record:?}",
+                cwd.display()
+            ),
+        });
+    };
 
-    for record in stdout.fields() {
-        // Split before trimming: an empty message leaves `<sha>\n`, which is a commit, not a malformed record.
-        let Some((sha_str, message)) = record.split_once('\n') else {
-            return Err(VcsError::MalformedLogOutput {
-                detail: format!(
-                    "in `{}`: expected a `<sha>\\n<message>` record, got: {record:?}",
-                    cwd.display()
-                ),
-            });
-        };
+    let sha = CommitSha::parse(sha_str).map_err(|e| VcsError::InvalidCommitSha {
+        context: format!("in `git log` output in `{}`", cwd.display()),
+        message: e.to_string(),
+    })?;
 
-        let sha = CommitSha::parse(sha_str).map_err(|e| VcsError::InvalidCommitSha {
-            context: format!("in `git log` output in `{}`", cwd.display()),
-            message: e.to_string(),
-        })?;
+    let message = message.trim_end_matches('\n').replace("\r\n", "\n");
+    let (summary, body) = match message.split_once("\n\n") {
+        Some((title, rest)) => (title.trim_end().to_string(), Some(rest.to_string())),
+        None => (message.trim_end().to_string(), None),
+    };
 
-        let message = message.trim_end_matches('\n').replace("\r\n", "\n");
-        let (summary, body) = match message.split_once("\n\n") {
-            Some((title, rest)) => (title.trim_end().to_string(), Some(rest.to_string())),
-            None => (message.trim_end().to_string(), None),
-        };
-
-        commits.push(GitCommit { sha, summary, body });
-    }
-
-    Ok(commits)
+    Ok(GitCommit {
+        sha,
+        summary,
+        body,
+        files,
+    })
 }
 
 #[cfg(test)]

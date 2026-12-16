@@ -385,7 +385,7 @@ fn pypi_publish_against_a_real_pypiserver_registry_is_retrievable_afterward() {
     let index = format!("http://127.0.0.1:{port}");
 
     let outdir = tempfile::tempdir().unwrap();
-    let build = pypi_build_argv(root, Path::new(""), outdir.path(), 1_700_000_000).unwrap();
+    let build = pypi_build_argv(root, outdir.path(), 1_700_000_000).unwrap();
 
     // `--no-isolation`: production omits it, but an isolated `python -m build` would pip-install `setuptools` from
     // PyPI, which CI must not depend on. The CI venv pre-installs pinned `setuptools`/`wheel`; `PIP_NO_INDEX=1`

@@ -130,7 +130,7 @@ impl Version {
     pub fn is_prerelease(&self) -> bool {
         match &self.parsed {
             ParsedVersion::SemVer(v) => !v.pre.is_empty(),
-            ParsedVersion::Pep440(v) => !v.is_post() && (v.is_pre() || v.is_dev()),
+            ParsedVersion::Pep440(v) => v.any_prerelease(),
         }
     }
 

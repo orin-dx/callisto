@@ -15,6 +15,13 @@ const COMMANDS: &[(&str, &[&str])] = &[
     ("status", &["status"]),
     ("version --dry-run", &["--dry-run", "version"]),
     ("release --dry-run", &["--dry-run", "release"]),
+    ("compose-pr-body", &["--dry-run", "compose-pr-body"]),
+];
+
+/// Run again once every package is released on commits (`release-trigger = "auto"`), which infers bumps from history.
+const AUTO_COMMANDS: &[(&str, &[&str])] = &[
+    ("status, auto", &["status"]),
+    ("version --dry-run, auto", &["--dry-run", "version"]),
 ];
 
 struct Measured {
@@ -132,7 +139,16 @@ fn main() {
             .path()
             .join("..")
             .join(format!("callisto-bench-trace-{kind_label}-{packages}.json"));
-        for (label, args) in COMMANDS {
+        let ecosystem = if kind == PackageKind::Cargo { "cargo" } else { "npm" };
+        let auto = format!("[[package]]\nmatch = \"{ecosystem}/*\"\nrelease-trigger = \"auto\"\n");
+        let rows = COMMANDS
+            .iter()
+            .map(|row| (row, None))
+            .chain(AUTO_COMMANDS.iter().map(|row| (row, Some(&auto))));
+        for ((label, args), config) in rows {
+            if let Some(config) = config {
+                std::fs::write(dir.path().join("callisto.toml"), config).expect("the bench workspace is writable");
+            }
             let mut runs: Vec<Measured> = (0..RUNS).map(|_| measure(dir.path(), args, &trace)).collect();
             runs.sort_by_key(|run| run.wall);
             let median = &runs[RUNS / 2];

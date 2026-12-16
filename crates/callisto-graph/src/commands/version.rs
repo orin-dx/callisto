@@ -498,7 +498,7 @@ pub fn resume_input_changes<R: CommandRunner, D: DependencyResolver>(
     crate::apply::apply_version_plan(&scratch.root, plan, runner, &apply_opts, permit)?;
 
     let mut inputs: BTreeSet<std::path::PathBuf> = ws.manifest_cache.borrow().keys().cloned().collect();
-    inputs.insert(std::path::PathBuf::from("callisto.toml"));
+    inputs.insert(std::path::PathBuf::from(crate::config::resolve::CONFIG_FILE));
     // Discovery reads these to decide which directories are packages, and some of them without opening a manifest.
     inputs.extend(git.files_named(
         rev,

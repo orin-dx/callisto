@@ -51,7 +51,7 @@ pub fn changed_since_ref(
             ref_name: since.to_string(),
         }));
     };
-    let mut paths = git.paths_differing_from(base.line())?;
+    let mut paths = git.paths_differing_from(base.line(), &[])?;
     paths.extend(git.untracked_paths()?);
 
     let dirs: Vec<(PathBuf, &PackageId)> = packages
@@ -133,7 +133,7 @@ pub fn changed_since_last_tag(
     }
 
     // Uncommitted changes count for every package they touch; a diff that could not run counts as changed.
-    let uncommitted = match git.paths_differing_from("HEAD") {
+    let uncommitted = match git.paths_differing_from("HEAD", &[]) {
         Ok(paths) => Some(paths),
         Err(VcsError::Command(e)) => return Err(VcsError::Command(e).into()),
         Err(_) => None,
@@ -155,7 +155,8 @@ pub const DEFAULT_IGNORED_PATHS: &[&str] = &["tests/", "benches/", "examples/", 
 /// Files under each package's directories that differ between its last tag and `HEAD` or the working tree, minus the
 /// `ignore` patterns (a trailing `/` names a directory at any depth, anything else a file glob; `*` stays within one
 /// path component). An untagged package, or one whose tag is not a commit, yields all its tracked files. One git
-/// invocation per distinct tag commit, plus one for all the untagged packages.
+/// invocation per distinct tag commit, scoped to the directories of the packages tagged there, plus one for all the
+/// untagged packages.
 pub fn changed_source_files_since_last_tag(
     packages: &[&Package],
     tags: &TagIndex,
@@ -177,11 +178,11 @@ pub fn changed_source_files_since_last_tag(
     }
     let mut result = BTreeMap::new();
     for (base, group) in &by_base {
+        let specs: Vec<Vec<PathBuf>> = group.iter().map(|pkg| package_paths(pkg)).collect();
         let listed = match base {
-            Some(commit) => git.paths_differing_from(commit)?,
+            Some(commit) => git.paths_differing_from(commit, &specs.concat())?,
             None => git.tracked_paths()?,
         };
-        let specs: Vec<Vec<PathBuf>> = group.iter().map(|pkg| package_paths(pkg)).collect();
         // A file belongs to every package whose directory contains it.
         let index = SpecIndex::new(&specs);
         let mut owned: Vec<BTreeSet<PathBuf>> = vec![BTreeSet::new(); group.len()];
@@ -264,13 +265,13 @@ pub fn changed_source_files_of_uncovered(
 
 /// Which packages a path belongs to: those with a spec that is an ancestor directory of it, and those with the `.`
 /// spec, which every path falls under.
-struct SpecIndex<'a> {
+pub(crate) struct SpecIndex<'a> {
     by_directory: std::collections::HashMap<&'a Path, Vec<usize>>,
     everywhere: Vec<usize>,
 }
 
 impl<'a> SpecIndex<'a> {
-    fn new(specs: &'a [Vec<PathBuf>]) -> Self {
+    pub(crate) fn new(specs: &'a [Vec<PathBuf>]) -> Self {
         let mut by_directory: std::collections::HashMap<&Path, Vec<usize>> = std::collections::HashMap::new();
         let mut everywhere = Vec::new();
         for (package, package_specs) in specs.iter().enumerate() {
@@ -288,7 +289,7 @@ impl<'a> SpecIndex<'a> {
         }
     }
 
-    fn owners_of(&self, path: &Path, mut found: impl FnMut(usize)) {
+    pub(crate) fn owners_of(&self, path: &Path, mut found: impl FnMut(usize)) {
         for &package in &self.everywhere {
             found(package);
         }
