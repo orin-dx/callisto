@@ -21,6 +21,7 @@ expression: "variant_names(&run_schema(\"status\"), \"DiagnosticCode\")"
   "platform-package-without-owner",
   "product-artifact-owner-without-product",
   "range-not-round-trippable",
+  "release-blocked",
   "tag-glob-non-version-match",
   "tag-owned-by-another-package",
   "unknown-package",

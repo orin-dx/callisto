@@ -364,10 +364,27 @@ fn run_queued<'a, R: CommandRunner>(
     match plan {
         Some((plan, pending)) => {
             writeln!(human!(), "First release preview (`callisto release --dry-run`):")?;
-            super::release::write_release_preview(plan.as_ref(), OutputFormat::Text, None, human!())?;
-            // `origin` already has its own note above, so an unbound tag adds nothing.
-            if let Some(plan) = &plan {
-                notes.items.extend(plan.diagnostics.clone());
+            match plan {
+                Ok(plan) => {
+                    super::release::write_release_preview(plan.as_ref(), OutputFormat::Text, None, human!())?;
+                    // `origin` already has its own note above, so an unbound tag adds nothing.
+                    if let Some(plan) = &plan {
+                        notes.items.extend(plan.diagnostics.clone());
+                    }
+                }
+                Err(error) => {
+                    let message = format!("This release would fail: {error}");
+                    writeln!(human!(), "{message}")?;
+                    notes.items.push(callisto_model::Diagnostic {
+                        code: callisto_model::DiagnosticCode::ReleaseBlocked,
+                        severity: callisto_model::DiagnosticSeverity::Warning,
+                        message,
+                        package: None,
+                        path: None,
+                        escalated_by: None,
+                        governed_by: None,
+                    });
+                }
             }
             let pending = super::release::PendingWork::of(pending);
             notes.items.extend(pending.diagnostic());

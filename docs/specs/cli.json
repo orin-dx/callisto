@@ -249,7 +249,7 @@
     },
     {
       "id": "CLI-INIT-07",
-      "criterion": "After the config, init prints the first-release preview that `callisto release --dry-run` would show under it, or `No commits yet: commit, then run \\`callisto release --dry-run\\` to preview the first release.` when HEAD has no commit."
+      "criterion": "After the config, init prints the first-release preview that `callisto release --dry-run` would show under it (or `This release would fail: <message>` with the error it would stop with, also as a `release-blocked` warning diagnostic, still writing the config), or `No commits yet: commit, then run \\`callisto release --dry-run\\` to preview the first release.` when HEAD has no commit."
     },
     {
       "id": "CLI-INIT-08",

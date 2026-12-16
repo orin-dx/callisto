@@ -356,7 +356,7 @@ pub fn publish_outlook_in<R: callisto_model::CommandRunner, D: crate::resolver::
 ) -> Option<PublishOutlook> {
     let mut publishable: Vec<callisto_model::ReleasePackageId> = Vec::new();
     let mut versioned_only: Vec<String> = Vec::new();
-    let owners = crate::commands::release_decision::ReleaseOwners::of(ws);
+    let owners = crate::commands::release_decision::ReleaseOwners::of(ws).ok()?;
     for package in &preview.packages {
         let id: callisto_model::ReleasePackageId = package.release_id.as_deref()?.parse().ok()?;
         if owners.get(&id).is_some_and(|package| package.is_release_point()) {

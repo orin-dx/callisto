@@ -114,7 +114,7 @@ fn workspace_with_origin(bins: usize, origin: bool) -> tempfile::TempDir {
         std::fs::create_dir_all(root.join(member).join("src")).unwrap();
         std::fs::write(
             root.join(member).join("Cargo.toml"),
-            format!("[package]\nname = \"{member}\"\nversion = \"1.0.0\"\nedition = \"2021\"\n"),
+            format!("[package]\nname = \"{member}\"\nversion = \"1.0.0\"\nedition = \"2021\"\ndescription = \"x\"\nlicense = \"MIT\"\n"),
         )
         .unwrap();
         let source = if member == "core" { "lib.rs" } else { "main.rs" };
@@ -1887,9 +1887,10 @@ fn the_merge_note_precedes_the_next_steps() {
     assert_eq!(text.matches("Merging to `main` publishes").count(), 1, "{text}");
 }
 
-// A skipped-workflow warning is queued before the preview runs; a preview failure must not swallow it.
+// A skipped-workflow warning is queued before the preview runs; a release the preview says would fail must not
+// swallow it, and does not stop init writing the config.
 #[test]
-fn a_skipped_workflow_warning_prints_once_before_a_preview_error() {
+fn a_skipped_workflow_warning_prints_once_beside_a_preview_error() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     std::fs::write(
@@ -1915,15 +1916,24 @@ fn a_skipped_workflow_warning_prints_once_before_a_preview_error() {
         ..Default::default()
     };
     let run = run_init_with_runner(root, args, false, vec![], false, &FakeLsRemote { stdout: "" });
-    let error = run.result.unwrap_err();
-    assert!(error.to_string().contains("npmRegistryServer"), "{error}");
+    assert_eq!(run.result.unwrap(), std::process::ExitCode::SUCCESS);
+    let failure = run
+        .out
+        .lines()
+        .find(|line| line.starts_with("This release would fail:"));
+    assert!(
+        failure.is_some_and(|line| line.contains("npmRegistryServer")),
+        "{}",
+        run.out
+    );
     assert_eq!(
         run.err.matches("Skipping the GitHub Actions workflow").count(),
         1,
         "{}",
         run.err
     );
-    assert!(!root.join("callisto.toml").exists());
+    // The diagnostics list, and so the JSON report, carries it too.
+    assert!(run.err.contains("[warning] This release would fail:"), "{}", run.err);
 }
 
 #[test]

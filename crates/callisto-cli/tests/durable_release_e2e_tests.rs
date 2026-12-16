@@ -68,7 +68,7 @@ mod historical_version_authority {
             write(
                 root,
                 &format!("crates/{name}/Cargo.toml"),
-                &format!("[package]\nname = \"{name}\"\nversion.workspace = true\nedition = \"2021\"\n"),
+                &format!("[package]\nname = \"{name}\"\nversion.workspace = true\nedition = \"2021\"\ndescription = \"x\"\nlicense = \"MIT\"\n"),
             );
             write(root, &format!("crates/{name}/src/lib.rs"), "\n");
         }
@@ -106,7 +106,7 @@ mod historical_version_authority {
                 write(
                     root,
                     &format!("crates/{name}/Cargo.toml"),
-                    &format!("[package]\nname = \"{name}\"\nversion.workspace = true\nedition = \"2021\"\n"),
+                    &format!("[package]\nname = \"{name}\"\nversion.workspace = true\nedition = \"2021\"\ndescription = \"x\"\nlicense = \"MIT\"\n"),
                 );
             }
         }

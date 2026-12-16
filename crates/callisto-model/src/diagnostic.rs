@@ -176,4 +176,6 @@ pub enum DiagnosticCode {
     /// A release preview found version work `callisto version` has pending for packages the preview's plan does not
     /// include: a release plans only versions already written.
     PendingVersionWork,
+    /// `callisto init` wrote the config, but the first release it previews would stop with the error in the message.
+    ReleaseBlocked,
 }

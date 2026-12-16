@@ -205,7 +205,7 @@ fn first_release_packages<R: CommandRunner, D: DependencyResolver>(
     decision: &callisto_model::ReleaseDecisionV1,
 ) -> Result<std::collections::BTreeSet<ReleasePackageId>, GraphError> {
     let tags = workspace.tags()?;
-    let owners = crate::commands::release_decision::ReleaseOwners::of(workspace);
+    let owners = crate::commands::release_decision::ReleaseOwners::of(workspace)?;
     Ok(decision
         .entries()
         .iter()
@@ -221,11 +221,11 @@ fn first_release_packages<R: CommandRunner, D: DependencyResolver>(
 /// Refuses a first release to crates.io of a crate that lacks the metadata crates.io requires.
 ///
 /// Cargo only warns about it locally; crates.io rejects the upload, which can land after other packages published.
-fn refuse_a_crate_crates_io_would_reject<R: CommandRunner, D: DependencyResolver>(
+pub(super) fn refuse_a_crate_crates_io_would_reject<R: CommandRunner, D: DependencyResolver>(
     workspace: &Workspace<'_, R, D>,
     decision: &callisto_model::ReleaseDecisionV1,
 ) -> Result<(), GraphError> {
-    let owners = crate::commands::release_decision::ReleaseOwners::of(workspace);
+    let owners = crate::commands::release_decision::ReleaseOwners::of(workspace)?;
     for id in first_release_packages(workspace, decision)? {
         let Some(package) = owners.get(&id) else {
             continue;
@@ -255,7 +255,7 @@ fn refuse_a_crate_crates_io_would_reject<R: CommandRunner, D: DependencyResolver
         if !missing.is_empty() {
             return Err(GraphError::ReleaseMetadataMissing {
                 package: id.to_string(),
-                missing: missing.join(" or "),
+                missing: missing.join(" and "),
             });
         }
     }
@@ -415,10 +415,11 @@ fn plan_release<R: CommandRunner, D: DependencyResolver>(
     else {
         return Ok(None);
     };
+    // Offline, so it runs before any check that asks a registry.
+    refuse_a_crate_crates_io_would_reject(workspace, &decision)?;
     let profile = ExecutionTrustProfileV1::GitCommit;
     let source = local_source(workspace, profile, mode)?;
     let names_unchecked = if check_taken_names {
-        refuse_a_crate_crates_io_would_reject(workspace, &decision)?;
         refuse_a_name_another_project_owns(workspace, &decision, &source, profile, mode)?
     } else {
         Vec::new()

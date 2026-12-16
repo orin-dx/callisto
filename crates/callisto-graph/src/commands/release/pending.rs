@@ -130,8 +130,8 @@ fn release_gaps<R: CommandRunner, D: DependencyResolver, S: DependencyResolver>(
 ) -> Result<Vec<String>, GraphError> {
     let mut gaps = Vec::new();
     let mut seen = BTreeSet::new();
-    let owners = ReleaseOwners::of(current);
-    let required = ReleaseOwners::of(source);
+    let owners = ReleaseOwners::of(current)?;
+    let required = ReleaseOwners::of(source)?;
     for entry in entries {
         // A package that is gone, or published nowhere now or at its release, has no tag to wait for.
         let Some(package) = owners.get(&entry.package) else {

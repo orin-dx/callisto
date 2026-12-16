@@ -676,22 +676,22 @@ fn resolve_config_text(root: &Path, text: &str) -> Result<ResolvedConfig, GraphE
     Ok(crate::config::resolve(root, raw)?)
 }
 
-/// The first release `config` would produce, from the plan behind `release --dry-run`, and the packages `version`
-/// has pending work for.
+/// The first release `config` would produce, or the error `release --dry-run` would stop with, and the packages
+/// `version` has pending work for.
 ///
 /// # Errors
 ///
-/// `config` fails to resolve, or the release plan cannot be derived.
+/// `config` fails to resolve.
 pub fn preview<L: ProjectLocator, R: CommandRunner>(
     facts: &InitFacts,
     config: &str,
     locator: &L,
     runner: &R,
-) -> Result<(Option<LocalReleasePlan>, PendingVersionWork), GraphError> {
+) -> Result<(Result<Option<LocalReleasePlan>, GraphError>, PendingVersionWork), GraphError> {
     let resolved = resolve_config_text(&facts.root, config)?;
     let workspace = Workspace::load_with_config(facts.root.clone(), resolved, locator, runner)?;
-    let plan = plan_workspace_release(&workspace, &[], LocalReleaseSource::Preview)?;
-    // Advisory: the caller reports why it could not be checked rather than failing the preview.
+    // Both advisory: a release that would fail does not make the config wrong, so the caller reports it.
+    let plan = plan_workspace_release(&workspace, &[], LocalReleaseSource::Preview);
     let pending = crate::commands::pending_version_work(&workspace, &[]);
     Ok((plan, pending))
 }

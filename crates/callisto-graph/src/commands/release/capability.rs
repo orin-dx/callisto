@@ -310,6 +310,7 @@ pub fn build_release_intent<L: ProjectLocator, R: CommandRunner>(
 ) -> Result<(ReleaseIntentV1, Vec<callisto_model::Diagnostic>), GraphError> {
     let root = canonical_root(root)?;
     let workspace = Workspace::load(root.clone(), locator, runner)?;
+    super::local::refuse_a_crate_crates_io_would_reject(&workspace, decision)?;
     let source = observe_source(&workspace, trust_profile, ReleaseCheckout::Detached)?;
     let mut diagnostics = Vec::new();
     let intent = derive_release_intent_unmoved(
