@@ -235,7 +235,6 @@ pub fn plan_version_dated<R: CommandRunner, D: DependencyResolver, I: SeverityIn
         reasons: &reasons,
         base: &base_versions,
         pre: pre_state.as_ref(),
-        tags,
         identity: &ws.identity,
     };
 

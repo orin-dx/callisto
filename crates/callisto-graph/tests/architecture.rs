@@ -147,7 +147,6 @@ fn graph_crate_src_dir() -> PathBuf {
 const MAP_ERR_IGNORE_ALLOWLIST: &[&str] = &[
     "locate/ignore_walk.rs",
     "config/resolve.rs",
-    "cascade.rs",
     "commands/publish.rs",
     "commands/snapshot.rs",
 ];

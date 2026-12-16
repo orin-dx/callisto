@@ -83,8 +83,7 @@ pub fn migrate(root: &Path, facts: &InitFacts) -> Migration {
             "linked" if nothing_to_drop => {}
             "linked" => migration.warn(
                 "linked",
-                "is not translated: callisto bumps every member of a linked group on each release, Changesets only \
-                 the members with changesets; write a `[[linked-group]]` by hand to get that",
+                "is not translated: write a `[[linked-group]]` with the same members by hand",
             ),
             "ignore" if nothing_to_drop => {}
             "ignore" => migration.warn(
