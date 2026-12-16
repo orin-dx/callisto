@@ -413,7 +413,11 @@ fn exit_refuses_while_an_archived_note_names_a_removed_package() {
 
     let run = callisto(root, &["version", "--no-refresh-lockfiles"]);
     let stderr = String::from_utf8_lossy(&run.stderr);
-    assert!(!run.status.success(), "{stderr}");
+    assert_eq!(
+        run.status.code(),
+        Some(1),
+        "a workspace file error, not command-line usage: {stderr}"
+    );
     assert!(
         stderr.contains("E102") && stderr.contains("pkg-b") && stderr.contains("both.md"),
         "{stderr}"
