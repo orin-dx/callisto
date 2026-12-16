@@ -460,17 +460,24 @@ fn parse_package_config_fields(
     })
 }
 
+/// The workspace config file at the workspace root.
+pub const CONFIG_FILE: &str = "callisto.toml";
+
 /// Reads and parses `root/callisto.toml` (absent means empty), then [`resolve`]s it.
 pub fn load(root: &Path) -> Result<ResolvedConfig, ConfigError> {
-    let callisto_toml = root.join("callisto.toml");
+    let callisto_toml = root.join(CONFIG_FILE);
     let content = callisto_model::strict_fs::read_optional(&callisto_toml).map_err(|e| ConfigError::Read {
         path: callisto_toml.clone(),
         message: e.to_string(),
     })?;
-    let raw = if let Some(content) = content {
-        parse_raw(&callisto_toml, &content)?
-    } else {
-        RawConfig::default()
+    load_text(root, content.as_deref())
+}
+
+/// [`load`] for `callisto.toml` text read elsewhere, such as from a commit; `None` means the file is absent.
+pub(crate) fn load_text(root: &Path, content: Option<&str>) -> Result<ResolvedConfig, ConfigError> {
+    let raw = match content {
+        Some(content) => parse_raw(&root.join(CONFIG_FILE), content)?,
+        None => RawConfig::default(),
     };
     resolve(root, raw)
 }
@@ -493,7 +500,7 @@ pub fn parse_raw(path: &Path, text: &str) -> Result<RawConfig, ConfigError> {
 
 /// Validates and defaults an already-parsed config for the workspace at `root`.
 pub fn resolve(root: &Path, raw: RawConfig) -> Result<ResolvedConfig, ConfigError> {
-    let callisto_toml = root.join("callisto.toml");
+    let callisto_toml = root.join(CONFIG_FILE);
     let mut provenance = BTreeMap::new();
     let product_release = raw.release.map(resolve_product_release).transpose()?;
 

@@ -193,7 +193,7 @@ fn run_queued<'a, R: CommandRunner>(
         // The forge and product flags already require an artifact target.
         if args.versioning.is_some() || !args.artifact_targets.is_empty() {
             return Err(GraphError::InitAlreadyInitialized {
-                path: root.join("callisto.toml"),
+                path: root.join(callisto_graph::config::resolve::CONFIG_FILE),
             }
             .into());
         }
@@ -385,7 +385,7 @@ fn run_queued<'a, R: CommandRunner>(
         InitReport {
             schema_version: SCHEMA_VERSION,
             initialized: false,
-            config_path: facts.root.join("callisto.toml"),
+            config_path: facts.root.join(callisto_graph::config::resolve::CONFIG_FILE),
             config,
             files,
             diagnostics: Vec::new(),
@@ -499,7 +499,7 @@ fn run_workflow_only<R: CommandRunner>(
         )?;
         diagnostics.push(note);
     }
-    let config_path = facts.root.join("callisto.toml");
+    let config_path = facts.root.join(callisto_graph::config::resolve::CONFIG_FILE);
     let config = callisto_model::strict_fs::read_optional(&config_path)
         .map_err(|error| GraphError::InitIo {
             path: config_path.clone(),
