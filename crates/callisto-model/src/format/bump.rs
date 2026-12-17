@@ -87,12 +87,11 @@ impl Versioning for SemVerVersioning {
             raw: current.render().to_string(),
         };
 
+        // One counter per pre cycle, as in Changesets: it continues across a change of the release part.
         let mut counter_suffix = None;
         if current.is_prerelease() {
             let current_raw = current.render();
-            if let Some((rel_part, pre_part)) = current_raw.split_once('-')
-                && rel_part == release.render()
-            {
+            if let Some((_, pre_part)) = current_raw.split_once('-') {
                 let dotted_prefix = format!("{tag}.");
                 counter_suffix = pre_part
                     // Dotted form: e.g. "alpha.3" with tag "alpha" → "3"
@@ -101,7 +100,7 @@ impl Versioning for SemVerVersioning {
                     .or_else(|| pre_part.strip_prefix(tag));
             }
         }
-        let counter = next_counter(counter_suffix, overflow)?;
+        let counter = next_counter(counter_suffix.and_then(|s| s.parse().ok()), overflow)?;
 
         let prerelease_str = format!("{}-{tag}.{counter}", release.render());
         let final_version =
@@ -167,12 +166,22 @@ impl Versioning for Pep440Versioning {
         let overflow = || BumpError::Overflow {
             raw: current.render().to_string(),
         };
-        let current_raw = current.render();
-        let counter_suffix = current_raw.strip_prefix(release_str).and_then(|rest| match letter {
-            Some(letter) => rest.strip_prefix(letter),
-            None => rest.strip_prefix(".dev"),
-        });
-        let counter = next_counter(counter_suffix, overflow)?;
+        let current = parse_pep440(current)?;
+        let previous = match letter {
+            Some(letter) => current
+                .pre()
+                .filter(|pre| {
+                    letter
+                        == match pre.kind {
+                            pep440_rs::PrereleaseKind::Alpha => "a",
+                            pep440_rs::PrereleaseKind::Beta => "b",
+                            pep440_rs::PrereleaseKind::Rc => "rc",
+                        }
+                })
+                .map(|pre| pre.number),
+            None => current.dev(),
+        };
+        let counter = next_counter(previous, overflow)?;
 
         let prerelease_str = match letter {
             Some(letter) => format!("{release_str}{letter}{counter}"),
@@ -268,8 +277,8 @@ fn bump_release_triple(
 /// Parses `suffix` (text after a stripped tag/letter prefix) as the existing
 /// prerelease counter and returns it incremented; `None` or non-numeric
 /// means "no matching prefix", so counting starts fresh at 0.
-fn next_counter(suffix: Option<&str>, overflow: impl Fn() -> BumpError) -> Result<u64, BumpError> {
-    match suffix.and_then(|s| s.parse::<u64>().ok()) {
+fn next_counter(previous: Option<u64>, overflow: impl Fn() -> BumpError) -> Result<u64, BumpError> {
+    match previous {
         Some(num) => num.checked_add(1).ok_or_else(overflow),
         None => Ok(0),
     }

@@ -42,8 +42,8 @@ fn write(root: &Path, path: &str, text: &str) {
     fs::write(path, text).unwrap();
 }
 
-/// `lib-a` (released at 1.0.0) and `lib-b` (never released, at 2.0.0) share a fixed group; `app` requires `lib-b`
-/// through `range`. A patch for `lib-b` is provisionally 2.0.1 and aligns the group to 1.0.1.
+/// `lib-a` (released at 2.0.0) and `lib-b` (never released, at 1.0.0) share a fixed group; `app` requires `lib-b`
+/// through `range`. A patch for `lib-b` is provisionally 1.0.1 and aligns the group to 2.0.1.
 fn workspace(eco: Eco, range: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
@@ -56,8 +56,8 @@ fn workspace(eco: Eco, range: &str) -> tempfile::TempDir {
                 "[workspace]\nmembers = [\"crates/*\"]\nresolver = \"2\"\n",
             );
             for (name, version, extra) in [
-                ("lib-a", "1.0.0", String::new()),
-                ("lib-b", "2.0.0", String::new()),
+                ("lib-a", "2.0.0", String::new()),
+                ("lib-b", "1.0.0", String::new()),
                 (
                     "app",
                     "0.1.0",
@@ -75,8 +75,8 @@ fn workspace(eco: Eco, range: &str) -> tempfile::TempDir {
         Eco::Npm => {
             write(root, "package.json", r#"{"private":true,"workspaces":["packages/*"]}"#);
             for (name, version, deps) in [
-                ("lib-a", "1.0.0", String::new()),
-                ("lib-b", "2.0.0", String::new()),
+                ("lib-a", "2.0.0", String::new()),
+                ("lib-b", "1.0.0", String::new()),
                 ("app", "0.1.0", format!(r#","dependencies":{{"lib-b":"{range}"}}"#)),
             ] {
                 write(
@@ -93,8 +93,8 @@ fn workspace(eco: Eco, range: &str) -> tempfile::TempDir {
                 "[tool.uv.workspace]\nmembers = [\"packages/*\"]\n",
             );
             for (name, version, extra) in [
-                ("lib-a", "1.0.0", String::new()),
-                ("lib-b", "2.0.0", String::new()),
+                ("lib-a", "2.0.0", String::new()),
+                ("lib-b", "1.0.0", String::new()),
                 ("app", "0.1.0", format!("dependencies = [\"lib-b{range}\"]\n")),
             ] {
                 write(
@@ -107,7 +107,7 @@ fn workspace(eco: Eco, range: &str) -> tempfile::TempDir {
     }
     git(root, &["add", "."]);
     git(root, &["commit", "-q", "-m", "workspace"]);
-    git(root, &["tag", "lib-a@1.0.0"]);
+    git(root, &["tag", "lib-a@2.0.0"]);
     let init = callisto(root, &["init", "--yes", "--versioning", "independent", "--no-workflow"]);
     assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
     let config = fs::read_to_string(root.join("callisto.toml")).unwrap();
@@ -137,7 +137,7 @@ fn persisted(eco: Eco, root: &Path) -> String {
     fs::read_to_string(root.join(eco.app_manifest())).unwrap()
 }
 
-/// `range` admits the aligned 1.0.1 and forbids the provisional 2.0.1, so nothing needs rewriting and `app` is not released.
+/// `range` admits the aligned 2.0.1 and forbids the provisional 1.0.1, so nothing needs rewriting and `app` is not released.
 fn assert_untouched(range: &str) {
     for eco in ECOSYSTEMS {
         let dir = workspace(eco, range);
@@ -160,17 +160,17 @@ fn assert_untouched(range: &str) {
 
 #[test]
 fn a_requirement_the_aligned_version_satisfies_is_never_widened_to_the_provisional_version() {
-    assert_untouched("<=2.0.0");
+    assert_untouched(">=2.0.0");
 }
 
 #[test]
 fn a_requirement_that_admits_the_aligned_version_is_not_rejected_for_the_provisional_version() {
-    assert_untouched("<2.0.1");
+    assert_untouched(">=1.1.0");
 }
 
 #[test]
 fn a_pin_the_aligned_version_leaves_behind_is_rewritten_to_it() {
-    for (eco, pin) in [(Eco::Cargo, "=2.0.0"), (Eco::Npm, "2.0.0"), (Eco::Python, "==2.0.0")] {
+    for (eco, pin) in [(Eco::Cargo, "=1.0.0"), (Eco::Npm, "1.0.0"), (Eco::Python, "==1.0.0")] {
         let dir = workspace(eco, pin);
         let out = patch_lib_b(eco, dir.path());
         assert!(
@@ -180,9 +180,9 @@ fn a_pin_the_aligned_version_leaves_behind_is_rewritten_to_it() {
             String::from_utf8_lossy(&out.stderr)
         );
         let after = persisted(eco, dir.path());
-        assert!(after.contains("1.0.1"), "{}: {after}", eco.prefix());
+        assert!(after.contains("2.0.1"), "{}: {after}", eco.prefix());
         assert!(
-            !after.contains("2.0.1"),
+            !after.contains("1.0.1"),
             "{}: the provisional version leaked:\n{after}",
             eco.prefix()
         );

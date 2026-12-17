@@ -144,13 +144,6 @@ pub enum GraphError {
         manifest: String,
     },
 
-    #[error("fixed group `{group}` members have divergent on-disk versions: {}", .members.iter().map(|(id, v)| format!("{}={}", id.display_name(), v.render())).collect::<Vec<_>>().join(", "))]
-    #[diagnostic(code(E106), help("Align on-disk versions for all members of the fixed group."))]
-    FixedGroupDivergent {
-        group: GroupName,
-        members: Vec<(PackageId, callisto_model::Version)>,
-    },
-
     #[error("group `{group}` members use incompatible versioning grammars: {}", .members.iter().map(|(id, v)| format!("{}={:?}", id.display_name(), v.grammar())).collect::<Vec<_>>().join(", "))]
     #[diagnostic(code(E107), help("Use the same version grammar for every member of the group."))]
     GroupGrammarMismatch {
@@ -169,23 +162,6 @@ pub enum GraphError {
         /// Empty, or ` Did you mean `eco/name`?`.
         hint: String,
     },
-
-    #[error(
-        "fixed group `{group}` aligns on tagged member `{}`, but it has no base version in the workspace",
-        .member.display_name()
-    )]
-    #[diagnostic(
-        code(E205),
-        help("Ensure the tagged group member is still a live workspace package, or re-tag against a current member.")
-    )]
-    FixedGroupTaggedMemberMissingBase { group: GroupName, member: PackageId },
-
-    #[error("fixed group `{group}` has no live members with a base version to align on")]
-    #[diagnostic(
-        code(E206),
-        help("Ensure at least one member of the fixed group resolves to a workspace package.")
-    )]
-    FixedGroupEmpty { group: GroupName },
 
     #[error(
         "computed bump for `{}` would move the version backwards: {} -> {}",

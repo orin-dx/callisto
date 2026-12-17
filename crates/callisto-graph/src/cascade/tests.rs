@@ -65,90 +65,6 @@ fn workspace_rewrites_keep_protocol_and_alias_even_when_npm_range_preservation_i
     }
 }
 
-/// Shared fixture: a `CommandRunner` that answers `git for-each-ref` with a
-/// fixed tag set, used by tests that need a real `TagIndex::build` (not
-/// `TagIndex::empty()`) to exercise tag-driven fixed-group alignment.
-const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
-
-struct FakeGitTagRunner {
-    calls: std::sync::atomic::AtomicUsize,
-    tags: Vec<String>,
-}
-impl callisto_model::CommandRunner for FakeGitTagRunner {
-    fn run(
-        &self,
-        program: &str,
-        args: &[&str],
-        _cwd: &std::path::Path,
-    ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
-        assert_eq!(program, "git");
-        // A probe of a tag's commit finds nothing, so no other owner is evident.
-        if matches!(args.first(), Some(&"rev-parse" | &"grep")) {
-            return Ok(callisto_model::CommandOutput {
-                exit_code: Some(1),
-                stdout: String::new(),
-                stderr: String::new(),
-            });
-        }
-        assert_eq!(args[0], "for-each-ref");
-        self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        Ok(callisto_model::CommandOutput {
-            exit_code: Some(0),
-            stdout: self
-                .tags
-                .iter()
-                .map(|tag| format!("{tag}\0commit\0{COMMIT}\0\0"))
-                .collect::<Vec<_>>()
-                .join("\n"),
-            stderr: String::new(),
-        })
-    }
-
-    fn run_with_stdin(
-        &self,
-        program: &str,
-        args: &[&str],
-        cwd: &std::path::Path,
-        stdin: &[u8],
-    ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
-        // No tag's commit holds a manifest, as the probes above find.
-        if args.first() == Some(&"cat-file") {
-            let stdout = String::from_utf8_lossy(stdin)
-                .lines()
-                .map(|object| format!("{object} missing\n"))
-                .collect();
-            return Ok(callisto_model::CommandOutput {
-                exit_code: Some(0),
-                stdout,
-                stderr: String::new(),
-            });
-        }
-        self.run(program, args, cwd)
-    }
-}
-
-/// Shared fixture: `TagIndex::build` requires each package to resolve a
-/// version grammar via a canonical manifest (`Package::version_grammar`);
-/// `bare_package`'s empty `manifests` cannot satisfy that, so this
-/// fixture attaches a canonical Cargo.toml manifest to each package --
-/// otherwise identical to `bare_package`.
-fn package_with_canonical_manifest(id: &PackageId) -> Package {
-    let manifest = callisto_model::ManifestDecl::new(
-        "Cargo.toml",
-        callisto_model::ManifestRole::Canonical,
-        callisto_model::ManifestFormat::CargoToml,
-    )
-    .unwrap();
-    Package {
-        id: id.clone(),
-        manifests: vec![manifest],
-        changelog: None,
-        release_trigger: ReleaseTrigger::Changeset,
-        publish_to: Vec::new(),
-        tag_template: None,
-    }
-}
-
 /// Peer-dependency escalation to
 /// `Severity::Major` must only fire when the upstream (source) severity
 /// is non-patch (Minor or Major). A patch-severity source that leaves a
@@ -260,7 +176,6 @@ fn cascade_input_accepts_identity_field() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &identity,
     };
 
@@ -395,7 +310,6 @@ fn test_dual_identity_rewrite_key_preserves_declared_name() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &identity,
     };
 
@@ -449,7 +363,6 @@ fn test_rewrite_retains_declared_name_without_identity_registration() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &identity,
     };
 
@@ -506,7 +419,6 @@ fn test_bare_target_with_no_registration_falls_back_to_name() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &identity,
     };
 
@@ -523,86 +435,9 @@ fn test_bare_target_with_no_registration_falls_back_to_name() {
     );
 }
 
-/// A severity bump landing on a single member of a linked
-/// group (e.g. via a changeset naming only that package) must propagate
-/// to every other member of the group, and every member must converge
-/// on a stable target version.
+/// A releasing linked member moves to the group's highest version bumped by the group's severity.
 #[test]
-fn test_linked_group_propagates_severity_to_unseeded_member_and_converges() {
-    let pkg_a = PackageId::parse("pkg-a").unwrap();
-    let pkg_b = PackageId::parse("pkg-b").unwrap();
-
-    let graph = TwoPackageGraph {
-        packages: vec![bare_package(&pkg_a), bare_package(&pkg_b)],
-    };
-
-    let mut base = BTreeMap::new();
-    base.insert(pkg_a.clone(), Version::semver(1, 0, 0));
-    base.insert(pkg_b.clone(), Version::semver(1, 0, 0));
-
-    // Only pkg_b receives a severity via a changeset; pkg_a starts
-    // completely unseeded.
-    let mut seed = BTreeMap::new();
-    seed.insert(pkg_b.clone(), Severity::Major);
-
-    let mut groups = GroupTable::default();
-    let group_def = GroupDef {
-        name: GroupName("linked-pair".to_string()),
-        kind: GroupKind::Linked,
-        members: vec![GroupMember::Package(pkg_a.clone()), GroupMember::Package(pkg_b.clone())],
-    };
-    groups.linked.insert(group_def.name.clone(), group_def);
-
-    let cfg = CascadeConfig {
-        mode: CascadeMode::OutOfRange,
-        bump_severity: CascadeBumpSeverity::Patch,
-        peer_escalation: true,
-        preserve_npm_ranges: false,
-    };
-
-    let reasons = BTreeMap::new();
-
-    let input = CascadeInput {
-        graph: &graph,
-        groups: &groups,
-        cfg: &cfg,
-        seed: &seed,
-        reasons: &reasons,
-        base: &base,
-        pre: None,
-        tags: &TagIndex::empty(),
-        identity: &IdentityIndex::default(),
-    };
-
-    let outcome = run_cascade(input).unwrap();
-
-    // pkg_a was never seeded directly; it must pick up pkg_b's severity
-    // purely through linked-group union.
-    assert_eq!(outcome.severities.get(&pkg_a), Some(&Severity::Major));
-    assert_eq!(outcome.severities.get(&pkg_b), Some(&Severity::Major));
-
-    let target_a = outcome.targets.get(&pkg_a).unwrap().version();
-    let target_b = outcome.targets.get(&pkg_b).unwrap().version();
-
-    // Both members share the same base version, so convergence must
-    // land them on the exact same target version.
-    assert_eq!(target_a, target_b);
-    assert_eq!(target_a.render(), "2.0.0");
-
-    assert_eq!(
-        outcome.reasons.get(&pkg_a),
-        Some(&BumpReason::LinkedGroupUnion {
-            group: GroupName("linked-pair".to_string()),
-        })
-    );
-}
-
-/// Linked group members with *different* base versions must
-/// converge on the SAME winning target version (the max of each member's
-/// individually-computed candidate at the converged severity), not just
-/// the same severity.
-#[test]
-fn test_linked_group_converges_target_version_across_divergent_bases() {
+fn test_linked_group_member_aligns_on_the_highest_member_version() {
     let pkg_a = PackageId::parse("pkg-a").unwrap();
     let pkg_b = PackageId::parse("pkg-b").unwrap();
 
@@ -648,19 +483,13 @@ fn test_linked_group_converges_target_version_across_divergent_bases() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &IdentityIndex::default(),
     };
 
     let outcome = run_cascade(input).unwrap();
 
-    let target_a = outcome.targets.get(&pkg_a).unwrap().version();
-    let target_b = outcome.targets.get(&pkg_b).unwrap().version();
-
-    // pkg_a at minor from 1.4.0 -> 1.5.0; pkg_b at minor from 2.7.3 -> 2.8.0.
-    // The winner (max by Version::compare) is 2.8.0 and both must converge on it.
-    assert_eq!(target_a, target_b);
-    assert_eq!(target_a.render(), "2.8.0");
+    assert_eq!(outcome.targets.get(&pkg_a).unwrap().version().render(), "2.8.0");
+    assert!(!outcome.targets.contains_key(&pkg_b));
 }
 
 /// When `pre.mode == PreMode::Exit`, `bump_target` must finalize the current
@@ -719,7 +548,6 @@ fn test_bump_target_exit_mode_finalizes_to_stable() {
         reasons: &reasons,
         base: &base,
         pre: Some(&pre),
-        tags: &TagIndex::empty(),
         identity: &IdentityIndex::default(),
     };
 
@@ -801,7 +629,6 @@ fn test_diamond_dependency_a_appears_exactly_once_in_cascade_result() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &IdentityIndex::default(),
     };
 
@@ -910,7 +737,6 @@ fn test_prerelease_cascade_stable_spec_out_of_range_triggers_cascade() {
         reasons: &reasons,
         base: &base,
         pre: Some(&pre),
-        tags: &TagIndex::empty(),
         identity: &IdentityIndex::default(),
     };
 
@@ -994,7 +820,6 @@ fn test_bump_target_uses_pinned_pre_baseline_not_current_prerelease() {
         reasons: &reasons,
         base: &base,
         pre: Some(&pre),
-        tags: &TagIndex::empty(),
         identity: &IdentityIndex::default(),
     };
 
@@ -1076,7 +901,6 @@ fn inherited_cargo_dependency_edge_never_produces_manifest_rewrite_target() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &IdentityIndex::default(),
     };
 
@@ -1126,30 +950,12 @@ fn inherited_cargo_dependency_edge_never_produces_manifest_rewrite_target() {
 /// input.seed).
 #[test]
 fn test_fixed_group_seeded_siblings_converge_on_shared_target() {
-    use std::sync::atomic::AtomicUsize;
-
     let pkg_a = PackageId::parse("pkg-a").unwrap();
     let pkg_b = PackageId::parse("pkg-b").unwrap();
 
     let graph = TwoPackageGraph {
-        packages: vec![
-            package_with_canonical_manifest(&pkg_a),
-            package_with_canonical_manifest(&pkg_b),
-        ],
+        packages: vec![bare_package(&pkg_a), bare_package(&pkg_b)],
     };
-
-    let tmp = tempfile::tempdir().unwrap();
-    let dir = tmp.path();
-    let runner = FakeGitTagRunner {
-        calls: AtomicUsize::new(0),
-        tags: vec!["pkg-a@2.0.0".to_string()],
-    };
-    let git = callisto_model::vcs::GitAccess::new(dir, &runner);
-    let cfg_resolved = crate::config::load(dir).unwrap();
-    let tags = crate::tags::TagIndex::build(&git, &graph, &Default::default(), &cfg_resolved).unwrap();
-
-    assert!(tags.last_tag(&pkg_a).is_some(), "A must have a prior release tag");
-    assert!(tags.last_tag(&pkg_b).is_none(), "B must never have been released");
 
     let mut base = BTreeMap::new();
     base.insert(pkg_a.clone(), Version::semver(2, 0, 0));
@@ -1182,7 +988,6 @@ fn test_fixed_group_seeded_siblings_converge_on_shared_target() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &tags,
         identity: &IdentityIndex::default(),
     };
 
@@ -1194,7 +999,7 @@ fn test_fixed_group_seeded_siblings_converge_on_shared_target() {
     assert_eq!(
         target_a.render(),
         "2.1.0",
-        "A (the released member) must land on the group-aligned target"
+        "A (the highest member) must land on the group-aligned target"
     );
     assert_eq!(
         target_b.render(),
@@ -1202,254 +1007,6 @@ fn test_fixed_group_seeded_siblings_converge_on_shared_target() {
         "B must converge on the SAME target as A, not its own independently-bumped 0.2.0"
     );
     assert_eq!(target_a, target_b);
-}
-
-/// Regression: Fixed-group convergence must apply the same
-/// stale-member guard the Linked-group block directly above it already
-/// has. A fixed group naming a package absent from `input.base`
-/// (removed from the workspace but still listed in callisto.toml),
-/// combined with a live sibling receiving nonzero severity, must NOT
-/// insert the stale id into `out.severities`/`out.targets` -- before
-/// this fix it did so unconditionally, and the stale id later reaching
-/// `plan_version`'s `pkg_map.get(id).copied().unwrap()` (built only
-/// from live graph packages) is what actually panicked `callisto
-/// version`. An `UnknownPackage` diagnostic governed by
-/// `ConfigKey::FIXED_GROUP` must be emitted instead, and the live
-/// sibling must still converge normally.
-#[test]
-fn test_fixed_group_skips_stale_member_and_emits_diagnostic() {
-    let pkg_live = PackageId::parse("pkg-live").unwrap();
-    let pkg_stale = PackageId::parse("pkg-stale").unwrap();
-
-    let graph = TwoPackageGraph {
-        packages: vec![bare_package(&pkg_live)],
-    };
-
-    let mut base = BTreeMap::new();
-    base.insert(pkg_live.clone(), Version::semver(1, 0, 0));
-    // pkg_stale intentionally absent from `base`: removed from the
-    // workspace, but still declared as a fixed-group member below.
-
-    let mut seed = BTreeMap::new();
-    seed.insert(pkg_live.clone(), Severity::Minor);
-
-    let mut groups = GroupTable::default();
-    let group_def = GroupDef {
-        name: GroupName("fixed-pair".to_string()),
-        kind: GroupKind::Fixed,
-        members: vec![
-            GroupMember::Package(pkg_live.clone()),
-            GroupMember::Package(pkg_stale.clone()),
-        ],
-    };
-    groups.fixed.insert(group_def.name.clone(), group_def);
-
-    let cfg = CascadeConfig {
-        mode: CascadeMode::OutOfRange,
-        bump_severity: CascadeBumpSeverity::Patch,
-        peer_escalation: true,
-        preserve_npm_ranges: false,
-    };
-
-    let reasons = BTreeMap::new();
-
-    let input = CascadeInput {
-        graph: &graph,
-        groups: &groups,
-        cfg: &cfg,
-        seed: &seed,
-        reasons: &reasons,
-        base: &base,
-        pre: None,
-        tags: &TagIndex::empty(),
-        identity: &IdentityIndex::default(),
-    };
-
-    let outcome = run_cascade(input).unwrap();
-
-    assert!(
-        !outcome.severities.contains_key(&pkg_stale),
-        "stale fixed-group member must NOT be inserted into severities (would crash \
-             plan_version's pkg_map.get(id).unwrap()): {:?}",
-        outcome.severities
-    );
-    assert!(
-        !outcome.targets.contains_key(&pkg_stale),
-        "stale fixed-group member must NOT be inserted into targets: {:?}",
-        outcome.targets
-    );
-
-    assert_eq!(outcome.severities.get(&pkg_live), Some(&Severity::Minor));
-    assert!(
-        outcome.targets.contains_key(&pkg_live),
-        "live sibling must still receive a converged target"
-    );
-
-    let unknown_diags: Vec<_> = outcome
-        .diagnostics
-        .iter()
-        .filter(|d| d.code == DiagnosticCode::UnknownPackage)
-        .collect();
-    assert!(
-        !unknown_diags.is_empty(),
-        "must emit an UnknownPackage diagnostic for the stale fixed-group member; got: {:?}",
-        outcome.diagnostics
-    );
-    assert!(
-        unknown_diags
-            .iter()
-            .any(|d| d.governed_by == Some(ConfigKey::FIXED_GROUP)),
-        "the UnknownPackage diagnostic must be governed by ConfigKey::FIXED_GROUP; got: {:?}",
-        unknown_diags
-    );
-}
-
-/// Regression: `fixed_group_target` must ignore a stale group member (a
-/// package absent from `input.base`) even when that stale
-/// member carries a real release tag from before it was removed from
-/// the workspace. Fixed-group convergence once passed the raw `GroupDef`
-/// into `fixed_group_target`, which iterated ALL declared members --
-/// not just live ones -- when picking `released[0]` as the alignment
-/// base. With the stale, tagged member declared first, `released[0]`
-/// resolved to it, `base.get(&released[0])` missed (it's not in
-/// `base`), and the code silently fell back to the hardcoded `1.0.0`
-/// default, corrupting the group's alignment target for every live
-/// sibling. The fix makes `fixed_group_target` take an already-filtered
-/// `live_members` slice, so a stale member can never occupy
-/// `released[0]` regardless of declaration order or tag history.
-#[test]
-fn test_fixed_group_target_ignores_stale_tagged_member_alignment_base() {
-    use std::sync::atomic::AtomicUsize;
-
-    let pkg_live = PackageId::parse("pkg-live").unwrap();
-    let pkg_stale = PackageId::parse("pkg-stale").unwrap();
-
-    // pkg_stale is declared FIRST in the group's member list so that an
-    // unfiltered iteration over `g.package_members()` (the pre-fix
-    // behavior) would pick it as `released[0]`.
-    let graph = TwoPackageGraph {
-        packages: vec![
-            package_with_canonical_manifest(&pkg_stale),
-            package_with_canonical_manifest(&pkg_live),
-        ],
-    };
-
-    let tmp = tempfile::tempdir().unwrap();
-    let dir = tmp.path();
-    // pkg_stale carries a real release tag from before it was removed
-    // from the workspace -- its tag data still exists in git even
-    // though the package is gone from `base`/callisto.toml.
-    let runner = FakeGitTagRunner {
-        calls: AtomicUsize::new(0),
-        tags: vec!["pkg-stale@9.9.9".to_string(), "pkg-live@3.0.0".to_string()],
-    };
-    let git = callisto_model::vcs::GitAccess::new(dir, &runner);
-    let cfg_resolved = crate::config::load(dir).unwrap();
-    let tags = crate::tags::TagIndex::build(&git, &graph, &Default::default(), &cfg_resolved).unwrap();
-
-    assert!(
-        tags.last_tag(&pkg_stale).is_some(),
-        "stale member must carry a real prior release tag"
-    );
-    assert!(
-        tags.last_tag(&pkg_live).is_some(),
-        "live member must carry a real prior release tag"
-    );
-
-    // pkg_stale is intentionally absent from `base`: removed from the
-    // workspace, but still declared as a fixed-group member below.
-    let mut base = BTreeMap::new();
-    base.insert(pkg_live.clone(), Version::semver(3, 0, 0));
-
-    let mut seed = BTreeMap::new();
-    seed.insert(pkg_live.clone(), Severity::Minor);
-
-    let mut groups = GroupTable::default();
-    let group_def = GroupDef {
-        name: GroupName("fixed-pair".to_string()),
-        kind: GroupKind::Fixed,
-        members: vec![
-            GroupMember::Package(pkg_stale.clone()),
-            GroupMember::Package(pkg_live.clone()),
-        ],
-    };
-    groups.fixed.insert(group_def.name.clone(), group_def);
-
-    let cfg = CascadeConfig {
-        mode: CascadeMode::OutOfRange,
-        bump_severity: CascadeBumpSeverity::Patch,
-        peer_escalation: true,
-        preserve_npm_ranges: false,
-    };
-    let reasons = BTreeMap::new();
-
-    let input = CascadeInput {
-        graph: &graph,
-        groups: &groups,
-        cfg: &cfg,
-        seed: &seed,
-        reasons: &reasons,
-        base: &base,
-        pre: None,
-        tags: &tags,
-        identity: &IdentityIndex::default(),
-    };
-
-    let outcome = run_cascade(input).unwrap();
-
-    let target_live = outcome
-        .targets
-        .get(&pkg_live)
-        .expect("live member must receive a converged target")
-        .version();
-
-    assert_eq!(
-        target_live.render(),
-        "3.1.0",
-        "the group's alignment base must come from the LIVE member's own \
-             base version (3.0.0 -> Minor -> 3.1.0), not the corrupted \
-             `1.0.0` fallback produced by picking the stale, unfiltered \
-             member's (missing) slot in `base`"
-    );
-    assert!(
-        !outcome.targets.contains_key(&pkg_stale),
-        "stale fixed-group member must never receive a target: {:?}",
-        outcome.targets
-    );
-}
-
-/// `fixed_group_target` must reject a released member missing from `base` as an error, not default to `1.0.0`.
-#[test]
-fn test_fixed_group_target_errors_on_tagged_member_missing_base_directly() {
-    use std::sync::atomic::AtomicUsize;
-
-    let pkg_tagged = PackageId::parse("pkg-tagged").unwrap();
-
-    let graph = TwoPackageGraph {
-        packages: vec![package_with_canonical_manifest(&pkg_tagged)],
-    };
-    let tmp = tempfile::tempdir().unwrap();
-    let dir = tmp.path();
-    let runner = FakeGitTagRunner {
-        calls: AtomicUsize::new(0),
-        tags: vec!["pkg-tagged@2.0.0".to_string()],
-    };
-    let git = callisto_model::vcs::GitAccess::new(dir, &runner);
-    let cfg_resolved = crate::config::load(dir).unwrap();
-    let tags = TagIndex::build(&git, &graph, &Default::default(), &cfg_resolved).unwrap();
-    assert!(tags.last_tag(&pkg_tagged).is_some(), "must carry a real release tag");
-
-    // `base` deliberately omits `pkg_tagged`, simulating an unfiltered `live_members` slice.
-    let base: BTreeMap<PackageId, Version> = BTreeMap::new();
-    let group = GroupName("g".to_string());
-
-    let err = crate::groups::fixed_group_target(&group, &[pkg_tagged], &base, Severity::Minor, &tags, None)
-        .expect_err("a tagged member missing from base must be an error, not a 1.0.0 default");
-
-    assert!(
-        matches!(err, GraphError::FixedGroupTaggedMemberMissingBase { .. }),
-        "expected FixedGroupTaggedMemberMissingBase, got {err:?}"
-    );
 }
 
 fn make_dep_edge_kind(
@@ -1513,7 +1070,6 @@ fn run_cascade_always_mode_bumps_in_range_dependent() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &identity,
     };
 
@@ -1571,7 +1127,6 @@ fn run_cascade_bump_severity_minor_sets_dependent_severity_to_minor() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &identity,
     };
 
@@ -1628,7 +1183,6 @@ fn run_cascade_dev_dependent_never_bumped_but_spec_rewritten() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &identity,
     };
 
@@ -1688,7 +1242,6 @@ fn run_cascade_exceeding_convergence_bound_returns_cascade_not_converged() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &identity,
     };
 
@@ -1750,7 +1303,6 @@ fn test_fixed_group_release_raises_in_range_internal_spec_to_new_version() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &IdentityIndex::default(),
     };
 
@@ -1811,7 +1363,6 @@ fn an_unrewritable_runtime_range_stops_the_cascade() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &identity,
     };
 
@@ -1860,7 +1411,6 @@ fn an_unrewritable_dev_range_warns_once() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &identity,
     };
 
@@ -1906,7 +1456,6 @@ fn two_package_cascade(spec: &str, seed: &[(&PackageId, Severity)]) -> Result<Ca
         reasons: &BTreeMap::new(),
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &IdentityIndex::default(),
     })
 }
@@ -2007,7 +1556,6 @@ mod properties {
                     reasons: &reasons,
                     base: &base,
                     pre: None,
-                    tags: &TagIndex::empty(),
                     identity: &identity,
                 })
             };
@@ -2081,7 +1629,6 @@ fn cascade_pair(
         reasons: &BTreeMap::new(),
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &IdentityIndex::default(),
     })?;
     Ok((outcome, app, lib))
@@ -2138,53 +1685,60 @@ fn an_opaque_spec_is_left_alone_without_a_warning() {
     assert!(outcome.diagnostics.is_empty(), "{:?}", outcome.diagnostics);
 }
 
+/// Only linked members that release move, each to the group's highest version bumped by its highest severity.
 #[test]
-fn a_linked_group_member_that_is_not_in_the_workspace_is_skipped_with_a_warning() {
-    let kept = PackageId::parse("kept").unwrap();
-    let stale = PackageId::parse("stale").unwrap();
+fn a_linked_group_moves_only_its_releasing_members() {
+    let [a, b, c] = ["a", "b", "c"].map(|name| PackageId::parse(name).unwrap());
     let graph = TestGraph {
-        packages: vec![bare_package(&kept)],
+        packages: vec![bare_package(&a), bare_package(&b), bare_package(&c)],
         edges: vec![],
     };
     let mut groups = GroupTable::default();
     let group = GroupDef {
-        name: GroupName("pair".to_owned()),
+        name: GroupName("abc".to_owned()),
         kind: GroupKind::Linked,
-        members: vec![GroupMember::Package(kept.clone()), GroupMember::Package(stale.clone())],
+        members: [&a, &b, &c].map(|id| GroupMember::Package(id.clone())).to_vec(),
     };
     groups.linked.insert(group.name.clone(), group);
-    let base = BTreeMap::from([(kept.clone(), Version::semver(1, 0, 0))]);
-    let seed = BTreeMap::from([(kept.clone(), Severity::Minor)]);
+    let base = BTreeMap::from([
+        (a.clone(), Version::semver(1, 0, 0)),
+        (b.clone(), Version::semver(2, 0, 0)),
+        (c.clone(), Version::semver(1, 5, 0)),
+    ]);
     let cfg = CascadeConfig {
         mode: CascadeMode::OutOfRange,
         bump_severity: CascadeBumpSeverity::Patch,
         peer_escalation: true,
         preserve_npm_ranges: false,
     };
-    let outcome = run_cascade(CascadeInput {
-        graph: &graph,
-        groups: &groups,
-        cfg: &cfg,
-        seed: &seed,
-        reasons: &BTreeMap::new(),
-        base: &base,
-        pre: None,
-        tags: &TagIndex::empty(),
-        identity: &IdentityIndex::default(),
-    })
-    .unwrap();
-    assert_eq!(outcome.targets.get(&kept).map(|t| t.version().render()), Some("1.1.0"));
-    assert!(!outcome.targets.contains_key(&stale));
-    let warning = outcome
-        .diagnostics
-        .iter()
-        .find(|diagnostic| diagnostic.code == DiagnosticCode::UnknownPackage)
-        .expect("a stale member is reported");
-    assert!(
-        warning.message.contains("pair") && warning.message.contains("stale"),
-        "{}",
-        warning.message
-    );
+    let run = |seed: BTreeMap<PackageId, Severity>| {
+        run_cascade(CascadeInput {
+            graph: &graph,
+            groups: &groups,
+            cfg: &cfg,
+            seed: &seed,
+            reasons: &BTreeMap::new(),
+            base: &base,
+            pre: None,
+            identity: &IdentityIndex::default(),
+        })
+        .unwrap()
+    };
+    let target =
+        |outcome: &CascadeOutcome, id: &PackageId| outcome.targets.get(id).map(|t| t.version().render().to_owned());
+
+    let both = run(BTreeMap::from([
+        (a.clone(), Severity::Minor),
+        (c.clone(), Severity::Patch),
+    ]));
+    assert_eq!(target(&both, &a).as_deref(), Some("2.1.0"));
+    assert_eq!(target(&both, &c).as_deref(), Some("2.1.0"));
+    assert_eq!(target(&both, &b), None);
+
+    let only_c = run(BTreeMap::from([(c.clone(), Severity::Patch)]));
+    assert_eq!(target(&only_c, &c).as_deref(), Some("2.0.1"));
+    assert_eq!(target(&only_c, &a), None);
+    assert_eq!(target(&only_c, &b), None);
 }
 
 fn run_two_package_cascade(kind: DepKind, spec: &str, mode: CascadeMode) -> CascadeOutcome {
@@ -2212,7 +1766,6 @@ fn run_two_package_cascade(kind: DepKind, spec: &str, mode: CascadeMode) -> Casc
         reasons: &BTreeMap::new(),
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &IdentityIndex::default(),
     })
     .unwrap()
@@ -2242,33 +1795,14 @@ fn a_dependent_is_listed_as_updated_only_when_its_range_is_rewritten_or_it_is_re
 
 #[test]
 fn a_fixed_group_member_is_never_visible_at_its_own_provisional_version() {
-    use std::sync::atomic::AtomicUsize;
-
     let lib_a = PackageId::parse("lib-a").unwrap();
     let lib_b = PackageId::parse("lib-b").unwrap();
     let app = PackageId::parse("app").unwrap();
     let graph = TestGraph {
-        packages: vec![
-            package_with_canonical_manifest(&lib_a),
-            package_with_canonical_manifest(&lib_b),
-            package_with_canonical_manifest(&app),
-        ],
-        // The range forbids lib-b's provisional 2.0.1 but admits the aligned 1.0.1.
-        edges: vec![make_dep_edge(&app, &lib_b, "<2.0.1", Ecosystem::Cargo)],
+        packages: vec![bare_package(&lib_a), bare_package(&lib_b), bare_package(&app)],
+        // The range forbids lib-b's provisional 1.0.1 but admits the aligned 2.0.1.
+        edges: vec![make_dep_edge(&app, &lib_b, ">=2.0.0", Ecosystem::Cargo)],
     };
-    let tmp = tempfile::tempdir().unwrap();
-    let runner = FakeGitTagRunner {
-        calls: AtomicUsize::new(0),
-        tags: vec!["lib-a@1.0.0".to_string()],
-    };
-    let git = callisto_model::vcs::GitAccess::new(tmp.path(), &runner);
-    let tags = crate::tags::TagIndex::build(
-        &git,
-        &graph,
-        &Default::default(),
-        &crate::config::load(tmp.path()).unwrap(),
-    )
-    .unwrap();
     let mut groups = GroupTable::default();
     let group = GroupDef {
         name: GroupName("pair".to_string()),
@@ -2287,8 +1821,8 @@ fn a_fixed_group_member_is_never_visible_at_its_own_provisional_version() {
     };
     let seed = BTreeMap::from([(lib_b.clone(), Severity::Patch)]);
     let base = BTreeMap::from([
-        (lib_a.clone(), Version::semver(1, 0, 0)),
-        (lib_b.clone(), Version::semver(2, 0, 0)),
+        (lib_a.clone(), Version::semver(2, 0, 0)),
+        (lib_b.clone(), Version::semver(1, 0, 0)),
         (app.clone(), Version::semver(0, 1, 0)),
     ]);
     let outcome = run_cascade(CascadeInput {
@@ -2299,12 +1833,11 @@ fn a_fixed_group_member_is_never_visible_at_its_own_provisional_version() {
         reasons: &BTreeMap::new(),
         base: &base,
         pre: None,
-        tags: &tags,
         identity: &IdentityIndex::default(),
     })
     .unwrap();
 
-    assert_eq!(outcome.targets.get(&lib_b).unwrap().version().render(), "1.0.1");
+    assert_eq!(outcome.targets.get(&lib_b).unwrap().version().render(), "2.0.1");
     assert!(
         !outcome.severities.contains_key(&app),
         "the dependent is not released: {:?} {:?}",
@@ -2360,7 +1893,6 @@ fn cascade_reason_names_the_final_version_after_a_fixed_group_realigns() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &IdentityIndex::default(),
     };
 
@@ -2372,4 +1904,64 @@ fn cascade_reason_names_the_final_version_after_a_fixed_group_realigns() {
         panic!("a must cascade from b: {:?}", outcome.reasons.get(&a));
     };
     assert_eq!(dependency_to, &final_b);
+}
+
+#[test]
+fn workspace_shorthand_cascades_when_the_new_version_leaves_its_published_range() {
+    let npm = |name: &str| PackageId::Prefixed {
+        ecosystem: Ecosystem::Npm,
+        name: name.to_string(),
+    };
+    let a = npm("a");
+    let dependents = [("b", "*"), ("c", "^"), ("d", "~")].map(|(name, suffix)| (npm(name), suffix));
+    let edges = dependents
+        .iter()
+        .map(|(from, suffix)| DepEdge {
+            spec: DepSpec::WorkspaceProtocol(callisto_model::WorkspaceSpec {
+                kind: callisto_model::WorkspaceKind::Pnpm,
+                suffix: (*suffix).into(),
+            }),
+            from_manifest: std::path::PathBuf::from(format!("{}/package.json", from.name())),
+            ..make_dep_edge(from, &a, "^1.0.0", Ecosystem::Npm)
+        })
+        .collect();
+    let graph = TestGraph {
+        packages: std::iter::once(&a)
+            .chain(dependents.iter().map(|(id, _)| id))
+            .map(bare_package)
+            .collect(),
+        edges,
+    };
+    let base = graph
+        .packages
+        .iter()
+        .map(|p| (p.id.clone(), Version::semver(1, 0, 0)))
+        .collect();
+    let seed = BTreeMap::from([(a.clone(), Severity::Minor)]);
+    let cfg = CascadeConfig {
+        mode: CascadeMode::OutOfRange,
+        bump_severity: CascadeBumpSeverity::Patch,
+        peer_escalation: false,
+        preserve_npm_ranges: true,
+    };
+    let outcome = run_cascade(CascadeInput {
+        graph: &graph,
+        groups: &GroupTable::default(),
+        cfg: &cfg,
+        seed: &seed,
+        reasons: &BTreeMap::new(),
+        base: &base,
+        pre: None,
+        identity: &IdentityIndex::default(),
+    })
+    .unwrap();
+
+    assert_eq!(outcome.severities.get(&npm("b")), Some(&Severity::Patch));
+    assert_eq!(outcome.severities.get(&npm("c")), None);
+    assert_eq!(outcome.severities.get(&npm("d")), Some(&Severity::Patch));
+    assert!(outcome.rewrites.is_empty(), "pnpm rewrites a shorthand at publish");
+    assert_eq!(
+        outcome.dependency_updates.keys().collect::<Vec<_>>(),
+        [&npm("b"), &npm("d")]
+    );
 }

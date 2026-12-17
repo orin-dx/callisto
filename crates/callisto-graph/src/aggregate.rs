@@ -671,10 +671,10 @@ where
 
     loop {
         let mut changed = false;
-        if union_fixed(&mut agg, &config.groups, base_versions) {
+        if union_fixed(&mut agg, &config.groups) {
             changed = true;
         }
-        if union_linked(&mut agg, &config.groups, base_versions) {
+        if union_linked(&mut agg, &config.groups) {
             changed = true;
         }
         if !changed {
@@ -687,11 +687,7 @@ where
     Ok(agg)
 }
 
-pub(crate) fn union_fixed(
-    agg: &mut Aggregation,
-    groups: &GroupTable,
-    base_versions: &BTreeMap<PackageId, Version>,
-) -> bool {
+pub(crate) fn union_fixed(agg: &mut Aggregation, groups: &GroupTable) -> bool {
     let mut changed = false;
     for g in groups.fixed.values() {
         let target = g
@@ -699,16 +695,13 @@ pub(crate) fn union_fixed(
             .filter_map(|id| agg.seeds.get(id))
             .map(Seed::severity)
             .fold(Severity::None, Severity::max);
-        changed |= union_group(agg, g, target, base_versions);
+        let members = g.package_members().cloned().collect();
+        changed |= union_group(agg, g, target, members);
     }
     changed
 }
 
-pub(crate) fn union_linked(
-    agg: &mut Aggregation,
-    groups: &GroupTable,
-    base_versions: &BTreeMap<PackageId, Version>,
-) -> bool {
+pub(crate) fn union_linked(agg: &mut Aggregation, groups: &GroupTable) -> bool {
     let mut changed = false;
     for g in groups.linked.values() {
         // A linked group's target comes only from members a changeset or inference named, not stale sibling severities.
@@ -718,19 +711,20 @@ pub(crate) fn union_linked(
             .filter(|seed| seed.is_named())
             .map(Seed::severity)
             .fold(Severity::None, Severity::max);
-        changed |= union_group(agg, g, target, base_versions);
+        // Only members that release anyway move with a linked group.
+        let members = g
+            .package_members()
+            .filter(|id| agg.severity(id) > Severity::None)
+            .cloned()
+            .collect();
+        changed |= union_group(agg, g, target, members);
     }
     changed
 }
 
-/// Raises every live member of `g` to `target` when a member has fresh input; a group whose members hold only
+/// Raises `members` of `g` to `target` when a member of `g` has fresh input; a group whose members hold only
 /// retained changesets releases nothing.
-fn union_group(
-    agg: &mut Aggregation,
-    g: &crate::config::GroupDef,
-    target: Severity,
-    base_versions: &BTreeMap<PackageId, Version>,
-) -> bool {
+fn union_group(agg: &mut Aggregation, g: &crate::config::GroupDef, target: Severity, members: Vec<PackageId>) -> bool {
     let fresh = g
         .package_members()
         .any(|id| agg.seeds.get(id).is_some_and(Seed::is_fresh));
@@ -738,32 +732,9 @@ fn union_group(
         return false;
     }
     let mut changed = false;
-    for m in g.package_members().cloned().collect::<Vec<_>>() {
+    for m in members {
         let member_fresh = agg.seeds.get(&m).is_some_and(Seed::is_fresh);
         if target <= agg.severity(&m) && member_fresh {
-            continue;
-        }
-        // Skip group members absent from the workspace: inserting one would make `bump_target` fail on a missing base version.
-        if !base_versions.contains_key(&m) {
-            let (label, key) = match g.kind {
-                GroupKind::Fixed => ("Fixed", callisto_model::ConfigKey::FIXED_GROUP),
-                GroupKind::Linked => ("Linked", callisto_model::ConfigKey::LINKED_GROUP),
-            };
-            agg.diagnostics.push(Diagnostic {
-                code: callisto_model::DiagnosticCode::UnknownPackage,
-                severity: callisto_model::DiagnosticSeverity::Warning,
-                message: format!(
-                    "{label} group `{}` references package `{}` which is not in the \
-                     workspace; the stale group member is skipped. Remove it from \
-                     callisto.toml to silence this warning.",
-                    g.name,
-                    m.display_name()
-                ),
-                package: Some(m.clone()),
-                path: None,
-                governed_by: Some(key),
-                escalated_by: None,
-            });
             continue;
         }
         agg.add(

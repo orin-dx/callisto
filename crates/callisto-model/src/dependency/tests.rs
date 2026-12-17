@@ -119,3 +119,23 @@ fn workspace_explicit_ranges_use_npm_bounds_and_exact_pins() {
         }
     }
 }
+
+#[test]
+fn workspace_shorthand_publishes_as_a_range_on_the_current_version() {
+    let current = Version::parse("1.2.3", VersionGrammar::SemVer).unwrap();
+    for (suffix, published) in [
+        ("*", "1.2.3"),
+        ("^", "^1.2.3"),
+        ("~", "~1.2.3"),
+        ("../lib", "../lib"),
+        ("lib@^", "lib@^1.2.3"),
+        ("", ""),
+        ("^1.0.0", "^1.0.0"),
+    ] {
+        let workspace = WorkspaceSpec {
+            kind: WorkspaceKind::Pnpm,
+            suffix: suffix.into(),
+        };
+        assert_eq!(workspace.published(&current).suffix, published, "{suffix}");
+    }
+}

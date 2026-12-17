@@ -137,7 +137,7 @@ fn v3_config_warns_linked_and_ignore_and_writes_no_groups() {
     assert!(migration.public_scoped.is_empty());
     assert_eq!(migration.base_branch.as_ref().map(BranchName::as_str), Some("release"));
     let linked = message_for(&migration, "linked");
-    assert!(linked.contains("every member"), "{linked}");
+    assert!(linked.contains("[[linked-group]]"), "{linked}");
     let ignore = message_for(&migration, "ignore");
     assert!(ignore.contains("still versioned"), "{ignore}");
     for key in ["changelog", "commit", "updateInternalDependencies", "privatePackages"] {

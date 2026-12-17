@@ -3,7 +3,6 @@ use callisto_graph::cascade::{run_cascade, CascadeInput};
 use callisto_graph::config::groups::GroupTable;
 use callisto_graph::config::{CascadeBumpSeverity, CascadeConfig, CascadeMode};
 use callisto_graph::IdentityIndex;
-use callisto_graph::TagIndex;
 use callisto_model::{DepKind, DepSpec, PackageId, Severity, Version, VersionGrammar, VersionReq};
 use fixtures::GraphBuilder;
 use std::collections::BTreeMap;
@@ -65,7 +64,6 @@ fn promoted_dual_dependent_preserves_aliases_across_cascade_and_release_floor() 
             reasons: &reasons,
             base: &base,
             pre: None,
-            tags: ws.tags().unwrap(),
             identity: &ws.identity,
         })
         .unwrap();
@@ -191,7 +189,6 @@ fn test_blackbox_cascade_propagation() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &IdentityIndex::default(),
     };
 
@@ -284,7 +281,6 @@ fn test_diamond_cascade_convergence() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &IdentityIndex::default(),
     };
 
@@ -339,7 +335,6 @@ fn test_peer_dependency_escalation() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &IdentityIndex::default(),
     };
 
@@ -398,24 +393,19 @@ fn test_linked_group_converges_shared_version() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &IdentityIndex::default(),
     };
 
     let outcome = run_cascade(input).unwrap();
 
-    // A linked group syncs release severities, and members converge on the max of each member's candidate
-    // (pkg-a 1.0.1, pkg-b 2.0.1), so both land on 2.0.1.
+    // The releasing member moves to the group's highest version bumped; the other member is not released.
     assert_eq!(outcome.severities.get(&pkg_a), Some(&Severity::Patch));
-    assert_eq!(outcome.severities.get(&pkg_b), Some(&Severity::Patch));
+    assert_eq!(outcome.severities.get(&pkg_b), None);
     assert_eq!(
         outcome.targets.get(&pkg_a).unwrap().version(),
         &Version::semver(2, 0, 1)
     );
-    assert_eq!(
-        outcome.targets.get(&pkg_b).unwrap().version(),
-        &Version::semver(2, 0, 1)
-    );
+    assert!(!outcome.targets.contains_key(&pkg_b));
 }
 
 #[test]
@@ -467,7 +457,6 @@ fn test_linked_group_version_convergence() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &IdentityIndex::default(),
     };
 
@@ -515,7 +504,6 @@ fn test_pep440_package_bump_succeeds() {
         reasons: &reasons,
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &IdentityIndex::default(),
     };
 

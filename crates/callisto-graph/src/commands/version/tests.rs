@@ -361,14 +361,9 @@ fn check_partial_run_allows_a_repo_with_no_commits() {
     assert!(check_partial_run(&ws).is_ok(), "an unborn repo must not be refused");
 }
 
-/// A Fixed group whose
-/// released members' base versions parse under the same grammar but
-/// disagree in value must make plan_version return
-/// Err(GraphError::FixedGroupDivergent) before run_cascade ever
-/// executes -- exercised through plan_version itself, not a direct
-/// pre_mutation_checks call.
+/// A fixed group whose released members are at different versions aligns on the highest, as Changesets does.
 #[test]
-fn version_rejects_divergent_fixed_group_via_real_call_path() {
+fn version_aligns_a_divergent_tagged_fixed_group_on_its_highest_member() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     git_init_with_commit(root);
@@ -386,6 +381,8 @@ fn version_rejects_divergent_fixed_group_via_real_call_path() {
         "[[fixed-group]]\nname = \"ab\"\nmembers = [\"cargo/pkg-a\", \"cargo/pkg-b\"]\n",
     )
     .unwrap();
+    std::fs::create_dir_all(root.join(".changeset")).unwrap();
+    std::fs::write(root.join(".changeset/a.md"), "---\n\"pkg-a\": minor\n---\n\nadd.\n").unwrap();
     commit_all(root, "add packages");
     tag(root, "pkg-a@1.0.0");
     tag(root, "pkg-b@1.1.0");
@@ -400,12 +397,14 @@ fn version_rejects_divergent_fixed_group_via_real_call_path() {
         allow_empty_changesets: true,
     };
 
-    let result = plan_version(&ws, &inference, &opts);
+    let plan = plan_version(&ws, &inference, &opts).expect("plan_version must succeed");
 
-    assert!(
-            matches!(result, Err(GraphError::FixedGroupDivergent { .. })),
-            "plan_version must return Err(FixedGroupDivergent) for a Fixed group with divergent released-member versions, got: {result:?}"
-        );
+    let to: Vec<(&str, &str)> = plan
+        .bumps
+        .iter()
+        .map(|bump| (bump.package.name(), bump.to.render()))
+        .collect();
+    assert_eq!(to, [("pkg-a", "1.2.0"), ("pkg-b", "1.2.0")]);
 }
 
 /// A Fixed group whose released
@@ -1997,99 +1996,6 @@ fn plan_version_appends_new_group_member_entry_after_changeset() {
         write.input.entries[1].source,
         crate::changelog::ChangeSource::NewGroupMember { .. }
     ));
-}
-
-/// Regression: a `[[fixed-group]]` naming a package that has since been
-/// removed from the workspace, combined with a live sibling receiving a
-/// changeset-driven severity, must not crash `plan_version`. Before the
-/// fix, `solve_cascade`'s Fixed-group convergence block (unlike the
-/// Linked-group block right above it) wrote the stale id into
-/// `CascadeOutcome.severities`/`.targets` unconditionally, and this
-/// module's `pkg_map.get(id).copied().unwrap()` then panicked because
-/// `pkg_map` is built only from live graph packages. The fix mirrors the
-/// Linked-group guard: skip stale members and emit an `UnknownPackage`
-/// diagnostic instead, matching what `aggregate::union_fixed` already
-/// does for the identical scenario.
-#[test]
-fn plan_version_skips_stale_fixed_group_member_instead_of_panicking() {
-    use crate::config::{GroupDef, GroupMember, GroupTable};
-    use callisto_model::{GroupKind, GroupName, PackageId};
-
-    let tmp = tempfile::tempdir().unwrap();
-    let root = tmp.path();
-    git_init_with_commit(root);
-
-    std::fs::create_dir_all(root.join("pkg-live")).unwrap();
-    std::fs::write(
-        root.join("pkg-live").join("Cargo.toml"),
-        "[package]\nname = \"pkg-live\"\nversion = \"1.0.0\"\n",
-    )
-    .unwrap();
-
-    // No `[[fixed-group]]` in callisto.toml (it would fail at load); the stale GroupTable is injected onto the loaded config below.
-    std::fs::create_dir_all(root.join(".changeset")).unwrap();
-    std::fs::write(
-        root.join(".changeset/bump.md"),
-        "---\n\"pkg-live\": patch\n---\n\nfix.\n",
-    )
-    .unwrap();
-    commit_all(root, "add packages");
-
-    let locator = IgnoreWalkLocator::new(root);
-    let runner = GitRunner;
-    let mut ws = Workspace::load(root.to_path_buf(), &locator, &runner).expect("workspace must load");
-
-    let pkg_live = PackageId::parse("pkg-live").unwrap();
-    let pkg_stale = PackageId::parse("pkg-stale").unwrap();
-    let group_def = GroupDef {
-        name: GroupName("grp".to_string()),
-        kind: GroupKind::Fixed,
-        members: vec![
-            GroupMember::Package(pkg_live.clone()),
-            GroupMember::Package(pkg_stale.clone()),
-        ],
-    };
-    ws.config.groups = GroupTable::try_from_groups(vec![group_def], vec![]).unwrap();
-
-    let inference = NoInference;
-    let opts = VersionOptions {
-        strict: false,
-        allow_empty_changesets: true,
-    };
-
-    let plan = plan_version(&ws, &inference, &opts)
-        .expect("plan_version must gracefully skip the stale fixed-group member, not error");
-
-    assert!(
-        plan.bumps.iter().all(|b| b.package != pkg_stale),
-        "the stale fixed-group member must never appear in the planned bumps: {:?}",
-        plan.bumps
-    );
-
-    let unknown_diags: Vec<_> = plan
-        .diagnostics
-        .iter()
-        .filter(|d| d.code == callisto_model::DiagnosticCode::UnknownPackage)
-        .collect();
-    assert!(
-        !unknown_diags.is_empty(),
-        "plan_version must emit an UnknownPackage diagnostic for the stale fixed-group \
-             member; got diagnostics: {:?}",
-        plan.diagnostics
-    );
-    assert!(
-        unknown_diags
-            .iter()
-            .any(|d| d.governed_by == Some(callisto_model::ConfigKey::FIXED_GROUP)),
-        "the UnknownPackage diagnostic must be governed by ConfigKey::FIXED_GROUP; got: {:?}",
-        unknown_diags
-    );
-
-    assert!(
-        plan.bumps.iter().any(|b| b.package == pkg_live),
-        "the live sibling pkg-live must still be bumped normally: {:?}",
-        plan.bumps
-    );
 }
 
 /// Same fixed-group
