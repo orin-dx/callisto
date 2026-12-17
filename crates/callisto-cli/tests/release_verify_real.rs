@@ -1076,6 +1076,113 @@ fn a_changesets_pre_cycle_is_continued_and_exited_by_callisto() {
     }
 }
 
+/// A pre cycle whose release part changes keeps one prerelease counter, as Changesets does.
+#[test]
+#[ignore = "needs the real changeset CLI; run via `just test-real-tools`"]
+fn a_pre_cycle_keeps_one_counter_across_release_parts_as_changesets_does() {
+    for changesets in Changesets::pinned() {
+        let major = changesets.major;
+        let dir = npm_workspace(&[("alpha", "1.0.0", None)]);
+        let root = dir.path();
+        changesets.init(root, &[]);
+        commit(root, "changesets");
+        changesets.run(root, &["pre", "enter", "next"]);
+        commit(root, "pre enter");
+        for (id, bump) in [
+            ("one", "patch"),
+            ("two", "minor"),
+            ("three", "patch"),
+            ("four", "major"),
+        ] {
+            note(root, id, &[("alpha", bump)]);
+            commit(root, id);
+            let planned = callisto_planned_versions(root);
+            changesets.run(root, &["version"]);
+            assert_eq!(
+                planned,
+                manifest_versions(root),
+                "after the {bump} note, callisto differs from changeset {major}.x"
+            );
+            commit(root, "version");
+        }
+        assert_eq!(manifest_versions(root)["alpha"], "2.0.0-next.3");
+        changesets.run(root, &["pre", "exit"]);
+        commit(root, "pre exit");
+        let planned = callisto_planned_versions(root);
+        changesets.run(root, &["version"]);
+        assert_eq!(
+            planned,
+            manifest_versions(root),
+            "the exit differs from changeset {major}.x"
+        );
+    }
+}
+
+/// A fixed group whose tagged members are at different versions aligns on the highest, as Changesets does.
+#[test]
+#[ignore = "needs the real changeset CLI; run via `just test-real-tools`"]
+fn a_divergent_tagged_fixed_group_aligns_on_its_highest_member_as_changesets_does() {
+    for changesets in Changesets::pinned() {
+        let major = changesets.major;
+        let dir = npm_workspace(&[("alpha", "1.0.0", None), ("beta", "2.0.0", None)]);
+        let root = dir.path();
+        git(root, &["tag", "alpha@1.0.0"]);
+        git(root, &["tag", "beta@2.0.0"]);
+        changesets.init(root, &[&["alpha", "beta"]]);
+        note(root, "one", &[("alpha", "minor")]);
+        commit(root, "changesets");
+        let init = callisto(root, &["init", "--yes"]);
+        assert!(init.status.success(), "init failed: {}", stderr_of(&init));
+        commit(root, "callisto");
+
+        let planned = callisto_planned_versions(root);
+        changesets.run(root, &["version"]);
+        let real = manifest_versions(root);
+        assert_eq!(real["alpha"], "2.1.0", "changeset {major}.x aligns on beta");
+        assert_eq!(planned, real, "callisto's plan differs from changeset {major}.x");
+    }
+}
+
+/// A linked group releases only the members with changes, at the group's highest version, as Changesets does.
+#[test]
+#[ignore = "needs the real changeset CLI; run via `just test-real-tools`"]
+fn a_linked_group_releases_only_changed_members_as_changesets_does() {
+    for changesets in Changesets::pinned() {
+        let major = changesets.major;
+        for notes in [&[("alpha", "minor"), ("gamma", "patch")][..], &[("gamma", "patch")]] {
+            let dir = npm_workspace(&[
+                ("alpha", "1.0.0", None),
+                ("beta", "2.0.0", None),
+                ("gamma", "1.5.0", None),
+            ]);
+            let root = dir.path();
+            changesets.init(root, &[]);
+            let path = root.join(".changeset/config.json");
+            let mut config: serde_json::Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+            config["linked"] = serde_json::json!([["alpha", "beta", "gamma"]]);
+            write_json(&path, &config);
+            note(root, "one", notes);
+            commit(root, "changesets");
+            let init = callisto(root, &["init", "--yes"]);
+            assert!(init.status.success(), "init failed: {}", stderr_of(&init));
+            let mut toml = fs::read_to_string(root.join("callisto.toml")).unwrap();
+            toml.push_str(
+                "\n[[linked-group]]\nname = \"abg\"\nmembers = [\"npm/alpha\", \"npm/beta\", \"npm/gamma\"]\n",
+            );
+            fs::write(root.join("callisto.toml"), toml).unwrap();
+            commit(root, "callisto");
+
+            let planned = callisto_planned_versions(root);
+            changesets.run(root, &["version"]);
+            assert_eq!(
+                planned,
+                manifest_versions(root),
+                "callisto's plan for {notes:?} differs from changeset {major}.x"
+            );
+        }
+    }
+}
+
 /// Notes carrying Changesets' reserved `_` metadata in block, nested and flow form bump the packages changeset 3.x
 /// bumps, and nothing the metadata names.
 #[test]
@@ -1109,6 +1216,68 @@ fn notes_with_reserved_metadata_bump_as_changesets_does() {
     let real = manifest_versions(root);
     assert_eq!(real["alpha"], "1.1.0", "changeset 3.x must read past the metadata");
     assert_eq!(planned, real, "callisto's plan differs from changeset 3.x");
+}
+
+/// Dependents naming `a` through `workspace:*`, `workspace:^` and `workspace:~` are released when `a`'s new version
+/// leaves the range those resolve to on `a`'s current version, as changeset 3.x does; ranges are left as written.
+#[test]
+#[ignore = "needs the real changeset CLI; run via `just test-real-tools`"]
+fn workspace_shorthand_dependents_release_as_changesets_does() {
+    let [changesets, _] = Changesets::pinned();
+    for bump in ["patch", "minor", "major"] {
+        let dir = npm_workspace(&[("a", "1.0.0", None)]);
+        let root = dir.path();
+        // npm rejects the `workspace:` protocol, so the workspace is pnpm's.
+        fs::remove_file(root.join("package-lock.json")).unwrap();
+        fs::write(root.join("pnpm-workspace.yaml"), "packages:\n  - packages/*\n").unwrap();
+        for (package, section, range) in [
+            ("b", "dependencies", "workspace:*"),
+            ("c", "dependencies", "workspace:^"),
+            ("d", "dependencies", "workspace:~"),
+            ("e", "dependencies", "workspace:^1.0.0"),
+            ("f", "dependencies", "^1.0.0"),
+            ("g", "dependencies", "workspace:../a"),
+            ("q", "peerDependencies", "workspace:^"),
+        ] {
+            let mut manifest = serde_json::json!({"name": package, "version": "1.0.0"});
+            manifest[section]["a"] = serde_json::json!(range);
+            if section == "peerDependencies" {
+                manifest["devDependencies"]["a"] = serde_json::json!(range);
+            }
+            let directory = root.join("packages").join(package);
+            fs::create_dir_all(&directory).unwrap();
+            write_json(&directory.join("package.json"), &manifest);
+        }
+        changesets.init(root, &[]);
+        note(root, "one", &[("a", bump)]);
+        commit(root, "changesets");
+        let init = callisto(root, &["init", "--yes"]);
+        assert!(init.status.success(), "init failed: {}", stderr_of(&init));
+        commit(root, "callisto");
+
+        let planned = callisto_planned_versions(root);
+        let applied = copy_workspace(root);
+        let version = callisto(applied.path(), &["version"]);
+        assert!(version.status.success(), "version failed: {}", stderr_of(&version));
+        changesets.run(root, &["version"]);
+        let real = manifest_versions(root);
+        assert_eq!(
+            real["b"], "1.0.1",
+            "changeset 3.x must release the workspace:* dependent on a {bump}"
+        );
+        assert_eq!(planned, real, "callisto's plan differs from changeset 3.x on a {bump}");
+        for package in real.keys() {
+            let manifest = |root: &Path| -> serde_json::Value {
+                let path = root.join("packages").join(package).join("package.json");
+                serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
+            };
+            assert_eq!(
+                manifest(applied.path()),
+                manifest(root),
+                "{package}'s manifest differs from changeset 3.x on a {bump}"
+            );
+        }
+    }
 }
 
 /// Hand-written notes in shapes YAML allows bump as changeset 3.x bumps them, and the shapes it refuses fail in both.

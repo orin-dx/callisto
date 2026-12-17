@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
@@ -11,7 +12,6 @@ use crate::config::{CascadeConfig, CascadeMode};
 use crate::error::GraphError;
 use crate::identity::IdentityIndex;
 use crate::resolver::DependencyResolver;
-use crate::tags::TagIndex;
 
 mod converged;
 pub use converged::{ConvergedTarget, ConvergedTargets};
@@ -104,6 +104,16 @@ pub fn coverage(spec: &DepSpec, new: &Version) -> Result<Coverage, GrammarMismat
     }
 }
 
+/// The spec as the dependent last published it, with a `workspace:` shorthand resolved against the current version.
+fn published_spec<'a>(edge: &'a DepEdge, base: &BTreeMap<PackageId, Version>) -> Cow<'a, DepSpec> {
+    match (&edge.spec, base.get(&edge.to)) {
+        (DepSpec::WorkspaceProtocol(workspace), Some(current)) => {
+            Cow::Owned(DepSpec::WorkspaceProtocol(workspace.published(current)))
+        }
+        _ => Cow::Borrowed(&edge.spec),
+    }
+}
+
 pub(crate) fn caret_covers(cur: &Version, new: &Version) -> Result<bool, GrammarMismatch> {
     let cmp = Version::compare(new, cur)?;
     if cmp.is_lt() {
@@ -139,7 +149,6 @@ pub struct CascadeInput<'a, D: DependencyResolver> {
     pub reasons: &'a BTreeMap<PackageId, BumpReason>,
     pub base: &'a BTreeMap<PackageId, Version>,
     pub pre: Option<&'a callisto_model::format::PreState>,
-    pub tags: &'a TagIndex,
     pub identity: &'a IdentityIndex,
 }
 
@@ -238,10 +247,12 @@ pub fn solve_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Resul
 
             let dependents: Vec<DepEdge> = input.graph.dependents_of(&pkg).cloned().collect();
             for edge in dependents {
-                let cov = coverage(&edge.spec, &new_version).map_err(|source| GraphError::GrammarMismatch {
-                    from: edge.from.clone(),
-                    to: edge.to.clone(),
-                    source,
+                let cov = coverage(&published_spec(&edge, input.base), &new_version).map_err(|source| {
+                    GraphError::GrammarMismatch {
+                        from: edge.from.clone(),
+                        to: edge.to.clone(),
+                        source,
+                    }
                 })?;
 
                 let d = cascade_action(edge.kind, cov, src_sev, input.cfg);
@@ -285,69 +296,23 @@ pub fn solve_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Resul
             }
         }
 
-        // Linked group release severity propagation
+        // A linked group moves only its releasing members, each to the group's highest version bumped by its highest
+        // severity.
         for g in input.groups.linked.values() {
             let max_sev = g.max_severity(&out.severities);
             if max_sev == Severity::None {
                 continue;
             }
-
-            // Skip members absent from `input.base`: `bump_target` would hit `MissingField`.
-            let mut live_members = Vec::new();
-            for id in g.package_members() {
-                if !input.base.contains_key(id) {
-                    out.diagnostics.push(Diagnostic {
-                        code: DiagnosticCode::UnknownPackage,
-                        severity: DiagnosticSeverity::Warning,
-                        message: format!(
-                            "Linked group `{}` references package `{}` which is not in the \
-                             workspace; the stale group member is skipped. Remove it from \
-                             callisto.toml to silence this warning.",
-                            g.name,
-                            id.display_name()
-                        ),
-                        package: Some(id.clone()),
-                        path: None,
-                        governed_by: Some(ConfigKey::LINKED_GROUP),
-                        escalated_by: None,
-                    });
+            let members: Vec<PackageId> = g.package_members().cloned().collect();
+            for id in &members {
+                if out.severities.get(id).is_none_or(|&sev| sev == Severity::None) {
                     continue;
                 }
-                live_members.push(id.clone());
-                let cur_sev = out.severities.get(id).copied().unwrap_or(Severity::None);
-                if max_sev > cur_sev {
-                    out.severities.insert(id.clone(), max_sev);
-                }
-            }
-
-            let mut winner: Option<Version> = None;
-            for id in &live_members {
-                let candidate = bump_target(id, max_sev, &input)?;
-                winner = Some(match winner {
-                    None => candidate,
-                    Some(best) => {
-                        let cmp = Version::compare(&candidate, &best).map_err(|_grammar_mismatch| {
-                            GraphError::GroupGrammarMismatch {
-                                group: g.name.clone(),
-                                members: live_members
-                                    .iter()
-                                    .filter_map(|m| targets.get(m).map(|v| (m.clone(), v.clone())))
-                                    .collect(),
-                            }
-                        })?;
-                        if cmp.is_gt() {
-                            candidate
-                        } else {
-                            best
-                        }
-                    }
-                });
-            }
-            let Some(winner) = winner else { continue };
-
-            for id in live_members {
-                if targets.get(&id) != Some(&winner) {
-                    targets.insert(id.clone(), winner.clone());
+                out.severities.insert(id.clone(), max_sev);
+                let target =
+                    crate::groups::linked_member_target(&g.name, &members, id, input.base, max_sev, input.pre)?;
+                if targets.get(id) != Some(&target) {
+                    targets.insert(id.clone(), target);
                     out.reasons
                         .insert(id.clone(), BumpReason::LinkedGroupUnion { group: g.name.clone() });
                     worklist.insert(id.clone());
@@ -362,39 +327,10 @@ pub fn solve_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Resul
             if max_sev == Severity::None {
                 continue;
             }
-
-            // Skip members absent from `input.base`: they would reach `out.severities` and panic in `plan_version`.
-            let mut live_members = Vec::new();
-            for id in g.package_members() {
-                if !input.base.contains_key(id) {
-                    out.diagnostics.push(Diagnostic {
-                        code: DiagnosticCode::UnknownPackage,
-                        severity: DiagnosticSeverity::Warning,
-                        message: format!(
-                            "Fixed group `{}` references package `{}` which is not in the \
-                             workspace; the stale group member is skipped. Remove it from \
-                             callisto.toml to silence this warning.",
-                            g.name,
-                            id.display_name()
-                        ),
-                        package: Some(id.clone()),
-                        path: None,
-                        governed_by: Some(ConfigKey::FIXED_GROUP),
-                        escalated_by: None,
-                    });
-                    continue;
-                }
-                live_members.push(id.clone());
-                let cur_sev = out.severities.get(id).copied().unwrap_or(Severity::None);
-                if max_sev > cur_sev {
-                    out.severities.insert(id.clone(), max_sev);
-                }
-            }
-
-            let winner =
-                crate::groups::fixed_group_target(&g.name, &live_members, input.base, max_sev, input.tags, input.pre)?;
-
-            for id in live_members {
+            let members: Vec<PackageId> = g.package_members().cloned().collect();
+            let winner = crate::groups::fixed_group_target(&g.name, &members, input.base, max_sev, input.pre)?;
+            for id in members {
+                out.severities.insert(id.clone(), max_sev);
                 if targets.get(&id) != Some(&winner) {
                     targets.insert(id.clone(), winner.clone());
                     out.reasons
@@ -422,12 +358,19 @@ pub fn solve_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Resul
     for (pkg, new_version) in out.targets.iter() {
         let src_sev = out.severities[pkg];
         for edge in input.graph.dependents_of(pkg) {
-            let cov = coverage(&edge.spec, new_version.version()).map_err(|source| GraphError::GrammarMismatch {
-                from: edge.from.clone(),
-                to: edge.to.clone(),
-                source,
-            })?;
-            let d = cascade_action(edge.kind, cov, src_sev, input.cfg);
+            let covers = |spec: &DepSpec| {
+                coverage(spec, new_version.version()).map_err(|source| GraphError::GrammarMismatch {
+                    from: edge.from.clone(),
+                    to: edge.to.clone(),
+                    source,
+                })
+            };
+            let d = cascade_action(
+                edge.kind,
+                covers(&published_spec(edge, input.base))?,
+                src_sev,
+                input.cfg,
+            );
 
             if d.rewrite || d.severity > Severity::None {
                 out.dependency_updates
@@ -436,7 +379,8 @@ pub fn solve_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Resul
                     .insert(edge.to.clone(), edge.kind);
             }
 
-            if d.rewrite {
+            // pnpm resolves a `workspace:` shorthand at publish, so only a written range is rewritten.
+            if covers(&edge.spec)? == Coverage::DoesNotCover {
                 match rewrite_edge(edge, new_version, input.cfg)? {
                     RewriteOutcome::Rewritten(to_spec) => {
                         let key = dependency_rewrite_key(edge);
@@ -532,14 +476,8 @@ fn bump_target<D: DependencyResolver>(
 ) -> Result<Version, GraphError> {
     // A fixed-group member's own bump is never visible: its target is always the group's aligned version.
     if let Some(group) = input.groups.fixed_group_of(id) {
-        let live: Vec<PackageId> = group
-            .package_members()
-            .filter(|member| input.base.contains_key(*member))
-            .cloned()
-            .collect();
-        if !live.is_empty() {
-            return crate::groups::fixed_group_target(&group.name, &live, input.base, sev, input.tags, input.pre);
-        }
+        let members: Vec<PackageId> = group.package_members().cloned().collect();
+        return crate::groups::fixed_group_target(&group.name, &members, input.base, sev, input.pre);
     }
 
     let base = input.base.get(id).cloned().ok_or_else(|| {
@@ -550,7 +488,13 @@ fn bump_target<D: DependencyResolver>(
     })?;
 
     // PreMode::Exit falls through to a plain `versioning.bump`, which strips a matching pre-release tag directly.
-    crate::groups::versioned_bump(id, &base, sev, input.pre)
+    crate::groups::versioned_bump(
+        id,
+        crate::groups::bump_base(id, &base, input.pre),
+        &base,
+        sev,
+        input.pre,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]

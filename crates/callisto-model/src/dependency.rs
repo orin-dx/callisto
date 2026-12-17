@@ -81,15 +81,28 @@ impl WorkspaceSpec {
     }
 
     pub fn range(&self) -> Option<&str> {
+        self.written_range()
+            .filter(|range| !matches!(*range, "" | "*" | "^" | "~"))
+    }
+
+    fn written_range(&self) -> Option<&str> {
         if self.relative_path().is_some() {
             return None;
         }
-        let range = if self.alias().is_some() {
-            self.suffix.rsplit_once('@').map(|(_, range)| range)?
-        } else {
-            self.suffix.as_str()
+        if self.alias().is_some() {
+            return self.suffix.rsplit_once('@').map(|(_, range)| range);
+        }
+        Some(self.suffix.as_str())
+    }
+
+    /// The range pnpm publishes for a shorthand: `*` pins `current`, `^` and `~` prefix it.
+    pub fn published(&self, current: &Version) -> Self {
+        let range = match self.written_range() {
+            Some("*") => current.render().to_string(),
+            Some(op @ ("^" | "~")) => format!("{op}{}", current.render()),
+            _ => return self.clone(),
         };
-        (!matches!(range, "" | "*" | "^" | "~")).then_some(range)
+        self.with_range(&range)
     }
 
     /// Coverage assumes the workspace target has already been resolved locally.

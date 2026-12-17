@@ -6,7 +6,7 @@ One registry: every diagnostic code is a numeric `E####`, across every crate (`c
 
 "Fix" is the code's `help(...)` text verbatim. "—" means the variant has no help text in the source.
 
-Retired codes, no longer emitted and never reused: E008, E042, E043, E047, E050, E053, E055, E187, E195, E199, E216, E217, E218, E248, E253, E254, E257, E258, E262, E282, E318, E339. E254 once covered every invalid `callisto.toml` value, under the name "unknown key"; an unknown key is E325, and each value condition now has its own code (E330 to E338). E318 refused `release-pr decide` in pre mode; a release PR now runs a whole pre cycle.
+Retired codes, no longer emitted and never reused: E008, E042, E043, E047, E050, E053, E055, E106, E187, E195, E199, E205, E206, E216, E217, E218, E248, E253, E254, E257, E258, E262, E282, E318, E339. E254 once covered every invalid `callisto.toml` value, under the name "unknown key"; an unknown key is E325, and each value condition now has its own code (E330 to E338). E318 refused `release-pr decide` in pre mode; a release PR now runs a whole pre cycle.
 
 ## callisto-model
 
@@ -175,7 +175,6 @@ Retired codes, no longer emitted and never reused: E008, E042, E043, E047, E050,
 | E103 | A bare name matches more than one package; the message lists their qualified ids | Write the qualified id instead of `<name>`, e.g. in a changeset `cargo/<name>: minor`. |
 | E104 | Dependency cycle detected among workspace packages | Refactor workspace dependencies to break the cyclic dependency chain. |
 | E105 | Version cascade failed to converge after its iteration limit | Check for oscillating peer or linked group dependencies. |
-| E106 | Fixed group's members have divergent on-disk versions | Align on-disk versions for all members of the fixed group. |
 | E107 | Group's members use incompatible version grammars | Use the same version grammar for every member of the group. |
 | E108 | Group lists a member not found in the workspace. A member is a package's name in that ecosystem, so a dual Cargo and npm package whose npm name is `@orin-dx/michi` is `npm/@orin-dx/michi`, not `npm/michi-node`; the message suggests the name when one package has it under another ecosystem or directory. | Remove the member from the group, or add its manifest to the workspace.<hint> |
 | E109 | Package is listed in more than one conflicting group | List the package in only one fixed or linked group. |
@@ -237,8 +236,6 @@ Retired codes, no longer emitted and never reused: E008, E042, E043, E047, E050,
 | E202 | `callisto init` cannot generate a release workflow for this workspace | omit --workflow and write .github/workflows/callisto-release.yml by hand |
 | E203 | Package declares platform targets and also ships `[[release.artifact]]` binaries; only one is allowed | Build the native addon and the release binaries from separate packages, or drop one of the two declarations. |
 | E204 | napi package needs exactly one napi `cdylib` crate matching its binary name, and none or more than one candidate exists | Set `napi.binaryName` in package.json to the `[lib] name` (or package name with `-` as `_`) of the one crate that builds the addon. |
-| E205 | Fixed group aligns on a tagged member that has no base version in the workspace | Ensure the tagged group member is still a live workspace package, or re-tag against a current member. |
-| E206 | Fixed group has no live members with a base version to align on | Ensure at least one member of the fixed group resolves to a workspace package. |
 | E207 | Computed bump for a package would move its version backwards | This indicates a corrupted alignment base (bad tag, pre.json, or group config); verify release state before retrying. |
 | E208 | A lockfile refresh command exited non-zero while applying the version plan | Run `<refresh_command>` to see the full failure, fix it, then re-run `callisto version`. |
 | E245 | `pre.json` records a bare name that now names several packages, and none was the only one when `pre.json` was added | In `pre.json` `initialVersions`, rename the `<key>` key to the qualified id of the package it was recorded for. |

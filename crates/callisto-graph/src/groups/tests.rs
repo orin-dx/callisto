@@ -83,9 +83,8 @@ fn pre_mutation_checks_calls_napi_drift_for_napi_groups() {
     let napi = NapiTargetsIndex::load(&groups, root, &graph).expect("load");
 
     let base: BTreeMap<PackageId, Version> = BTreeMap::new();
-    let tags = TagIndex::empty();
 
-    let outcome = pre_mutation_checks(&groups, &base, &tags, &napi, root).expect("pre_mutation_checks");
+    let outcome = pre_mutation_checks(&groups, &base, &TagIndex::empty(), &napi, root).expect("pre_mutation_checks");
 
     assert!(
         !outcome.diagnostics.is_empty(),
@@ -93,9 +92,9 @@ fn pre_mutation_checks_calls_napi_drift_for_napi_groups() {
     );
 }
 
-/// An untagged fixed group's alignment base must be the highest on-disk member version, not a hardcoded `0.0.0`.
+/// A fixed group's alignment base is the highest on-disk member version, not a hardcoded `0.0.0`.
 #[test]
-fn fixed_group_target_untagged_base_is_highest_ondisk_not_zero() {
+fn fixed_group_target_base_is_highest_ondisk_not_zero() {
     let pkg_core = PackageId::Bare("core".to_string());
     let pkg_app = PackageId::Bare("app".to_string());
     let group = GroupName("g".to_string());
@@ -105,14 +104,12 @@ fn fixed_group_target_untagged_base_is_highest_ondisk_not_zero() {
     base.insert(pkg_app.clone(), Version::semver(0, 5, 0));
 
     let live_members = vec![pkg_core.clone(), pkg_app.clone()];
-    let tags = TagIndex::empty();
-
-    let target = fixed_group_target(&group, &live_members, &base, Severity::Minor, &tags, None).expect("must compute");
+    let target = fixed_group_target(&group, &live_members, &base, Severity::Minor, None).expect("must compute");
 
     assert_eq!(
         target.render(),
         "1.1.0",
-        "untagged base must be the highest on-disk member version (1.0.0), not 0.0.0"
+        "the base must be the highest on-disk member version (1.0.0), not 0.0.0"
     );
 }
 
@@ -128,9 +125,7 @@ fn fixed_group_target_honors_pep440_grammar() {
         Version::parse("1.0.0", callisto_model::VersionGrammar::Pep440).unwrap(),
     );
     let live_members = vec![pkg.clone()];
-    let tags = TagIndex::empty();
-
-    let target = fixed_group_target(&group, &live_members, &base, Severity::Minor, &tags, None)
+    let target = fixed_group_target(&group, &live_members, &base, Severity::Minor, None)
         .expect("PEP 440 base must not error as NotSemVer");
 
     assert_eq!(target.render(), "1.1.0");
@@ -145,7 +140,6 @@ fn fixed_group_target_honors_pre_mode() {
     let mut base = BTreeMap::new();
     base.insert(pkg.clone(), Version::semver(1, 0, 0));
     let live_members = vec![pkg.clone()];
-    let tags = TagIndex::empty();
 
     let mut initial_versions = indexmap::IndexMap::new();
     initial_versions.insert("core".to_string(), Version::semver(1, 0, 0));
@@ -156,7 +150,7 @@ fn fixed_group_target_honors_pre_mode() {
         Vec::new(),
     );
 
-    let target = fixed_group_target(&group, &live_members, &base, Severity::Minor, &tags, Some(&pre))
+    let target = fixed_group_target(&group, &live_members, &base, Severity::Minor, Some(&pre))
         .expect("must compute a pre-release target");
 
     assert_eq!(
@@ -180,7 +174,7 @@ fn versioned_bump_in_pre_mode_never_lands_behind_the_live_version() {
     );
     let live = Version::parse("1.1.0-beta.0", callisto_model::VersionGrammar::SemVer).unwrap();
 
-    let next = versioned_bump(&pkg, &live, Severity::Patch, Some(&pre)).unwrap();
+    let next = versioned_bump(&pkg, &Version::semver(1, 0, 0), &live, Severity::Patch, Some(&pre)).unwrap();
 
     assert_eq!(next.render(), "1.1.0-beta.1");
 }

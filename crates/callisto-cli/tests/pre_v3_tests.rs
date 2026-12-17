@@ -205,7 +205,7 @@ fn a_new_note_with_an_archived_name_is_archived_under_a_free_name() {
     assert_eq!(manifest_version(root), "1.1.0-beta.1");
     add_changeset(root, "feature", "major");
     version(root);
-    assert_eq!(manifest_version(root), "2.0.0-beta.0");
+    assert_eq!(manifest_version(root), "2.0.0-beta.2");
     assert_eq!(
         markdown_in(&root.join(".changeset/pre")),
         ["feature-2.md", "feature-3.md", "feature.md"]
