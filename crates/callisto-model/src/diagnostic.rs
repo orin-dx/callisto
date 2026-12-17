@@ -148,8 +148,8 @@ pub enum DiagnosticCode {
     /// A `[[package]]` config rule, exact or glob, matched no packages after the workspace walk. Advisory rather than
     /// a hard error, since a monorepo-wide glob can legitimately match nothing on a partial checkout.
     PackageRuleMatchedNothing,
-    /// A `.changeset/*.md` file failed to parse -- malformed frontmatter, an invalid entry
-    /// line, or entries present with an empty summary. The file stays on disk unconsumed;
+    /// A `.changeset/*.md` file failed to parse -- malformed frontmatter or an invalid entry.
+    /// The file stays on disk unconsumed;
     /// `status` reports one of these per unparseable file instead of aborting.
     ChangesetParseFailed,
     /// `status --since <ref>` found files of a package changed since that ref, and no pending changeset names the

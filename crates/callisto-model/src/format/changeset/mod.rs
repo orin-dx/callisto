@@ -1,19 +1,12 @@
-mod frontmatter;
 #[cfg(test)]
 mod tests;
 
-use crate::{Severity, SeverityParseError};
-use frontmatter::{metadata_value, needs_quoting, parse_entry_line, LineError};
+use crate::Severity;
+use yaml_rust2::{Yaml, YamlLoader};
 
 /// The frontmatter key Changesets reserves for metadata; it names no package.
 const METADATA_KEY: &str = "_";
 
-/// One parsed `.changeset/*.md` file: a frontmatter block of
-/// `name: severity` entries, followed by a free-text summary.
-///
-/// Deliberately does not carry a filename or path — this crate is filesystem-free; a caller
-/// that reads files off disk attaches the filename itself for sort ordering and error
-/// context.
 use schemars::JsonSchema;
 
 /// One parsed `.changeset/*.md` file: a frontmatter block of
@@ -28,7 +21,7 @@ pub struct Changeset {
     pub summary: String,
 }
 
-/// One `"name": severity` frontmatter line, after quote resolution.
+/// One `"name": severity` frontmatter entry.
 ///
 /// `name` is the raw string as written in the changeset — resolving it to a `PackageId`
 /// (bare vs. `ecosystem/name`-prefixed) is a workspace-aware operation this crate cannot
@@ -42,71 +35,41 @@ pub struct Entry {
 #[derive(Debug, thiserror::Error, miette::Diagnostic, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ParseError {
-    /// The file does not open with a `---` delimiter on line 1 at all.
-    #[error("changeset does not start with a `---` frontmatter delimiter on line 1")]
-    #[diagnostic(
-        code(E040),
-        help("Add a `---` frontmatter delimiter on line 1 of the changeset file.")
-    )]
+    /// The file holds no `---` delimiter at all.
+    #[error("changeset has no `---` frontmatter delimiter")]
+    #[diagnostic(code(E040), help("Start the changeset file with a `---` frontmatter delimiter."))]
     MissingFrontmatterStart,
 
-    /// A `---` opened on line 1 but no matching closing `---` line was ever found.
-    #[error("frontmatter opened with `---` on line 1 but was never closed with a matching `---`")]
+    /// A `---` opened the frontmatter but no later line is `---`.
+    #[error("frontmatter opened with `---` but was never closed with a `---` line")]
     #[diagnostic(code(E041), help("Ensure frontmatter block closes with `---`."))]
     UnclosedFrontmatter,
 
-    /// A quoted name's opening `"` has no matching closing `"` on the same line.
-    #[error("line {line}: quoted name is never closed with a matching `\"`")]
-    #[diagnostic(code(E042))]
-    UnclosedQuotedName { line: usize },
+    /// The frontmatter is not YAML, or not a mapping.
+    #[error("line {line}: frontmatter is not a YAML mapping of package names to change types: {reason}")]
+    #[diagnostic(
+        code(E044),
+        help("Write each entry as `name: patch`, and quote a name that starts with `@`: `\"@scope/pkg\": minor`.")
+    )]
+    InvalidYaml { line: usize, reason: String },
 
-    /// The closing `"` of a quoted name is not immediately followed by the separator `:`.
-    #[error("line {line}: quoted name `{raw}` is followed by unexpected content before the `:` separator")]
-    #[diagnostic(code(E043))]
-    AmbiguousNameQuoting { line: usize, raw: String },
-
-    /// A bare (unquoted) line contains no `:` at all.
-    #[error("line {line}: no `:` separator found in {raw:?}")]
-    #[diagnostic(code(E044))]
-    MissingSeparator { line: usize, raw: String },
-
-    /// The name resolved to the empty string.
-    #[error("line {line}: package name is empty")]
+    /// A key is not a non-empty YAML string.
+    #[error("package name {found} is not a non-empty string")]
     #[diagnostic(code(E045))]
-    EmptyName { line: usize },
+    InvalidName { found: String },
 
-    /// The severity token is not one of `major | minor | patch | none` (case-insensitive).
-    #[error("line {line}: invalid severity for package {name:?}: {source}")]
+    /// The change type is not exactly one of `major | minor | patch | none`.
+    #[error("invalid change type {found} for package {name:?}: expected one of major, minor, patch, none (lowercase)")]
     #[diagnostic(code(E046))]
-    InvalidSeverity {
-        line: usize,
-        name: String,
-        #[source]
-        source: SeverityParseError,
-    },
-
-    /// The same (raw, pre-`PackageId`-resolution) name appears twice in one changeset's
-    /// frontmatter.
-    #[error("line {line}: package {name:?} is named more than once in this changeset's frontmatter (first on line {first_line})")]
-    #[diagnostic(code(E047))]
-    DuplicateEntry {
-        line: usize,
-        first_line: usize,
-        name: String,
-    },
+    InvalidSeverity { name: String, found: String },
 
     /// The reserved `_` key holds something other than a YAML mapping or list.
-    #[error("line {line}: `_` is reserved for changeset metadata and must hold a YAML mapping or list")]
+    #[error("`_` is reserved for changeset metadata and must hold a YAML mapping or list")]
     #[diagnostic(
         code(E344),
         help("Write metadata as a valid YAML mapping or list under `_:`; no package can be named `_`.")
     )]
-    InvalidMetadata { line: usize },
-
-    /// A changeset with one or more entries must have a non-empty summary.
-    #[error("changeset has entries but an empty or whitespace-only summary")]
-    #[diagnostic(code(E055), help("Add a non-empty summary after the closing `---` delimiter."))]
-    EmptySummary,
+    InvalidMetadata,
 }
 
 #[derive(Debug, thiserror::Error, miette::Diagnostic, Clone, PartialEq, Eq)]
@@ -132,82 +95,30 @@ pub enum WriteError {
     NameNotRepresentable { index: usize, name: String },
 }
 
-/// Parses one `.changeset/*.md` file's contents.
+/// Parses one `.changeset/*.md` file's contents as `@changesets/parse` does.
 ///
-/// Grammar: a `---`-delimited frontmatter block starting on line 1, each non-blank,
-/// non-comment line inside it shaped `<name>: <severity>`, followed by the file's remaining
-/// content as `summary` (trimmed). `#`-comment lines and blank lines inside the frontmatter
-/// block are skipped, as is the reserved `_` metadata value with its more deeply indented lines. CRLF line endings are
-/// normalized to LF before parsing.
+/// The frontmatter opens at the first `---` in the file and closes at the next line that is `---`; between them is a
+/// YAML mapping of package name to change type, where the reserved `_` key holds metadata and names no package. The
+/// rest of the file, trimmed, is the summary. CRLF and CR line endings read as LF.
 pub fn parse_changeset(source: &str) -> Result<Changeset, ParseError> {
-    let trimmed_bom = source.strip_prefix('\u{FEFF}').unwrap_or(source);
-    let normalized = lf_line_ends(trimmed_bom);
-    let lines: Vec<&str> = normalized.split('\n').collect();
-
-    if lines.first().map(|l| l.trim_end()) != Some("---") {
-        return Err(ParseError::MissingFrontmatterStart);
-    }
-
-    // Two passes: find the frontmatter boundaries first, so a missing closing delimiter reports
-    // `UnclosedFrontmatter` rather than a misleading parse error on the next non-entry line.
-    let closing_index = lines[1..].iter().position(|&l| l.trim_end() == "---").map(|i| i + 1);
-    let Some(closing_index) = closing_index else {
-        return Err(ParseError::UnclosedFrontmatter);
-    };
-
-    let mut entries: Vec<Entry> = Vec::new();
-    let mut first_seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
-
-    let frontmatter = &lines[1..closing_index];
-    let mut index = 0;
-    while let Some(&line) = frontmatter.get(index) {
-        let line_no = index + 2; // absolute, 1-indexed; line 1 was "---"
-        index += 1;
-        let entry = match metadata_value(line) {
-            Some(value) => {
-                // As in YAML, the value runs on through blank, comment and more deeply indented lines, and a block
-                // list may sit at the key's own indent.
-                let mut text = value.to_string();
-                while let Some(&next) = frontmatter.get(index).filter(|next| {
-                    is_blank_or_comment(next)
-                        || indent(next) > indent(line)
-                        || (indent(next) == indent(line) && is_list_item(next))
-                }) {
-                    text.push('\n');
-                    text.push_str(next);
-                    index += 1;
-                }
-                if !holds_collection(&text) {
-                    return Err(ParseError::InvalidMetadata { line: line_no });
-                }
-                None
-            }
-            None => match frontmatter_entry(line) {
-                Some(entry) => Some(entry.map_err(|e| promote_line_error(e, line_no))?),
-                None => continue,
-            },
-        };
-        let name = entry.as_ref().map_or(METADATA_KEY, |entry| entry.name.as_str());
-        if let Some(&first_line) = first_seen.get(name) {
-            return Err(ParseError::DuplicateEntry {
-                line: line_no,
-                first_line,
-                name: name.to_string(),
-            });
+    let text = lf_line_ends(source);
+    let open = text.find("---").ok_or(ParseError::MissingFrontmatterStart)?;
+    let after_open = &text[open + 3..];
+    let mut offset = 0;
+    let mut close = None;
+    for (index, line) in after_open.split('\n').enumerate() {
+        if index > 0 && line.trim() == "---" {
+            close = Some((offset, offset + line.len()));
+            break;
         }
-        first_seen.insert(name.to_string(), line_no);
-        entries.extend(entry);
+        offset += line.len() + 1;
     }
-
-    let summary = lines[closing_index + 1..].join("\n").trim().to_string();
-
-    // No entries and no summary is a valid empty changeset (the shape `@changesets/cli add
-    // --empty` writes) -- entries and an empty summary is still rejected below.
-    if !entries.is_empty() && summary.is_empty() {
-        return Err(ParseError::EmptySummary);
-    }
-
-    Ok(Changeset { entries, summary })
+    let (yaml_end, summary_start) = close.ok_or(ParseError::UnclosedFrontmatter)?;
+    let open_line = text[..open].matches('\n').count() + 1;
+    Ok(Changeset {
+        entries: entries(&after_open[..yaml_end], open_line)?,
+        summary: after_open[summary_start..].trim().to_string(),
+    })
 }
 
 /// CRLF and lone CR become LF, as the reader splits lines.
@@ -215,44 +126,61 @@ fn lf_line_ends(text: &str) -> String {
     text.replace("\r\n", "\n").replace('\r', "\n")
 }
 
-/// One frontmatter line as the reader sees it; `None` for a blank or `#`-comment line.
-fn frontmatter_entry(line: &str) -> Option<Result<Entry, LineError>> {
-    if is_blank_or_comment(line) {
-        return None;
+/// The entries of a frontmatter `yaml` whose first line is line `first_line` of the file.
+fn entries(yaml: &str, first_line: usize) -> Result<Vec<Entry>, ParseError> {
+    let invalid = |line: usize, reason: &str| ParseError::InvalidYaml {
+        line: first_line + line.saturating_sub(1),
+        reason: reason.to_string(),
+    };
+    let docs = YamlLoader::load_from_str(yaml).map_err(|e| invalid(e.marker().line(), e.info()))?;
+    let map = match docs.as_slice() {
+        [] | [Yaml::Null | Yaml::BadValue] => return Ok(Vec::new()),
+        [Yaml::Hash(map)] => map,
+        _ => return Err(invalid(1, "expected one mapping")),
+    };
+    let mut entries = Vec::with_capacity(map.len());
+    let mut names = std::collections::HashSet::with_capacity(map.len());
+    for (key, value) in map {
+        // Changesets reads a scalar key as its JavaScript string, so `42: patch` names package `42`.
+        let name = match key {
+            Yaml::String(text) | Yaml::Real(text) => text.clone(),
+            Yaml::Integer(number) => number.to_string(),
+            Yaml::Boolean(flag) => flag.to_string(),
+            _ => String::new(),
+        };
+        if name.is_empty() {
+            return Err(ParseError::InvalidName { found: describe(key) });
+        }
+        if !names.insert(name.clone()) {
+            return Err(invalid(1, &format!("package {name:?} is named twice")));
+        }
+        let name = name.as_str();
+        if name == METADATA_KEY {
+            if !matches!(value, Yaml::Hash(_) | Yaml::Array(_)) {
+                return Err(ParseError::InvalidMetadata);
+            }
+            continue;
+        }
+        let severity = Severity::ALL
+            .into_iter()
+            .find(|severity| value.as_str() == Some(&severity.to_string()))
+            .ok_or_else(|| ParseError::InvalidSeverity {
+                name: name.to_string(),
+                found: describe(value),
+            })?;
+        entries.push(Entry {
+            name: name.to_string(),
+            severity,
+        });
     }
-    Some(parse_entry_line(line))
+    Ok(entries)
 }
 
-fn is_blank_or_comment(line: &str) -> bool {
-    line.trim().is_empty() || line.trim_start().starts_with('#')
-}
-
-/// YAML indents with spaces only.
-fn indent(line: &str) -> usize {
-    line.len() - line.trim_start_matches(' ').len()
-}
-
-fn is_list_item(line: &str) -> bool {
-    let rest = line.trim_start_matches(' ').strip_prefix('-');
-    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace))
-}
-
-/// Whether `_`'s value is a mapping or a list, the only metadata `@changesets/parse` accepts.
-fn holds_collection(value: &str) -> bool {
-    matches!(
-        yaml_rust2::YamlLoader::load_from_str(value).as_deref(),
-        Ok([yaml_rust2::Yaml::Hash(_) | yaml_rust2::Yaml::Array(_)])
-    )
-}
-
-fn promote_line_error(err: LineError, line: usize) -> ParseError {
-    match err {
-        LineError::UnclosedQuotedName => ParseError::UnclosedQuotedName { line },
-        LineError::AmbiguousNameQuoting { raw } => ParseError::AmbiguousNameQuoting { line, raw },
-        LineError::MissingSeparator { raw } => ParseError::MissingSeparator { line, raw },
-        LineError::EmptyName => ParseError::EmptyName { line },
-        LineError::InvalidSeverity { name, source } => ParseError::InvalidSeverity { line, name, source },
-    }
+/// A YAML string quoted, any other value as YAML-rust shows it.
+fn describe(value: &Yaml) -> String {
+    value
+        .as_str()
+        .map_or_else(|| format!("{value:?}"), |text| format!("{text:?}"))
 }
 
 /// Serializes a [`Changeset`] back to `.changeset/*.md` bytes.
@@ -273,22 +201,24 @@ pub fn write_changeset(changeset: &Changeset) -> Result<String, WriteError> {
         if entry.name.is_empty() {
             return Err(WriteError::EmptyName { index });
         }
-        let line = if needs_quoting(&entry.name) {
-            format!("\"{}\": {}", entry.name, entry.severity)
-        } else {
-            format!("{}: {}", entry.name, entry.severity)
-        };
-        // No escapes and one entry per line; the reader rejects a repeated name.
-        let reads_back = !entry.name.contains(['"', '\r', '\n'])
+        // Bare only when it reads back as this name (`null` does not); the reader rejects a repeated name.
+        let bare = (!needs_quoting(&entry.name)).then(|| format!("{}: {}", entry.name, entry.severity));
+        let quoted = format!("\"{}\": {}", entry.name, entry.severity);
+        let representable = !entry.name.contains(['"', '\r', '\n'])
             && entry.name != METADATA_KEY
-            && written.insert(entry.name.as_str())
-            && frontmatter_entry(&line).and_then(Result::ok).as_ref() == Some(entry);
-        if !reads_back {
+            && written.insert(entry.name.as_str());
+        let line = representable
+            .then(|| {
+                let reads_back = |line: &String| entries(line, 1).is_ok_and(|read| read == [entry.clone()]);
+                bare.into_iter().chain([quoted]).find(reads_back)
+            })
+            .flatten();
+        let Some(line) = line else {
             return Err(WriteError::NameNotRepresentable {
                 index,
                 name: entry.name.clone(),
             });
-        }
+        };
         out.push_str(&line);
         out.push('\n');
     }
@@ -301,4 +231,38 @@ pub fn write_changeset(changeset: &Changeset) -> Result<String, WriteError> {
     }
     out.push('\n');
     Ok(out)
+}
+
+/// Quoted only when necessary on write. Conservative by construction — over-quoting is
+/// lossless, under-quoting corrupts output, so every character class that could make a bare
+/// scalar ambiguous or YAML-invalid triggers quoting.
+fn needs_quoting(name: &str) -> bool {
+    let Some(first) = name.chars().next() else {
+        return true; // empty name — write_changeset rejects this separately
+    };
+    matches!(
+        first,
+        '@' | '`'
+            | '"'
+            | '\''
+            | '&'
+            | '*'
+            | '!'
+            | '|'
+            | '>'
+            | '%'
+            | '#'
+            | '-'
+            | '?'
+            | ':'
+            | ','
+            | '['
+            | ']'
+            | '{'
+            | '}'
+    ) || first.is_whitespace()
+        // Boundary whitespace of any kind is quoted, never left to YAML's trimming.
+        || name.ends_with(char::is_whitespace)
+        || name.contains(':')
+        || name.contains('#')
 }
