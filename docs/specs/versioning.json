@@ -106,7 +106,7 @@
     },
     {
       "id": "VER-CAS-03",
-      "criterion": "With `peer-escalation = true` (default), a peer dependent whose spec no longer covers a minor or major bump of its dependency receives a major bump; a patch bump of the dependency cascades at `bump-severity`."
+      "criterion": "With `peer-escalation = true` (default `false`), a peer dependent whose spec no longer covers a minor or major bump of its dependency receives a major bump; a patch bump of the dependency cascades at `bump-severity`."
     },
     {
       "id": "VER-CAS-04",
@@ -114,7 +114,7 @@
     },
     {
       "id": "VER-CAS-05",
-      "criterion": "Coverage: an exact spec covers only the equal version, a bare Cargo version is a caret requirement, a caret requirement never covers a prerelease, a Cargo `workspace = true` spec is tested using the root `[workspace.dependencies]` spec, and an npm `workspace:` shorthand (`workspace:`, `workspace:*`, `workspace:^` or `workspace:~`) always covers. A pnpm `workspace:` explicit range or exact version is tested using npm SemVer rules; an alias uses the range after its final `@`, and a relative path binds only to the admitted npm member at that directory. A catalog or other untestable spec is treated as covering and never rewritten; a catalog spec emits a catalog-spec-not-rewritten warning."
+      "criterion": "Coverage: an exact spec covers only the equal version, a bare Cargo version is a caret requirement, a caret requirement never covers a prerelease, a Cargo `workspace = true` spec is tested using the root `[workspace.dependencies]` spec, and an npm `workspace:*`, `workspace:^` or `workspace:~` shorthand is tested as the exact, caret or tilde range on the dependency's current version, the range pnpm publishes; bare `workspace:` always covers. A pnpm `workspace:` explicit range or exact version is tested using npm SemVer rules; an alias uses the range after its final `@`, and a relative path binds only to the admitted npm member at that directory. A catalog or other untestable spec is treated as covering and never rewritten; a catalog spec emits a catalog-spec-not-rewritten warning."
     },
     {
       "id": "VER-CAS-06",
