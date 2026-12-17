@@ -4,7 +4,7 @@ description: 'Installs zizmor and actionlint for the tests that lint generated w
 runs:
   using: 'composite'
   steps:
-    - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+    - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
       with:
         tool: zizmor@1.30.0
     - name: Install actionlint

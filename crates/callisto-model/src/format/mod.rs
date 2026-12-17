@@ -1,7 +1,6 @@
 //! Byte-compatible reader/writer for `@changesets/cli`'s file formats.
 //!
-//! - The changeset markdown format: frontmatter parsing/writing, the quoted-vs-bare
-//!   name grammar, the empty-changeset validity rule.
+//! - The changeset markdown format: YAML frontmatter parsing and writing.
 //! - The `Versioning` trait and its implementations.
 //! - `pre.json`'s byte shape.
 
