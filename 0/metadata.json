@@ -1,0 +1,165 @@
+{
+  "cli_version": "0.14.2-nightly.202612150944.ce26f17de",
+  "checkpoint_id": "01MA2ZHV9TC8NZXY7FN4D5ZF9H",
+  "session_id": "d58474bb-d86a-4bc1-a0f7-dfd7661b6cbe",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-17T21:47:06.69822Z",
+  "branch": "wp-cli-docs-drift",
+  "checkpoints_count": 10,
+  "save_step_count": 1,
+  "files_touched": [],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "e24ada3b88bf",
+  "checkpoint_transcript_start": 41722,
+  "transcript_lines_at_start": 41722,
+  "compact_transcript_start": 3192,
+  "token_usage": {
+    "input_tokens": 116,
+    "cache_creation_tokens": 548478,
+    "cache_read_tokens": 14644410,
+    "output_tokens": 22468,
+    "api_call_count": 58,
+    "subagent_tokens": {
+      "input_tokens": 192,
+      "cache_creation_tokens": 207578,
+      "cache_read_tokens": 8029371,
+      "output_tokens": 37459,
+      "api_call_count": 95
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 5672,
+    "cache_creation_tokens": 24166662,
+    "cache_read_tokens": 1184748522,
+    "output_tokens": 1561466,
+    "api_call_count": 2565,
+    "subagent_tokens": {
+      "input_tokens": 14322,
+      "cache_creation_tokens": 35311312,
+      "cache_read_tokens": 667426046,
+      "output_tokens": 3833184,
+      "api_call_count": 7360
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 1404,
+    "layers": {
+      "betterleaks": 22,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 39,
+      "credentialed_uri": 14,
+      "entropy": 1339,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "prompt-skill-claude-code-send-to-project-2026-12-01T19:10:17.995915Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "send-to-project"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "ef06b2d0e408",
+      "timestamp": "2026-12-01T19:10:17.995915Z",
+      "native": {
+        "command": "/send-to-project"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/send-to-project",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_013RwkJ5d5DCzi9x94XgANdc",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "workflow-authoring"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "27f89c4611ae",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 27709,
+        "end": 27710,
+        "entry_ids": [
+          "b4448200-86cf-4a93-a5ee-22728fd88efd"
+        ],
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: workflow-authoring",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 595
+  },
+  "summary": {
+    "intent": "Unblock the callisto 0.23.0 release by switching the macOS release build to an Intel runner, then advance the wave 2 Changesets-compatibility PRs and start wave 3 deletion/trim work, including resolving merge conflicts between PRs.",
+    "outcome": "PR #710 (macOS release on macos-15-intel) was verified via a manual Preflight run and merged, and 0.23.0 was published (GitHub release, four tags, crates.io). Wave 2 PRs #711-#713 were opened; #711 merged first, and conflicts in #712 and #713 were resolved, gated and pushed, both now mergeable. Two wave 3 lanes (Model, CLI/docs) were launched and are still running.",
+    "learnings": {
+      "repo": [
+        "Release Preflight only runs on pushes to main or manual dispatch, so it does not run on PRs; PR CI checks do not build release artifacts, so runner changes must be proven by dispatching Preflight on the branch.",
+        "The release build job cross-compiles both aarch64 and x86_64 Apple targets in one cargo build and never runs the binaries, so host architecture (Intel vs arm64) doesn't matter.",
+        "The full local gate is `just pre-push && just doc-check && just test`; commits are signed and PRs are linked to trails (e.g. #490, #511).",
+        "Entire Gates can fail with 0 open findings when it is merely waiting on user approval.",
+        "Merge conflicts between wave 2 PRs arise in `release_verify_real.rs` (both sides add tests at the same spot) and the retired-error-codes list in `docs/errors.md`; resolution is to keep both/union the lists.",
+        "The test `completions_offer_no_help_subcommand_at_any_depth` can trigger nextest 'leaked handles' failures when two gates run concurrently; re-running tests alone passes."
+      ],
+      "code": [
+        {
+          "path": "docs/errors.md",
+          "finding": "Hand-maintained retired error codes list is a recurring conflict point across PRs; plan is to generate its help text from code."
+        },
+        {
+          "path": "release_verify_real.rs",
+          "finding": "Test file where parallel PRs append real-Changesets tests at the same location, causing add/add style conflicts."
+        }
+      ],
+      "workflow": [
+        "Verify CI claims by inspecting actual job results (toolchain, runner image, targets built) rather than assuming a green check proves the change.",
+        "Run background waits for CI/release runs and read the actual output before reporting status.",
+        "Avoid running multiple heavy gates concurrently to reduce flaky handle-leak failures; re-run the failing step alone and only push when exit 0.",
+        "Hold dependent wave 3 lanes until the PRs touching the same files merge to avoid further conflicts."
+      ]
+    },
+    "friction": [
+      "Release was blocked by macos-latest (arm64) runner capacity, requiring a runner change to Intel.",
+      "Release Preflight did not run on PR #710, so the Intel build was initially unproven and required a manual dispatch.",
+      "Entire Gates showed failed on #710 with no findings, awaiting user approval.",
+      "Merge order caused #712 and #713 to conflict after #711 merged first, despite the earlier plan to merge #711 last.",
+      "Concurrent gates caused a nextest handle-leak flake on #713's first gate run.",
+      "A stray garbled user message ('saddasfky tad') and an interrupted request interrupted the flow."
+    ],
+    "open_items": [
+      "Revert the macOS release runner from macos-15-intel back to macos-latest once arm64 capacity recovers (GitHub is retiring Intel runners).",
+      "Have `init` translate a Changesets `linked` key into a linked group.",
+      "Wave 3 Graph lane (remove unused maps/helpers, duplicate tag templates), deletion of `DepSpec::Workspace`, and generating `docs/errors.md` from code are held until #712 and #713 merge.",
+      "Wave 3 Model lane (ARCH-3/4/5, RELE-6) and CLI/docs lane (UXDX-5/12/13, ARCH-15) are still running and unreported.",
+      "Entire review/approval on #711-#713 still pending; CI is re-running on #712 and #713 after pushes."
+    ]
+  }
+}

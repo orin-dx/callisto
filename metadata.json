@@ -1,0 +1,46 @@
+{
+  "cli_version": "0.14.2-nightly.202612150944.ce26f17de",
+  "checkpoint_id": "01MA2ZHV9TC8NZXY7FN4D5ZF9H",
+  "strategy": "manual-commit",
+  "branch": "wp-cli-docs-drift",
+  "checkpoints_count": 10,
+  "files_touched": null,
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 116,
+    "cache_creation_tokens": 548478,
+    "cache_read_tokens": 14644410,
+    "output_tokens": 22468,
+    "api_call_count": 58,
+    "subagent_tokens": {
+      "input_tokens": 192,
+      "cache_creation_tokens": 207578,
+      "cache_read_tokens": 8029371,
+      "output_tokens": 37459,
+      "api_call_count": 95
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 1404,
+    "layers": {
+      "betterleaks": 22,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 39,
+      "credentialed_uri": 14,
+      "entropy": 1339,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
