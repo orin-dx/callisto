@@ -1,0 +1,182 @@
+{
+  "cli_version": "0.14.2-nightly.202612150944.ce26f17de",
+  "checkpoint_id": "01MA35ABE4JFEYXS4D5PR7K036",
+  "session_id": "d58474bb-d86a-4bc1-a0f7-dfd7661b6cbe",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-17T23:27:54.133275Z",
+  "branch": "worktree-wp-fix-cascade-test-after-712-713",
+  "checkpoints_count": 2,
+  "save_step_count": 1,
+  "files_touched": [
+    "crates/callisto-graph/src/cascade/tests.rs"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "53856b7622a3",
+  "checkpoint_transcript_start": 42854,
+  "transcript_lines_at_start": 42854,
+  "compact_transcript_start": 3275,
+  "token_usage": {
+    "input_tokens": 10,
+    "cache_creation_tokens": 7677,
+    "cache_read_tokens": 1510853,
+    "output_tokens": 2206,
+    "api_call_count": 5,
+    "subagent_tokens": {
+      "input_tokens": 6,
+      "cache_creation_tokens": 1771,
+      "cache_read_tokens": 618980,
+      "output_tokens": 2441,
+      "api_call_count": 3
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 5682,
+    "cache_creation_tokens": 24174339,
+    "cache_read_tokens": 1186259375,
+    "output_tokens": 1563672,
+    "api_call_count": 2570,
+    "subagent_tokens": {
+      "input_tokens": 14418,
+      "cache_creation_tokens": 35378405,
+      "cache_read_tokens": 675789905,
+      "output_tokens": 3858090,
+      "api_call_count": 7408
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 1423,
+    "layers": {
+      "betterleaks": 22,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 39,
+      "credentialed_uri": 14,
+      "entropy": 1358,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "prompt-skill-claude-code-send-to-project-2026-12-01T19:10:17.995915Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "send-to-project"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "ef06b2d0e408",
+      "timestamp": "2026-12-01T19:10:17.995915Z",
+      "native": {
+        "command": "/send-to-project"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/send-to-project",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_013RwkJ5d5DCzi9x94XgANdc",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "workflow-authoring"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "27f89c4611ae",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 27709,
+        "end": 27710,
+        "entry_ids": [
+          "b4448200-86cf-4a93-a5ee-22728fd88efd"
+        ],
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: workflow-authoring",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 597
+  },
+  "summary": {
+    "intent": "Land wave 3 batch 1 of a Callisto cleanup effort: delete dead generality in the model crate (unsupported ecosystems, non_exhaustive enums, trust profile, unused operation states) and fix CLI flag visibility and docs drift, with one branch and PR per lane.",
+    "outcome": "Both lanes were pushed with gates passing (just pre-push, doc-check, test; exit 0; signatures valid) and opened as PR #715 (model deletions, -845/+192) and PR #716 (CLI/docs drift, +8/-8). Merge order was established: #713 before #715, since they conflict in docs/errors.md; #716 conflicts with nothing.",
+    "learnings": {
+      "repo": [
+        "Callisto uses one branch per lane, each linked to a trail, with a PR per branch; changesets live in .changeset/*.md and breaking changes get a **Breaking:** paragraph.",
+        "Local gate is `just pre-push && just doc-check && just test`; `just ci` additionally runs coverage, zizmor and workflow-contracts and was not run. Several checks only run in CI (actionlint, machete, features-boundary, check-api, per-crate coverage, MSRV, macOS tests, etc.).",
+        "ReleaseIntentV1 SCHEMA_VERSION history is doc-commented; removing a field (trustProfile) bumps the schema (6 to 7), and older plans are refused with E215.",
+        "Retired error codes are listed in docs/errors.md (E284 was added), which is why parallel PRs conflict there; docs/specs/*.json (cli.json, workspace.json) track CLI and workspace specs.",
+        "Hidden CLI flags --emit-decision/--emit-preview are still passed by .github/actions/callisto-action/scripts/create-or-update-release-pr.sh:101, so they were hidden rather than deleted.",
+        "VCS code now lives in crates/callisto-model/src/vcs/ (mod.rs, access.rs, checkpoint.rs) rather than the deleted callisto-vcs crate; the version checkpoint ref is refs/worktree/callisto/checkpoint/version.",
+        "#[non_exhaustive] on DiagnosticCode did not affect JSON consumers, so it was removed along with 38 other internal enums; removing it makes some wildcard match arms unreachable."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-cli/src/cli.rs",
+          "finding": "Added `hide = true` to --emit-decision and --emit-preview so they disappear from `version --help` but still parse."
+        },
+        {
+          "path": ".github/actions/callisto-action/scripts/create-or-update-release-pr.sh",
+          "line": 101,
+          "end_line": 101,
+          "finding": "Release PR script passes --emit-decision/--emit-preview, which is why those flags must remain."
+        },
+        {
+          "path": "crates/callisto-model/src/vcs/checkpoint.rs",
+          "finding": "VERSION_CHECKPOINT defines the authoritative checkpoint ref name used to correct docs."
+        },
+        {
+          "path": "crates/callisto-graph/src/groups.rs",
+          "finding": "Sole remaining caller of versioning_for(), which still returns Option; can be simplified along with BumpError::UnsupportedGrammar."
+        },
+        {
+          "path": "crates/callisto-model/src/dependency.rs",
+          "finding": "Still has 4 #[non_exhaustive] attributes, out of scope for this lane and tied to DepSpec::Workspace deletion."
+        }
+      ],
+      "workflow": [
+        "Parallel lanes should be checked pairwise for merge conflicts against each other and open PRs before opening PRs, then sequenced by conflict points.",
+        "Following the compiler after deleting a type reveals further dead code (match arms, Option wrappers, error variants) that can be removed in the same change.",
+        "Verify behavior against the built binary (e.g. the E317 vs E102 change, help output) rather than only through tests.",
+        "Background PR-opening commands report completion later via task notifications; read the output file to get the PR number."
+      ]
+    },
+    "friction": [
+      "Reported ADR 5 stale paths were in the Decision section rather than Enforcement as the report said, so the lane had to locate them itself.",
+      "#715 and #713 conflict in the retired-codes list in docs/errors.md, forcing sequential merging and a later rebase.",
+      "E317 help text for an unsupported prefix like `go/foo` suggests `cargo/go/foo`, `npm/go/foo`, `pypi/go/foo`, which is accurate but clumsy.",
+      "The CLI/docs PR was still opening in the background when the first summary was written, so its number was reported later."
+    ],
+    "open_items": [
+      "Simplify versioning_for() to return its value directly and delete BumpError::UnsupportedGrammar (in groups.rs, touched by #713; deferred to the held graph batch).",
+      "Remove the 4 remaining #[non_exhaustive] attributes in dependency.rs along with DepSpec::Workspace deletion in the Graph lane.",
+      "Generate docs/errors.md from code (planned in the held graph batch).",
+      "After #713 merges, update #715 to resolve the docs/errors.md retired-codes conflict.",
+      "Decide whether docs/stability.md should name the now-hidden `version --emit-decision/--emit-preview` flags.",
+      "Consider a variant-specific message or new error code for E317 help on unsupported ecosystem prefixes.",
+      "`just ci` (coverage, zizmor, workflow-contracts) was not run for either lane."
+    ]
+  }
+}
