@@ -225,13 +225,13 @@ pub struct VersionArgs {
     /// re-derivation of cascade or group policy happens at that boundary,
     /// only confirmation that the committed diff matches exactly what this
     /// command already decided, once, here.
-    #[arg(long, value_name = "PATH")]
+    #[arg(long, value_name = "PATH", hide = true)]
     pub emit_decision: Option<std::path::PathBuf>,
     /// Writes the facts a release PR body is built from -- packages, merged
     /// changes and findings -- to the given path, so `compose-pr-body
     /// --preview` can render them after this command has consumed the
     /// changesets they came from. A relative path is relative to `--cwd`.
-    #[arg(long, value_name = "PATH")]
+    #[arg(long, value_name = "PATH", hide = true)]
     pub emit_preview: Option<std::path::PathBuf>,
 }
 
