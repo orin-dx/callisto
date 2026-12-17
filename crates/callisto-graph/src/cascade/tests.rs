@@ -1952,7 +1952,6 @@ fn workspace_shorthand_cascades_when_the_new_version_leaves_its_published_range(
         reasons: &BTreeMap::new(),
         base: &base,
         pre: None,
-        tags: &TagIndex::empty(),
         identity: &IdentityIndex::default(),
     })
     .unwrap();
