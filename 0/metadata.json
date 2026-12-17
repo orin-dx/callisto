@@ -1,0 +1,156 @@
+{
+  "cli_version": "0.14.2-nightly.202612150944.ce26f17de",
+  "checkpoint_id": "01MA147WBR3P9SKEV3MX8A7RJD",
+  "session_id": "d58474bb-d86a-4bc1-a0f7-dfd7661b6cbe",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-17T04:30:32.391113Z",
+  "branch": "worktree-wp-release-macos-intel-runner",
+  "checkpoints_count": 5,
+  "save_step_count": 1,
+  "files_touched": [
+    ".github/workflows/callisto-release-preflight.yml",
+    ".github/workflows/callisto-release.yml"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "a011c4b7f3d8",
+  "checkpoint_transcript_start": 41388,
+  "transcript_lines_at_start": 41388,
+  "compact_transcript_start": 3160,
+  "token_usage": {
+    "input_tokens": 48,
+    "cache_creation_tokens": 14300,
+    "cache_read_tokens": 5154571,
+    "output_tokens": 7077,
+    "api_call_count": 24
+  },
+  "session_token_usage": {
+    "input_tokens": 5556,
+    "cache_creation_tokens": 23618184,
+    "cache_read_tokens": 1170104112,
+    "output_tokens": 1538998,
+    "api_call_count": 2507,
+    "subagent_tokens": {
+      "input_tokens": 14130,
+      "cache_creation_tokens": 35103734,
+      "cache_read_tokens": 659396675,
+      "output_tokens": 3795725,
+      "api_call_count": 7265
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 1359,
+    "layers": {
+      "betterleaks": 22,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 39,
+      "credentialed_uri": 14,
+      "entropy": 1294,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "prompt-skill-claude-code-send-to-project-2026-12-01T19:10:17.995915Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "send-to-project"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "ef06b2d0e408",
+      "timestamp": "2026-12-01T19:10:17.995915Z",
+      "native": {
+        "command": "/send-to-project"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/send-to-project",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_013RwkJ5d5DCzi9x94XgANdc",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "workflow-authoring"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "27f89c4611ae",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 27709,
+        "end": 27710,
+        "entry_ids": [
+          "b4448200-86cf-4a93-a5ee-22728fd88efd"
+        ],
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: workflow-authoring",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 585
+  },
+  "summary": {
+    "intent": "Get PR #707 (actionlint installed from GitHub releases instead of Docker Hub) green and merged so the Release workflow can publish callisto 0.23.0.",
+    "outcome": "PR #707 passed CI and was merged, fixing CI on main, but the Release run failed three times because GitHub had no macOS arm64 runner for the build job. Nothing was published and 0.22.0 is still the latest release. The user was left to choose between waiting and re-running, or building macOS on an Intel runner.",
+    "learnings": {
+      "repo": [
+        "Workflow files must reference local composite actions as `$/.github/actions/...`, not `./.github/actions/...`. CI's zizmor 1.30.0 rejects the `./` form, and zizmor 1.29.0 does not flag it.",
+        "The Release workflow runs on pushes to main. It checks CI on the new main commit, then uses `callisto release pending` to find the unfinished release and publish it (here 0.23.0 from release commit 6e77bc172).",
+        "The release build job has a 15-minute timeout and uses `runner: macos-latest`. It produces both Apple targets (aarch64 and x86_64) in one build, and publishing depends on it. If it is cancelled, attest, publish and the release PR update are skipped.",
+        "Release Preflight has the same macOS runner setting, so any runner change must be made in both callisto-release.yml and callisto-release-preflight.yml.",
+        "The 'Entire Gates' check shows `skipping` while waiting for user approval. This is a gate state, not a failure, but it makes `gh pr checks --watch` style waits exit 1.",
+        "Wave 2 branches (frontmatter YAML, `workspace:` cascade, groups and prerelease) are pushed. Their PRs are to be opened through Entire after the release publishes."
+      ],
+      "code": [
+        {
+          "path": ".github/workflows/callisto-release.yml",
+          "finding": "The build matrix job pins the macOS runner to `macos-latest` with a 15-minute timeout. A runner that is never acquired is cancelled at the timeout and skips downstream publish jobs."
+        },
+        {
+          "path": ".github/workflows/callisto-release-preflight.yml",
+          "finding": "Preflight mirrors the release build's macOS runner choice, so it needs the same change if the release build moves to `macos-15-intel`."
+        }
+      ],
+      "workflow": [
+        "Run local linters at the same versions CI uses. Running zizmor 1.29.0 locally missed a failure that CI's 1.30.0 caught.",
+        "Re-run only the failed jobs with `gh run rerun <id> --failed`. Finished builds are reused.",
+        "Read the actual run output and the cancellation annotation before diagnosing. 'The job was not acquired by Runner of type hosted' with a macOS arm64 capacity notice indicates infrastructure capacity, not a code failure.",
+        "Stop retrying after repeated identical infrastructure failures and present the options to the user instead of changing the release build under pressure."
+      ]
+    },
+    "friction": [
+      "The first CI failure on #707 came from the zizmor version mismatch between local and CI.",
+      "The Release run failed three times in about an hour because GitHub had no macOS arm64 runner capacity, which blocked publishing 0.23.0.",
+      "The 'Entire Gates' check showing `skipping` made the wait command exit 1, so the gate state could be mistaken for a failed check."
+    ],
+    "open_items": [
+      "Publish 0.23.0: wait and run `gh run rerun 49908819624 --failed`, or open a PR switching macOS builds to `macos-15-intel` in both the release and preflight workflows. The assistant recommended waiting.",
+      "If the Intel runner route is taken, revert it later, because GitHub is retiring Intel runners.",
+      "Verify that 0.23.0 is actually published (tags, crates, GitHub release) once the release succeeds.",
+      "Open the Wave 2 PRs through Entire after the release has published."
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "cli_version": "0.14.2-nightly.202612150944.ce26f17de",
+  "checkpoint_id": "01MA147WBR3P9SKEV3MX8A7RJD",
+  "strategy": "manual-commit",
+  "branch": "worktree-wp-release-macos-intel-runner",
+  "checkpoints_count": 5,
+  "files_touched": [
+    ".github/workflows/callisto-release-preflight.yml",
+    ".github/workflows/callisto-release.yml"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 48,
+    "cache_creation_tokens": 14300,
+    "cache_read_tokens": 5154571,
+    "output_tokens": 7077,
+    "api_call_count": 24
+  },
+  "redaction": {
+    "replacements": 1359,
+    "layers": {
+      "betterleaks": 22,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 39,
+      "credentialed_uri": 14,
+      "entropy": 1294,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
