@@ -858,12 +858,16 @@ impl Changesets {
         Self { bin, major }
     }
 
-    fn run(&self, root: &Path, args: &[&str]) {
-        let output = std::process::Command::new(&self.bin)
+    fn output(&self, root: &Path, args: &[&str]) -> Output {
+        std::process::Command::new(&self.bin)
             .args(args)
             .current_dir(root)
             .output()
-            .expect("changeset must be runnable");
+            .expect("changeset must be runnable")
+    }
+
+    fn run(&self, root: &Path, args: &[&str]) {
+        let output = self.output(root, args);
         assert!(
             output.status.success(),
             "changeset {}.x {args:?} failed: {}{}",
@@ -927,7 +931,9 @@ fn npm_workspace(packages: &[(&str, &str, Option<&str>)]) -> tempfile::TempDir {
         if let Some(dependency) = dependency {
             manifest["dependencies"][*dependency] = serde_json::json!("^1.0.0");
         }
-        let directory = root.join("packages").join(package);
+        let directory = root
+            .join("packages")
+            .join(package.trim_start_matches('@').replace('/', "-"));
         fs::create_dir_all(&directory).unwrap();
         write_json(&directory.join("package.json"), &manifest);
     }
@@ -1210,6 +1216,57 @@ fn notes_with_reserved_metadata_bump_as_changesets_does() {
     let real = manifest_versions(root);
     assert_eq!(real["alpha"], "1.1.0", "changeset 3.x must read past the metadata");
     assert_eq!(planned, real, "callisto's plan differs from changeset 3.x");
+}
+
+/// Hand-written notes in shapes YAML allows bump as changeset 3.x bumps them, and the shapes it refuses fail in both.
+#[test]
+#[ignore = "needs the real changeset CLI; run via `just test-real-tools`"]
+fn hand_written_notes_parse_as_changesets_yaml() {
+    let [changesets, _] = Changesets::pinned();
+    let dir = npm_workspace(&[
+        ("@scope/x", "1.0.0", None),
+        ("v", "1.0.0", None),
+        ("w", "1.0.0", None),
+        ("y", "1.0.0", None),
+        ("z", "1.0.0", None),
+    ]);
+    let root = dir.path();
+    changesets.init(root, &[]);
+    for (id, source) in [
+        ("single-quoted", "---\n'@scope/x': minor\n---\n\nsingle-quoted\n"),
+        ("comment", "---\ny: patch # why\n---\n\ncomment\n"),
+        ("quoted-severity", "---\nz: \"minor\"\n---\n\nquoted severity\n"),
+        ("flow", "---\n{ w: patch, \"@scope/x\": patch }\n---\n\nflow\n"),
+        ("leading-blank", "\n---\nv: major\n---\n\nleading blank\n"),
+        ("no-summary", "---\nw: minor\n---\n"),
+    ] {
+        fs::write(root.join(format!(".changeset/{id}.md")), source).unwrap();
+    }
+    commit(root, "changesets");
+    let init = callisto(root, &["init", "--yes"]);
+    assert!(init.status.success(), "init failed: {}", stderr_of(&init));
+    commit(root, "callisto");
+
+    let planned = callisto_planned_versions(root);
+    changesets.run(root, &["version"]);
+    let real = manifest_versions(root);
+    assert_eq!(
+        real["@scope/x"], "1.1.0",
+        "changeset 3.x must read the single-quoted name"
+    );
+    assert_eq!(planned, real, "callisto's plan differs from changeset 3.x");
+
+    for source in [
+        "---\n@scope/x: minor\n---\n\nunquoted\n",
+        "---\ny: Patch\n---\n\nuppercase\n",
+    ] {
+        let refused = copy_workspace(root);
+        fs::write(refused.path().join(".changeset/refused.md"), source).unwrap();
+        let real = changesets.output(refused.path(), &["version"]);
+        assert!(!real.status.success(), "changeset 3.x must refuse {source:?}");
+        let planned = callisto(refused.path(), &["version", "--dry-run"]);
+        assert!(!planned.status.success(), "callisto must refuse {source:?}");
+    }
 }
 
 // ------------------------------------------------------------- yarn and bun

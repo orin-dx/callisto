@@ -6,7 +6,7 @@ One registry: every diagnostic code is a numeric `E####`, across every crate (`c
 
 "Fix" is the code's `help(...)` text verbatim. "—" means the variant has no help text in the source.
 
-Retired codes, no longer emitted and never reused: E008, E050, E053, E106, E187, E195, E199, E205, E206, E216, E217, E218, E248, E253, E254, E257, E258, E262, E282, E318, E339. E254 once covered every invalid `callisto.toml` value, under the name "unknown key"; an unknown key is E325, and each value condition now has its own code (E330 to E338). E318 refused `release-pr decide` in pre mode; a release PR now runs a whole pre cycle.
+Retired codes, no longer emitted and never reused: E008, E042, E043, E047, E050, E053, E055, E106, E187, E195, E199, E205, E206, E216, E217, E218, E248, E253, E254, E257, E258, E262, E282, E318, E339. E254 once covered every invalid `callisto.toml` value, under the name "unknown key"; an unknown key is E325, and each value condition now has its own code (E330 to E338). E318 refused `release-pr decide` in pre mode; a release PR now runs a whole pre cycle.
 
 ## callisto-model
 
@@ -86,16 +86,12 @@ Retired codes, no longer emitted and never reused: E008, E050, E053, E106, E187,
 | E037 | Bump requires a PEP 440 version; `<raw>` was parsed as <grammar> | — |
 | E038 | Internal error computing bumped version `<raw>`: <message> | — |
 | E039 | Version component overflow while bumping `<raw>` | — |
-| E040 | Changeset does not start with a `---` frontmatter delimiter on line 1 | Add a `---` frontmatter delimiter on line 1 of the changeset file. |
-| E041 | Frontmatter opened with `---` on line 1 but was never closed with a matching `---` | Ensure frontmatter block closes with `---`. |
-| E042 | Line <line>: quoted name is never closed with a matching `"` | — |
-| E043 | Line <line>: quoted name `<raw>` is followed by unexpected content before the `:` separator | — |
-| E044 | Line <line>: no `:` separator found in <raw> | — |
-| E045 | Line <line>: package name is empty | — |
-| E046 | Line <line>: invalid severity for package <name>: <source> | — |
-| E047 | Line <line>: package <name> is named more than once in this changeset's frontmatter (first on line <first_line>) | — |
-| E344 | Line <line>: `_` is reserved for changeset metadata and must hold a YAML mapping or list | Write metadata as a valid YAML mapping or list under `_:`; no package can be named `_`. |
-| E055 | Changeset has entries but an empty or whitespace-only summary | Add a non-empty summary after the closing `---` delimiter. |
+| E040 | Changeset has no `---` frontmatter delimiter | Start the changeset file with a `---` frontmatter delimiter. |
+| E041 | Frontmatter opened with `---` but was never closed with a `---` line | Ensure frontmatter block closes with `---`. |
+| E044 | Line <line>: frontmatter is not a YAML mapping of package names to change types: <reason> | Write each entry as `name: patch`, and quote a name that starts with `@`: `"@scope/pkg": minor`. |
+| E045 | Package name <found> is not a non-empty string | — |
+| E046 | Invalid change type <found> for package <name>: expected one of major, minor, patch, none (lowercase) | — |
+| E344 | `_` is reserved for changeset metadata and must hold a YAML mapping or list | Write metadata as a valid YAML mapping or list under `_:`; no package can be named `_`. |
 | E056 | Cannot write changeset: entries present but summary is empty or whitespace-only | Provide a non-empty summary describing the change. |
 | E057 | Entry <index> has an empty package name | — |
 | E268 | Entry <index> name <name> cannot be written so it reads back unchanged: a changeset name cannot contain `"`, a carriage return or a line feed, be `_`, or repeat another entry | Rename the package so its name has no `"`, carriage return or line feed and is not `_`, and name each package once. |

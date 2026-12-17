@@ -28,29 +28,29 @@
   "acceptance_criteria": [
     {
       "id": "VER-CS-01",
-      "criterion": "A changeset is a Markdown file whose line 1 is `---`, followed by one `name: severity` entry per line, a closing `---` line and a free-text summary; blank lines and lines starting with `#` inside the frontmatter are ignored. The reserved `_` key (bare or quoted) holds Changesets metadata: its value, running on through blank, comment and more deeply space-indented lines and list items at the key's own indent, is read as YAML, must be a mapping or a list, is not a package and changes no bump, and an archived note keeps it byte for byte. Severities are `major`, `minor`, `patch` and `none` (ordered none < patch < minor < major), read case-insensitively and written lowercase."
+      "criterion": "A changeset is a Markdown file read as `@changesets/parse` reads it: the frontmatter opens at the first `---` in the file and closes at the next line that is `---` (surrounding whitespace allowed), and the rest of the file is the free-text summary. The frontmatter is YAML: a mapping of package name to severity, in block or flow style, with comments, single- or double-quoted names and quoted severities; a number or boolean name reads as its text (`42: patch` names package `42`). The reserved `_` key (bare or quoted) holds Changesets metadata: its value must be a mapping or a list, is not a package and changes no bump, and an archived note keeps it byte for byte. Severities are exactly `major`, `minor`, `patch` and `none` (ordered none < patch < minor < major), case-sensitive, and written lowercase."
     },
     {
       "id": "VER-CS-02",
-      "criterion": "A package name may be double-quoted, and a quoted name may contain `:` (`\"maven/org.example:foo-core\": major` parses as that name with severity major); an unquoted name is split at its last `:`."
+      "criterion": "A name may contain `:` (`\"maven/org.example:foo-core\": major` and `maven/org.example:foo-core: major` both parse as that name with severity major); a name starting with `@` must be quoted, as YAML reserves `@`."
     },
     {
       "id": "VER-CS-03",
-      "criterion": "A leading UTF-8 BOM is ignored, CRLF and CR line endings parse the same as LF, the summary is trimmed of surrounding whitespace, and a changeset with a summary but no entries is valid."
+      "criterion": "A leading UTF-8 BOM is ignored, CRLF and CR line endings parse the same as LF, the summary is trimmed of surrounding whitespace and may be empty, and a changeset with a summary but no entries is valid."
     },
     {
       "id": "VER-CS-04",
-      "criterion": "Parsing fails with E040 when line 1 is not `---`, E041 when the frontmatter is never closed, and E055 when there are entries but the summary is empty or whitespace-only. A changeset with no entries and no summary (the shape `@changesets/cli add --empty` writes) parses as a valid, empty changeset. `callisto version` reports every parse failure as E210 naming the file and the parse error; the specific code is on the library error only.",
+      "criterion": "Parsing fails with E040 when the file holds no `---`, and E041 when the frontmatter is never closed. A changeset with no entries and no summary (the shape `@changesets/cli add --empty` writes) parses as a valid, empty changeset. `callisto version` reports every parse failure as E210 naming the file and the parse error; the specific code is on the library error only.",
       "is_error_case": true
     },
     {
       "id": "VER-CS-05",
-      "criterion": "Parsing fails on a bad entry line and reports its line number: unclosed quoted name (E042), text between a quoted name and its `:` (E043), no `:` (E044), empty name (E045), unknown severity (E046), a name already used in the same file (E047, also citing the first line), or a `_` key whose value is not a YAML mapping or list, including an empty value or invalid YAML (E344).",
+      "criterion": "Parsing fails when the frontmatter is not valid YAML or not a mapping, including an unquoted name starting with `@` and a name given twice (E044, with the line number), when a name is empty, null or not a scalar (E045), when a severity is not exactly one of the four lowercase severities (E046), or when the `_` key holds something other than a YAML mapping or list, including an empty value (E344).",
       "is_error_case": true
     },
     {
       "id": "VER-CS-06",
-      "criterion": "Writing a changeset emits `---`, one `name: severity` line per entry in order, `---`, a blank line, the trimmed summary and a trailing newline; a name is quoted when it starts with a YAML-significant character (such as `@`, `-`, `#`, `\"` or a space), contains `:` or `#`, or starts or ends with any whitespace the reader trims (a space, tab, no-break space or other Unicode whitespace). A name containing `\"`, a carriage return or a line feed, the name `_`, or a name repeating an earlier entry's name, fails with E268 and nothing is written; carriage returns in the summary are written as LF. Every written changeset parses back to the same names, severities and summary."
+      "criterion": "Writing a changeset emits `---`, one `name: severity` line per entry in order, `---`, a blank line, the trimmed summary and a trailing newline; a name is quoted when it starts with a YAML-significant character (such as `@`, `-`, `#`, `\"` or a space), contains `:` or `#`, starts or ends with any whitespace (a space, tab, no-break space or other Unicode whitespace), or would read back as YAML other than that name (such as `null` or `0x1F`). A name containing `\"`, a carriage return or a line feed, the name `_`, or a name repeating an earlier entry's name, fails with E268 and nothing is written; carriage returns in the summary are written as LF. Every written changeset parses back to the same names, severities and summary."
     },
     {
       "id": "VER-CS-07",
