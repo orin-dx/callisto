@@ -33,6 +33,26 @@ fn bump_prerelease_monotonic_counter() {
     assert_eq!(pre1.render(), "1.1.1-next.1");
 }
 
+/// One counter per pre cycle, as in Changesets: a new release part continues the number.
+#[rstest]
+#[case(VersionGrammar::SemVer, "next", "1.0.1-next.0", "1.1.0-next.1")]
+#[case(VersionGrammar::Pep440, "rc", "1.0.1rc0", "1.1.0rc1")]
+#[case(VersionGrammar::Pep440, "next", "1.0.1.dev0", "1.1.0.dev1")]
+fn bump_prerelease_counter_continues_across_release_parts(
+    #[case] grammar: VersionGrammar,
+    #[case] tag: &str,
+    #[case] current: &str,
+    #[case] expected: &str,
+) {
+    let versioning = versioning_for(grammar).unwrap();
+    let base = Version::parse("1.0.0", grammar).unwrap();
+    let current = Version::parse(current, grammar).unwrap();
+    let next = versioning
+        .bump_prerelease(&base, Severity::Minor, tag, &current)
+        .unwrap();
+    assert_eq!(next.render(), expected);
+}
+
 #[test]
 fn versioning_for_pep440_returns_an_impl() {
     assert!(versioning_for(VersionGrammar::Pep440).is_some());

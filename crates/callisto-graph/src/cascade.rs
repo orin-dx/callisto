@@ -12,7 +12,6 @@ use crate::config::{CascadeConfig, CascadeMode};
 use crate::error::GraphError;
 use crate::identity::IdentityIndex;
 use crate::resolver::DependencyResolver;
-use crate::tags::TagIndex;
 
 mod converged;
 pub use converged::{ConvergedTarget, ConvergedTargets};
@@ -150,7 +149,6 @@ pub struct CascadeInput<'a, D: DependencyResolver> {
     pub reasons: &'a BTreeMap<PackageId, BumpReason>,
     pub base: &'a BTreeMap<PackageId, Version>,
     pub pre: Option<&'a callisto_model::format::PreState>,
-    pub tags: &'a TagIndex,
     pub identity: &'a IdentityIndex,
 }
 
@@ -298,69 +296,23 @@ pub fn solve_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Resul
             }
         }
 
-        // Linked group release severity propagation
+        // A linked group moves only its releasing members, each to the group's highest version bumped by its highest
+        // severity.
         for g in input.groups.linked.values() {
             let max_sev = g.max_severity(&out.severities);
             if max_sev == Severity::None {
                 continue;
             }
-
-            // Skip members absent from `input.base`: `bump_target` would hit `MissingField`.
-            let mut live_members = Vec::new();
-            for id in g.package_members() {
-                if !input.base.contains_key(id) {
-                    out.diagnostics.push(Diagnostic {
-                        code: DiagnosticCode::UnknownPackage,
-                        severity: DiagnosticSeverity::Warning,
-                        message: format!(
-                            "Linked group `{}` references package `{}` which is not in the \
-                             workspace; the stale group member is skipped. Remove it from \
-                             callisto.toml to silence this warning.",
-                            g.name,
-                            id.display_name()
-                        ),
-                        package: Some(id.clone()),
-                        path: None,
-                        governed_by: Some(ConfigKey::LINKED_GROUP),
-                        escalated_by: None,
-                    });
+            let members: Vec<PackageId> = g.package_members().cloned().collect();
+            for id in &members {
+                if out.severities.get(id).is_none_or(|&sev| sev == Severity::None) {
                     continue;
                 }
-                live_members.push(id.clone());
-                let cur_sev = out.severities.get(id).copied().unwrap_or(Severity::None);
-                if max_sev > cur_sev {
-                    out.severities.insert(id.clone(), max_sev);
-                }
-            }
-
-            let mut winner: Option<Version> = None;
-            for id in &live_members {
-                let candidate = bump_target(id, max_sev, &input)?;
-                winner = Some(match winner {
-                    None => candidate,
-                    Some(best) => {
-                        let cmp = Version::compare(&candidate, &best).map_err(|_grammar_mismatch| {
-                            GraphError::GroupGrammarMismatch {
-                                group: g.name.clone(),
-                                members: live_members
-                                    .iter()
-                                    .filter_map(|m| targets.get(m).map(|v| (m.clone(), v.clone())))
-                                    .collect(),
-                            }
-                        })?;
-                        if cmp.is_gt() {
-                            candidate
-                        } else {
-                            best
-                        }
-                    }
-                });
-            }
-            let Some(winner) = winner else { continue };
-
-            for id in live_members {
-                if targets.get(&id) != Some(&winner) {
-                    targets.insert(id.clone(), winner.clone());
+                out.severities.insert(id.clone(), max_sev);
+                let target =
+                    crate::groups::linked_member_target(&g.name, &members, id, input.base, max_sev, input.pre)?;
+                if targets.get(id) != Some(&target) {
+                    targets.insert(id.clone(), target);
                     out.reasons
                         .insert(id.clone(), BumpReason::LinkedGroupUnion { group: g.name.clone() });
                     worklist.insert(id.clone());
@@ -375,39 +327,10 @@ pub fn solve_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Resul
             if max_sev == Severity::None {
                 continue;
             }
-
-            // Skip members absent from `input.base`: they would reach `out.severities` and panic in `plan_version`.
-            let mut live_members = Vec::new();
-            for id in g.package_members() {
-                if !input.base.contains_key(id) {
-                    out.diagnostics.push(Diagnostic {
-                        code: DiagnosticCode::UnknownPackage,
-                        severity: DiagnosticSeverity::Warning,
-                        message: format!(
-                            "Fixed group `{}` references package `{}` which is not in the \
-                             workspace; the stale group member is skipped. Remove it from \
-                             callisto.toml to silence this warning.",
-                            g.name,
-                            id.display_name()
-                        ),
-                        package: Some(id.clone()),
-                        path: None,
-                        governed_by: Some(ConfigKey::FIXED_GROUP),
-                        escalated_by: None,
-                    });
-                    continue;
-                }
-                live_members.push(id.clone());
-                let cur_sev = out.severities.get(id).copied().unwrap_or(Severity::None);
-                if max_sev > cur_sev {
-                    out.severities.insert(id.clone(), max_sev);
-                }
-            }
-
-            let winner =
-                crate::groups::fixed_group_target(&g.name, &live_members, input.base, max_sev, input.tags, input.pre)?;
-
-            for id in live_members {
+            let members: Vec<PackageId> = g.package_members().cloned().collect();
+            let winner = crate::groups::fixed_group_target(&g.name, &members, input.base, max_sev, input.pre)?;
+            for id in members {
+                out.severities.insert(id.clone(), max_sev);
                 if targets.get(&id) != Some(&winner) {
                     targets.insert(id.clone(), winner.clone());
                     out.reasons
@@ -553,14 +476,8 @@ fn bump_target<D: DependencyResolver>(
 ) -> Result<Version, GraphError> {
     // A fixed-group member's own bump is never visible: its target is always the group's aligned version.
     if let Some(group) = input.groups.fixed_group_of(id) {
-        let live: Vec<PackageId> = group
-            .package_members()
-            .filter(|member| input.base.contains_key(*member))
-            .cloned()
-            .collect();
-        if !live.is_empty() {
-            return crate::groups::fixed_group_target(&group.name, &live, input.base, sev, input.tags, input.pre);
-        }
+        let members: Vec<PackageId> = group.package_members().cloned().collect();
+        return crate::groups::fixed_group_target(&group.name, &members, input.base, sev, input.pre);
     }
 
     let base = input.base.get(id).cloned().ok_or_else(|| {
@@ -571,7 +488,13 @@ fn bump_target<D: DependencyResolver>(
     })?;
 
     // PreMode::Exit falls through to a plain `versioning.bump`, which strips a matching pre-release tag directly.
-    crate::groups::versioned_bump(id, &base, sev, input.pre)
+    crate::groups::versioned_bump(
+        id,
+        crate::groups::bump_base(id, &base, input.pre),
+        &base,
+        sev,
+        input.pre,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]

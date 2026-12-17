@@ -956,83 +956,6 @@ fn test_changeset_with_one_unknown_entry_not_consumed() {
     );
 }
 
-/// Spec: when a fixed group in callisto.toml references a package that
-/// is absent from the workspace, `union_fixed` must NOT insert
-/// the stale member into `agg.severities`. Doing so causes
-/// `bump_target` in `solve_cascade` to call
-/// `input.base.get(stale_id)` -> `None` ->
-/// `Err(GraphError::Manifest(MissingField))`, crashing `callisto
-/// version` with a misleading error. The stale member must be skipped
-/// and an `UnknownPackage` warning emitted.
-///
-/// Setup: `pkg_bar` has `Severity::Minor` (from a changeset), `pkg_baz`
-/// has none yet. Fixed group has all three: `pkg_foo` (stale),
-/// `pkg_bar`, `pkg_baz`. `union_fixed` should propagate `Minor` to
-/// `pkg_baz`, skip `pkg_foo` with a diagnostic, and
-/// return `true` because `pkg_baz` changed.
-#[test]
-fn test_union_fixed_stale_member_emits_diagnostic_and_is_skipped() {
-    let pkg_foo = PackageId::parse("pkg-foo").unwrap(); // stale: removed from workspace
-    let pkg_bar = PackageId::parse("pkg-bar").unwrap(); // real workspace package (has severity)
-    let pkg_baz = PackageId::parse("pkg-baz").unwrap(); // real workspace package (no severity yet)
-
-    let mut agg = Aggregation::default();
-    // pkg-bar has a changeset-driven Minor bump; pkg-baz has nothing yet.
-    agg.add(
-        &pkg_bar,
-        Severity::Minor,
-        Source::FreshChangeset { id: "cs".to_string() },
-    );
-
-    let mut groups = GroupTable::default();
-    let group_def = GroupDef {
-        name: GroupName("fixed-grp".to_string()),
-        kind: GroupKind::Fixed,
-        members: vec![
-            GroupMember::Package(pkg_foo.clone()),
-            GroupMember::Package(pkg_bar.clone()),
-            GroupMember::Package(pkg_baz.clone()),
-        ],
-    };
-    groups.fixed.insert(group_def.name.clone(), group_def);
-
-    // Only pkg-bar and pkg-baz are in the workspace; pkg-foo is stale.
-    let mut base_versions = BTreeMap::new();
-    base_versions.insert(pkg_bar.clone(), Version::semver(1, 0, 0));
-    base_versions.insert(pkg_baz.clone(), Version::semver(1, 0, 0));
-
-    let changed = union_fixed(&mut agg, &groups, &base_versions);
-
-    // pkg_baz had no severity but should now have Minor propagated from pkg_bar.
-    assert!(
-        changed,
-        "union_fixed must return true because pkg-baz received a propagated severity"
-    );
-    assert_eq!(
-        agg.severities().get(&pkg_baz),
-        Some(&Severity::Minor),
-        "real member pkg-baz must receive the propagated Minor severity"
-    );
-    // The stale member must never enter severities.
-    assert!(
-        !agg.severities().contains_key(&pkg_foo),
-        "stale group member pkg-foo must NOT be inserted into severities (would crash cascade \
-             with a misleading MissingField error)"
-    );
-
-    let unknown_diags: Vec<_> = agg
-        .diagnostics
-        .iter()
-        .filter(|d| d.code == callisto_model::DiagnosticCode::UnknownPackage)
-        .collect();
-    assert!(
-        !unknown_diags.is_empty(),
-        "must emit an UnknownPackage diagnostic for stale fixed group member; \
-             got diagnostics: {:?}",
-        agg.diagnostics
-    );
-}
-
 fn linked_group(name: &str, members: &[PackageId]) -> GroupTable {
     let mut groups = GroupTable::default();
     let group_def = GroupDef {
@@ -1044,29 +967,25 @@ fn linked_group(name: &str, members: &[PackageId]) -> GroupTable {
     groups
 }
 
+/// A releasing linked member is raised to the group's severity; a member with nothing to release is left alone.
 #[test]
-fn test_union_linked_propagates_severity_from_named_member() {
-    let pkg_a = PackageId::parse("pkg-a").unwrap();
-    let pkg_b = PackageId::parse("pkg-b").unwrap();
+fn test_union_linked_raises_only_releasing_members() {
+    let [a, b, c] = ["pkg-a", "pkg-b", "pkg-c"].map(|name| PackageId::parse(name).unwrap());
 
     let mut agg = Aggregation::default();
-    agg.add(&pkg_b, Severity::Minor, Source::FreshChangeset { id: "cs".to_string() });
+    agg.add(&a, Severity::Patch, Source::FreshChangeset { id: "a".to_string() });
+    agg.add(&b, Severity::Minor, Source::FreshChangeset { id: "b".to_string() });
 
-    let groups = linked_group("linked-pair", &[pkg_a.clone(), pkg_b.clone()]);
+    let groups = linked_group("linked", &[a.clone(), b.clone(), c.clone()]);
 
-    let mut base_versions = BTreeMap::new();
-    base_versions.insert(pkg_a.clone(), Version::semver(1, 0, 0));
-    base_versions.insert(pkg_b.clone(), Version::semver(1, 0, 0));
-
-    let changed = union_linked(&mut agg, &groups, &base_versions);
-
-    assert!(changed);
-    assert_eq!(agg.severities().get(&pkg_a), Some(&Severity::Minor));
-    assert_eq!(agg.severities().get(&pkg_b), Some(&Severity::Minor));
+    assert!(union_linked(&mut agg, &groups));
+    assert_eq!(agg.severities().get(&a), Some(&Severity::Minor));
+    assert_eq!(agg.severities().get(&b), Some(&Severity::Minor));
+    assert_eq!(agg.severities().get(&c), None);
     assert_eq!(
-        agg.reasons().get(&pkg_a),
+        agg.reasons().get(&a),
         Some(&BumpReason::LinkedGroupUnion {
-            group: GroupName("linked-pair".to_string()),
+            group: GroupName("linked".to_string()),
         })
     );
 }
@@ -1092,11 +1011,7 @@ fn test_union_linked_does_not_downgrade_higher_existing_severity() {
 
     let groups = linked_group("linked-pair", &[pkg_a.clone(), pkg_b.clone()]);
 
-    let mut base_versions = BTreeMap::new();
-    base_versions.insert(pkg_a.clone(), Version::semver(1, 0, 0));
-    base_versions.insert(pkg_b.clone(), Version::semver(1, 0, 0));
-
-    let changed = union_linked(&mut agg, &groups, &base_versions);
+    let changed = union_linked(&mut agg, &groups);
 
     assert!(changed);
     assert_eq!(agg.severities().get(&pkg_a), Some(&Severity::Major));
@@ -1111,11 +1026,7 @@ fn test_union_linked_noop_when_no_member_named() {
     let mut agg = Aggregation::default();
     let groups = linked_group("linked-pair", &[pkg_a.clone(), pkg_b.clone()]);
 
-    let mut base_versions = BTreeMap::new();
-    base_versions.insert(pkg_a.clone(), Version::semver(1, 0, 0));
-    base_versions.insert(pkg_b.clone(), Version::semver(1, 0, 0));
-
-    let changed = union_linked(&mut agg, &groups, &base_versions);
+    let changed = union_linked(&mut agg, &groups);
 
     assert!(!changed);
     assert!(agg.severities().is_empty());
@@ -2179,13 +2090,8 @@ fn test_linked_target_ignores_a_member_raised_only_by_another_group() {
         members: vec![GroupMember::Package(b.clone()), GroupMember::Package(c.clone())],
     };
     groups.fixed.insert(fixed.name.clone(), fixed);
-    let base_versions: BTreeMap<_, _> = [&a, &b, &c]
-        .into_iter()
-        .map(|id| (id.clone(), Version::semver(1, 0, 0)))
-        .collect();
-
-    union_fixed(&mut agg, &groups, &base_versions);
-    union_linked(&mut agg, &groups, &base_versions);
+    union_fixed(&mut agg, &groups);
+    union_linked(&mut agg, &groups);
 
     assert_eq!(agg.severities().get(&b), Some(&Severity::Major));
     assert_eq!(agg.severities().get(&a), Some(&Severity::Patch));

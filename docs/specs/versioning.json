@@ -140,21 +140,21 @@
     },
     {
       "id": "VER-GRP-01",
-      "criterion": "All package members of a `[[fixed-group]]` receive the group's highest severity and one shared version, computed the same grammar- and pre-release-aware way as any other bump (VER-PRE-03): the alignment base is the on-disk version of the group's released member (a member with a release tag) if the group has one, otherwise the highest on-disk version among its members, bumped by that severity."
+      "criterion": "All package members of a `[[fixed-group]]` receive the group's highest severity and one shared version, computed the same grammar- and pre-release-aware way as any other bump (VER-PRE-03): the highest on-disk version among its members (the highest `initialVersions` entry in pre mode), whether or not they are tagged, bumped by that severity (members at 1.0.0 and 2.0.0 with a minor changeset both become 2.1.0)."
     },
     {
       "id": "VER-GRP-02",
-      "criterion": "A fixed group whose released members have different on-disk versions aborts the run with E106, one whose released members use different version grammars (or whose untagged members do) aborts with E107, one whose released member has no on-disk base version aborts with E205, and one with no live member carrying a base version aborts with E206. A group member that is not a workspace package aborts the run with E108 when the group is loaded, so E205 and E206 are defensive checks.",
+      "criterion": "A fixed group whose released members use different version grammars, or a fixed or linked group that releases members of different grammars, aborts the run with E107. A group member that is not a workspace package aborts the run with E108 when the group is loaded.",
       "is_error_case": true
     },
     {
       "id": "VER-GRP-06",
-      "criterion": "A computed bump — for a single package or a fixed group's shared target — that would sort behind the version it was bumped from aborts the run with E207 instead of writing the regressed version to disk. A fixed group's version is judged against its alignment base (VER-GRP-01), so an untagged member that has never been released moves onto the released member's line even when its own on-disk version is higher.",
+      "criterion": "A computed bump — for a single package or a fixed group's shared target — that would sort behind the version it was bumped from aborts the run with E207 instead of writing the regressed version to disk. A fixed group's version is judged against its alignment base (VER-GRP-01).",
       "is_error_case": true
     },
     {
       "id": "VER-GRP-03",
-      "criterion": "When any member of a `[[linked-group]]` is bumped, every member receives the group's highest severity and all members move to the highest version any member's own bump produces (members at 1.4.0 and 2.7.3 with a minor bump both become 2.8.0)."
+      "criterion": "Only the members of a `[[linked-group]]` that release in the run (from a changeset, inferred commits or a dependency cascade) move: each receives the highest severity among them and the group's highest on-disk version (the highest `initialVersions` entry in pre mode) bumped by it; the others keep their version (members at 1.0.0, 2.0.0 and 1.5.0 with a minor changeset on the first and a patch on the third: both become 2.1.0 and the second stays 2.0.0)."
     },
     {
       "id": "VER-GRP-04",
@@ -176,7 +176,7 @@
     },
     {
       "id": "VER-PRE-03",
-      "criterion": "In pre mode, a bumped package's version is its `initialVersions` entry bumped by its severity plus `-{tag}.N`, where N starts at 0 and increments while the release part is unchanged (0.1.0 with a minor changeset and tag `beta` gives 0.2.0-beta.0, then 0.2.0-beta.1); PEP 440 packages use `aN` for tags `a`/`alpha`, `bN` for `b`/`beta`, `rcN` for `rc`/`c`/`pre`/`preview` (case-insensitive), and `.devN` for any other tag."
+      "criterion": "In pre mode, a bumped package's version is its `initialVersions` entry bumped by its severity plus `-{tag}.N`, where N is one more than the live version's counter for the tag, or 0 when it has none, so one counter runs through the cycle even when the release part changes (1.0.0 with tag `next` and a patch, then a minor changeset gives 1.0.1-next.0, then 1.1.0-next.1); PEP 440 packages use `aN` for tags `a`/`alpha`, `bN` for `b`/`beta`, `rcN` for `rc`/`c`/`pre`/`preview` (case-insensitive), and `.devN` for any other tag."
     },
     {
       "id": "VER-PRE-04",
