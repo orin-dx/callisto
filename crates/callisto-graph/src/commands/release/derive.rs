@@ -7,10 +7,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use callisto_model::{
     ArtifactSlotId, CanonicalTranscript, CommandRunner, CommitSha, DepKind, Diagnostic, DiagnosticCode,
-    DiagnosticSeverity, ExecutionTrustProfileV1, GitHubRepository, PlatformPackageV1, PublishTarget,
-    RegistryBindingDigest, RegistryBindingId, ReleaseDecisionV1, ReleaseInputSnapshotV1, ReleaseIntentV1,
-    ReleaseOperation, ReleaseOperationId, ReleasePackageId, ReleasePackageInputV1, SemanticInputDigest, SourceIdentity,
-    Version,
+    DiagnosticSeverity, GitHubRepository, PlatformPackageV1, PublishTarget, RegistryBindingDigest, RegistryBindingId,
+    ReleaseDecisionV1, ReleaseInputSnapshotV1, ReleaseIntentV1, ReleaseOperation, ReleaseOperationId, ReleasePackageId,
+    ReleasePackageInputV1, SemanticInputDigest, SourceIdentity, Version,
 };
 
 use crate::error::{ReleasePreconditionRequirement, ReleaseSelectionInvalidReason, UnsupportedReleaseFeature};
@@ -74,20 +73,13 @@ pub(crate) fn derive_release_intent<R: CommandRunner, D: DependencyResolver>(
     workspace: &Workspace<'_, R, D>,
     decision: &ReleaseDecisionV1,
     source: SourceIdentity,
-    trust_profile: ExecutionTrustProfileV1,
     artifact_policy: Option<&ArtifactBuildPolicy>,
     remote: GitRemoteRequirement,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Result<ReleaseIntentV1, GraphError> {
     let (snapshot, operations, _, _, slots) =
         derive_release_inputs_with(workspace, decision, source, artifact_policy, remote, diagnostics)?;
-    Ok(ReleaseIntentV1::new(
-        decision.clone(),
-        snapshot,
-        trust_profile,
-        operations,
-        slots,
-    )?)
+    Ok(ReleaseIntentV1::new(decision.clone(), snapshot, operations, slots)?)
 }
 
 /// See [`derive_release_intent`] for `diagnostics`.
@@ -95,13 +87,12 @@ pub(crate) fn derive_release_intent_with_prepared<R: CommandRunner, D: Dependenc
     workspace: &Workspace<'_, R, D>,
     decision: &ReleaseDecisionV1,
     source: SourceIdentity,
-    trust_profile: ExecutionTrustProfileV1,
     artifact_policy: Option<&ArtifactBuildPolicy>,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Result<(ReleaseIntentV1, PreparedDerivation), GraphError> {
     let (snapshot, operations, prepared, git_remote, slots) =
         derive_release_inputs(workspace, decision, source, artifact_policy, diagnostics)?;
-    let intent = ReleaseIntentV1::new(decision.clone(), snapshot, trust_profile, operations, slots)?;
+    let intent = ReleaseIntentV1::new(decision.clone(), snapshot, operations, slots)?;
     Ok((
         intent,
         PreparedDerivation {
@@ -595,14 +586,8 @@ fn add_tags(
             .clone()
             .unwrap_or_else(|| callisto_model::TagTemplate::default_for(&package.id))
             .render(version);
-        let target = match source {
-            SourceIdentity::GitCommit { sha } => sha.clone(),
-            SourceIdentity::HermeticContent { .. } => {
-                return Err(GraphError::UnsupportedRelease {
-                    feature: UnsupportedReleaseFeature::SourceIdentity,
-                })
-            }
-        };
+        let SourceIdentity::GitCommit { sha } = source;
+        let target = sha.clone();
         prepared.insert(
             tag.id().clone(),
             PreparedOperation::Tag(TagOperation {

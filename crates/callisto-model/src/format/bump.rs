@@ -41,7 +41,6 @@ pub fn versioning_for(grammar: VersionGrammar) -> Option<&'static dyn Versioning
     match grammar {
         VersionGrammar::SemVer => Some(&SEMVER_VERSIONING),
         VersionGrammar::Pep440 => Some(&PEP440_VERSIONING),
-        VersionGrammar::Maven => None,
     }
 }
 
@@ -277,7 +276,6 @@ fn next_counter(suffix: Option<&str>, overflow: impl Fn() -> BumpError) -> Resul
 }
 
 #[derive(Clone, Debug, thiserror::Error, miette::Diagnostic, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum BumpError {
     #[error("bump requires a SemVer version; `{raw}` was parsed as {grammar:?}")]
     #[diagnostic(code(E035))]

@@ -376,7 +376,6 @@ impl PreJsonFingerprint {
 }
 
 #[derive(Debug, thiserror::Error, Clone, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum PreJsonError {
     #[error("pre.json is not a valid JSON object: {message}")]
     Malformed { message: String },

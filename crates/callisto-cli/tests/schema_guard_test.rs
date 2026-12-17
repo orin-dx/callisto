@@ -7,8 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use callisto_model::format::{parse_changeset, PreState};
 use callisto_model::{
     ArtifactDigest, BumpReason, BumpRecord, CommitSha, ConfigKey, DepKind, Diagnostic, DiagnosticCode,
-    DiagnosticSeverity, ExecutionTrustProfileV1, GitHubRepository, InitReport, LockfileRefreshResult, MatrixReport,
-    OperationEvent, PlatformTarget, PlatformTargetGroup, PlatformTargetKind, ProviderEvidenceV1, ProviderObservationV1,
+    DiagnosticSeverity, GitHubRepository, InitReport, LockfileRefreshResult, MatrixReport, OperationEvent,
+    PlatformTarget, PlatformTargetGroup, PlatformTargetKind, ProviderEvidenceV1, ProviderObservationV1,
     RegistryBindingDigest, RegistryBindingId, ReleaseDecisionEntry, ReleaseDecisionV1, ReleaseExecutionStateV1,
     ReleaseInclusionReason, ReleaseInputSnapshotV1, ReleaseIntentV1, ReleaseOperation, ReleasePackageId,
     ReleasePackageInputV1, ReleasePrDecisionV2, ReleasePrPullRequestV2, ReleasePrSnapshotV2, ReleaseReceiptV1,
@@ -323,14 +323,7 @@ fn receipt() -> ReleaseReceiptV1 {
         }],
     )
     .unwrap();
-    let intent = ReleaseIntentV1::new(
-        decision,
-        snapshot,
-        ExecutionTrustProfileV1::GitCommit,
-        vec![publish.clone(), tag.clone()],
-        vec![],
-    )
-    .unwrap();
+    let intent = ReleaseIntentV1::new(decision, snapshot, vec![publish.clone(), tag.clone()], vec![]).unwrap();
     let envelope = ReleaseRunEnvelopeV1::new(revision.clone(), &intent, None).unwrap();
     let mut state = ReleaseExecutionStateV1::new(&intent, envelope).unwrap();
     for (operation, evidence) in [

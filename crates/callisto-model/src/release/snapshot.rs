@@ -9,7 +9,6 @@ use crate::CommitSha;
 #[serde(rename_all = "camelCase", tag = "kind", deny_unknown_fields)]
 pub enum SourceIdentity {
     GitCommit { sha: CommitSha },
-    HermeticContent { digest: SemanticInputDigest },
 }
 
 impl SourceIdentity {
@@ -18,14 +17,6 @@ impl SourceIdentity {
             sha: CommitSha::parse(raw_sha.as_ref())?,
         })
     }
-}
-
-/// The execution trust model selected for an intent.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub enum ExecutionTrustProfileV1 {
-    GitCommit,
-    HermeticContent,
 }
 
 /// A closed semantic projection for one exact package in a release intent.
@@ -116,10 +107,8 @@ impl ReleaseInputSnapshotV1 {
     pub fn digest(&self) -> SemanticInputDigest {
         let mut transcript = CanonicalTranscript::semantic_input_v1();
         transcript.push_bytes("schema", [self.schema_version]);
-        match &self.source {
-            SourceIdentity::GitCommit { sha } => transcript.push_str("source.git", sha.as_str()),
-            SourceIdentity::HermeticContent { digest } => transcript.push_str("source.hermetic", digest.as_str()),
-        }
+        let SourceIdentity::GitCommit { sha } = &self.source;
+        transcript.push_str("source.git", sha.as_str());
         for package in &self.packages {
             transcript.push_str("package", &package.package.to_string());
             transcript.push_str("package.fingerprint", package.fingerprint.as_str());
@@ -130,7 +119,6 @@ impl ReleaseInputSnapshotV1 {
 
 /// Errors in a typed semantic input snapshot.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
 pub enum ReleaseInputSnapshotError {
     #[error("release input snapshot repeats a package")]
     DuplicatePackage,

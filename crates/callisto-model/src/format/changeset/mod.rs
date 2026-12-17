@@ -33,7 +33,6 @@ pub struct Entry {
 }
 
 #[derive(Debug, thiserror::Error, miette::Diagnostic, Clone, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum ParseError {
     /// The file holds no `---` delimiter at all.
     #[error("changeset has no `---` frontmatter delimiter")]
@@ -73,7 +72,6 @@ pub enum ParseError {
 }
 
 #[derive(Debug, thiserror::Error, miette::Diagnostic, Clone, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum WriteError {
     /// A changeset with one or more entries must have a non-empty summary.
     #[error("cannot write changeset: entries present but summary is empty or whitespace-only")]

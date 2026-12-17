@@ -21,9 +21,6 @@ fn contextual_versions_use_native_grammar_without_fallback() {
         assert!(Version::parse_for_ecosystem("1!2.3rc1", ecosystem).is_err());
     }
     assert!(Version::parse_for_ecosystem("1.2.3-alpha.beta", Ecosystem::Pypi).is_err());
-    let error = Version::parse_for_ecosystem("1.2.3", Ecosystem::Maven).unwrap_err();
-    assert_eq!(error.grammar, VersionGrammar::Maven);
-    assert!(error.message.contains("no versioning implementation"));
 }
 
 #[test]
@@ -222,17 +219,6 @@ fn pep440_version_req_non_canonical_normalizes_for_eq() {
 }
 
 #[test]
-fn version_parse_rejects_maven_grammar_as_unimplemented() {
-    let err = Version::parse("1.0", VersionGrammar::Maven).unwrap_err();
-    assert_eq!(err.grammar, VersionGrammar::Maven);
-    assert!(
-        err.message.contains("no versioning implementation"),
-        "got: {}",
-        err.message
-    );
-}
-
-#[test]
 fn version_compare_errors_on_grammar_mismatch() {
     // `Version::compare` errors on mixed grammars, reachable by any caller holding both.
     let semver = Version::parse("1.0.0", VersionGrammar::SemVer).unwrap();
@@ -251,13 +237,6 @@ fn version_req_parse_rejects_malformed_semver_and_pep440_requirements() {
 
     let err = VersionReq::parse("===not-valid===", Ecosystem::Pypi).unwrap_err();
     assert_eq!(err.grammar, VersionGrammar::Pep440);
-}
-
-#[test]
-fn version_req_parse_rejects_maven_grammar_as_unimplemented() {
-    let err = VersionReq::parse("1.0", Ecosystem::Maven).unwrap_err();
-    assert_eq!(err.grammar, VersionGrammar::Maven);
-    assert!(err.message.contains("not implemented"), "got: {}", err.message);
 }
 
 #[test]

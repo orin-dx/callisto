@@ -12,7 +12,6 @@ use callisto_model::{
 use super::git_batch::{batch_blobs, BatchBlob};
 use crate::error::{
     CommandFailure, CommitVerificationFailure, ReleasePreconditionRequirement, ReleaseSelectionInvalidReason,
-    UnsupportedReleaseFeature,
 };
 use crate::{DependencyResolver, GraphError, VersionPlan, Workspace};
 
@@ -810,15 +809,7 @@ fn historical_manifest_error(error: callisto_model::ManifestError) -> GraphError
 
 #[cfg(test)]
 fn parse_manifest_version(source: &str, path: &str, ecosystem: Ecosystem) -> Result<Version, GraphError> {
-    // `canonical_manifests()` only builds Canonical decls for formats that have a canonical format; a miss breaks that invariant.
-    let format = ecosystem
-        .canonical_manifest_format()
-        .ok_or_else(|| GraphError::ReleaseInvariant {
-            detail: format!(
-                "canonical manifest `{path}` has ecosystem `{}`, which has no canonical manifest format",
-                ecosystem.prefix()
-            ),
-        })?;
+    let format = ecosystem.canonical_manifest_format();
     let version = callisto_manifests::read_effective_version(
         format,
         source,
@@ -905,11 +896,7 @@ fn resolve_batch_versions<R: CommandRunner>(
                     format!("canonical manifest `{path}` was reported missing at the queried commit"),
                 ));
             };
-            let format = ecosystem
-                .canonical_manifest_format()
-                .ok_or_else(|| GraphError::ReleaseInvariant {
-                    detail: format!("canonical manifest `{path}` has no canonical manifest format"),
-                })?;
+            let format = ecosystem.canonical_manifest_format();
             callisto_manifests::read_effective_version(
                 format,
                 &source,
@@ -1015,9 +1002,6 @@ fn reason_from_bump<D: DependencyResolver>(
                 edge_kind: "peer".to_string(),
             })
         }
-        Some(_) => Err(GraphError::UnsupportedRelease {
-            feature: UnsupportedReleaseFeature::BumpReason,
-        }),
     }
 }
 

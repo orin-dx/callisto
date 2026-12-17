@@ -131,7 +131,6 @@ fn is_valid_github_repository_part(part: &str) -> bool {
 
 /// Errors produced while parsing a [`GitHubRepository`].
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
 pub enum GitHubRepositoryParseError {
     #[error("GitHub repository `{raw}` must be in owner/repo form")]
     MissingSeparator { raw: String },

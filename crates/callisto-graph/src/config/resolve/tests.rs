@@ -169,9 +169,8 @@ fn a_qualified_glob_is_accepted_and_a_scoped_npm_name_is_not_an_ecosystem() {
     assert!(ConfigError::require_qualified("cargo/pkg-*", "x").is_ok());
     assert!(ConfigError::require_qualified("@scope/pkg", "x").is_err());
     assert!(ConfigError::require_qualified("cargo/", "x").is_err());
-    assert!(ConfigError::require_qualified("go/mod", "x").is_ok());
-    assert!(ConfigError::require_canonical_ecosystem("go/mod", "x").is_err());
-    assert!(ConfigError::require_canonical_ecosystem("pypi/pkg-*", "x").is_ok());
+    assert!(ConfigError::require_qualified("go/mod", "x").is_err());
+    assert!(ConfigError::require_qualified("pypi/pkg-*", "x").is_ok());
     assert!(matches!(
         ConfigError::require_qualified("cargo:pkg", "x"),
         Err(ConfigError::ColonReference { .. })

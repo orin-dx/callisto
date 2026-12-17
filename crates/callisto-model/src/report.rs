@@ -63,7 +63,6 @@ pub struct BumpRecord {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[schemars(rename = "BumpReason")]
-#[non_exhaustive]
 pub enum BumpReason<V = Version> {
     Changeset {
         changesets: Vec<String>,

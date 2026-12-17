@@ -20,7 +20,6 @@ fn write_pkg(root: &std::path::Path, rel: &str, eco: Ecosystem, name: &str) {
             format!("[project]\nname = \"{name}\"\nversion = \"0.1.0\"\n"),
         )
         .unwrap(),
-        _ => unreachable!(),
     }
 }
 

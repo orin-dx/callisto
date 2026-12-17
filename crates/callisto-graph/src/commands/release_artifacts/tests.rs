@@ -40,8 +40,8 @@ impl CommandRunner for RecordingRunner {
 
 fn intent_with_slot(slot: ArtifactSlotId) -> ReleaseIntentV1 {
     use callisto_model::{
-        ExecutionTrustProfileV1, ReleaseDecisionEntry, ReleaseDecisionV1, ReleaseInclusionReason,
-        ReleaseInputSnapshotV1, ReleaseOperation, SourceIdentity,
+        ReleaseDecisionEntry, ReleaseDecisionV1, ReleaseInclusionReason, ReleaseInputSnapshotV1, ReleaseOperation,
+        SourceIdentity,
     };
     let source = callisto_model::CommitSha::parse("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").unwrap();
     let snapshot = ReleaseInputSnapshotV1::new(SourceIdentity::GitCommit { sha: source.clone() }, vec![]).unwrap();
@@ -52,14 +52,7 @@ fn intent_with_slot(slot: ArtifactSlotId) -> ReleaseIntentV1 {
     }])
     .unwrap();
     let operation = ReleaseOperation::artifact_upload(slot.clone(), vec![]).unwrap();
-    ReleaseIntentV1::new(
-        decision,
-        snapshot,
-        ExecutionTrustProfileV1::GitCommit,
-        vec![operation],
-        vec![slot],
-    )
-    .unwrap()
+    ReleaseIntentV1::new(decision, snapshot, vec![operation], vec![slot]).unwrap()
 }
 
 fn manifest_for(intent: &ReleaseIntentV1, digest: ArtifactDigest, length: u64) -> ArtifactManifestV1 {
@@ -100,8 +93,8 @@ fn slot(asset_name: &str) -> ArtifactSlotId {
 /// `intent_with_slot` plus an npm registry publish of the slot's package.
 fn intent_with_slot_and_npm_publish(slot: ArtifactSlotId) -> ReleaseIntentV1 {
     use callisto_model::{
-        ExecutionTrustProfileV1, ReleaseDecisionEntry, ReleaseDecisionV1, ReleaseInclusionReason,
-        ReleaseInputSnapshotV1, ReleaseOperation, SourceIdentity,
+        ReleaseDecisionEntry, ReleaseDecisionV1, ReleaseInclusionReason, ReleaseInputSnapshotV1, ReleaseOperation,
+        SourceIdentity,
     };
     let source = callisto_model::CommitSha::parse("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").unwrap();
     let snapshot = ReleaseInputSnapshotV1::new(SourceIdentity::GitCommit { sha: source }, vec![]).unwrap();
@@ -119,14 +112,7 @@ fn intent_with_slot_and_npm_publish(slot: ArtifactSlotId) -> ReleaseIntentV1 {
     let publish =
         ReleaseOperation::registry_publish(slot.package().clone(), slot.version().clone(), registry, vec![]).unwrap();
     let upload = ReleaseOperation::artifact_upload(slot.clone(), vec![]).unwrap();
-    ReleaseIntentV1::new(
-        decision,
-        snapshot,
-        ExecutionTrustProfileV1::GitCommit,
-        vec![publish, upload],
-        vec![slot],
-    )
-    .unwrap()
+    ReleaseIntentV1::new(decision, snapshot, vec![publish, upload], vec![slot]).unwrap()
 }
 
 /// An old workflow's manifest seals the binaries but not the npm tarball: it fails when verified, before the

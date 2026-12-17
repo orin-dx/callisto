@@ -169,7 +169,6 @@ fn render_decision(decision: &ReleasePrDecisionV2) -> Result<(), CliError> {
             "release PR: update #{pull_request_number} ({branch}, expected head {}, staging {staging_branch})",
             expected_head_commit.as_str()
         ))?,
-        _ => emit_line("release PR: unsupported decision")?,
     }
     Ok(())
 }

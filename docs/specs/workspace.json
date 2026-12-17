@@ -145,7 +145,7 @@
     },
     {
       "id": "WS-ID-13",
-      "criterion": "A package named in `callisto.toml` without its ecosystem is rejected with E317 showing the `<ecosystem>/<name>` form: group members (except the native name of a platform package), `[[package]]` `match`, `product-package` and `[[release.artifact]] package`, and likewise `add --package` and `matrix --package`. Changeset entries and `pre.json` keys keep their native names.",
+      "criterion": "A package named in `callisto.toml` without its ecosystem, or with a prefix other than `cargo/`, `npm/` or `pypi/` (`go/foo`), is rejected with E317 showing the `<ecosystem>/<name>` form: group members (except the native name of a platform package), `[[package]]` `match`, `product-package` and `[[release.artifact]] package`, and likewise `add --package` and `matrix --package`. Changeset entries and `pre.json` keys keep their native names.",
       "is_error_case": true
     },
     {

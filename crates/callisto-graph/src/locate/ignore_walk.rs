@@ -89,7 +89,6 @@ impl ProjectLocator for IgnoreWalkLocator {
                 Ecosystem::Cargo => cargo_membership.admits(&rel, is_root),
                 Ecosystem::Npm => npm_membership.admits(&rel, is_root),
                 Ecosystem::Pypi => python_membership.admits(&rel, is_root),
-                _ => false,
             };
             // Own-path check for a *failed* manifest: only a real, explicit members/workspaces
             // match counts -- the admit-all fallback (no restriction present, e.g. because this
@@ -98,7 +97,6 @@ impl ProjectLocator for IgnoreWalkLocator {
                 Ecosystem::Cargo => cargo_membership.admits_explicitly(&rel, is_root),
                 Ecosystem::Npm => npm_membership.admits_explicitly(&rel, is_root),
                 Ecosystem::Pypi => python_membership.admits_explicitly(&rel, is_root),
-                _ => false,
             };
 
             // Explicit only, like `self_admitted`: a sibling admitted by the admit-all fallback does not make this a member.
@@ -110,8 +108,8 @@ impl ProjectLocator for IgnoreWalkLocator {
                 // Determine which ecosystem this failed manifest belongs to from its
                 // file name, to check its own membership independent of any sibling.
                 let ecosystem = Ecosystem::CANONICAL.into_iter().find(|eco| {
-                    eco.canonical_manifest_format()
-                        .is_some_and(|f| Some(f.file_name()) == manifest_path.file_name().and_then(|n| n.to_str()))
+                    Some(eco.canonical_manifest_format().file_name())
+                        == manifest_path.file_name().and_then(|n| n.to_str())
                 });
                 let self_admitted = ecosystem.is_some_and(admits_explicitly);
                 if self_admitted || any_sibling_admitted {
@@ -196,10 +194,7 @@ fn read_manifests(path: &Path) -> DirectoryManifests {
     let mut parsed = Vec::new();
     let mut failures = Vec::new();
     for ecosystem in Ecosystem::CANONICAL {
-        // Every `Ecosystem::CANONICAL` member has a canonical manifest format by construction -- see its doc comment.
-        let Some(format) = ecosystem.canonical_manifest_format() else {
-            continue;
-        };
+        let format = ecosystem.canonical_manifest_format();
         let manifest_path = path.join(format.file_name());
         let content = match callisto_model::strict_fs::read_optional(&manifest_path) {
             Ok(Some(content)) => content,

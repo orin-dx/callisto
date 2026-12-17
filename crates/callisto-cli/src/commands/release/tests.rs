@@ -50,14 +50,7 @@ fn sample() -> ReleaseIntentV1 {
         }],
     )
     .unwrap();
-    ReleaseIntentV1::new(
-        decision,
-        snapshot,
-        ExecutionTrustProfileV1::GitCommit,
-        operations,
-        vec![],
-    )
-    .unwrap()
+    ReleaseIntentV1::new(decision, snapshot, operations, vec![]).unwrap()
 }
 
 /// A persisted intent file whose operations were hand-edited into an invalid DAG

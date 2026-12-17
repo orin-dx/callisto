@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use callisto_model::{
-    CommandError, CommandOutput, CommandRunner, Ecosystem, ExecutionTrustProfileV1, ReleaseDecisionV1,
-    ReleasePackageId, SourceIdentity, Version, VersionGrammar,
+    CommandError, CommandOutput, CommandRunner, Ecosystem, ReleaseDecisionV1, ReleasePackageId, SourceIdentity,
+    Version, VersionGrammar,
 };
 
 use super::provider::PreparedOperation;
@@ -207,16 +207,9 @@ fn dual_identity_package_release_ids_agree_between_decision_and_intent_derivatio
         "derive_release_decision must produce exactly the cargo and npm identities for the dual-identity package"
     );
 
-    let intent = build_release_intent(
-        dir.path(),
-        &locator,
-        &runner,
-        &decision,
-        ExecutionTrustProfileV1::GitCommit,
-        None,
-    )
-    .unwrap()
-    .0;
+    let intent = build_release_intent(dir.path(), &locator, &runner, &decision, None)
+        .unwrap()
+        .0;
     let intent_ids: std::collections::BTreeSet<_> = intent
         .snapshot()
         .packages()
@@ -321,21 +314,9 @@ fn platform_packages_publish_by_directory_before_their_owner() {
         reasons: vec![callisto_model::ReleaseInclusionReason::ExplicitSelection],
     }])
     .unwrap();
-    let source = capability::observe_source(
-        &workspace,
-        ExecutionTrustProfileV1::GitCommit,
-        super::capability::ReleaseCheckout::Detached,
-    )
-    .unwrap();
-    let (intent, prepared) = derive::derive_release_intent_with_prepared(
-        &workspace,
-        &decision,
-        source,
-        ExecutionTrustProfileV1::GitCommit,
-        None,
-        &mut Vec::new(),
-    )
-    .unwrap();
+    let source = capability::observe_source(&workspace, super::capability::ReleaseCheckout::Detached).unwrap();
+    let (intent, prepared) =
+        derive::derive_release_intent_with_prepared(&workspace, &decision, source, None, &mut Vec::new()).unwrap();
 
     let role_of = |operation: &callisto_model::ReleaseOperation| operation.id().role.clone();
     let platforms: Vec<_> = intent
@@ -388,7 +369,7 @@ fn platform_packages_publish_by_directory_before_their_owner() {
         "two platforms, the owner publish, the owner tag"
     );
 
-    // One platform failing leaves its sibling runnable and the owner blocked.
+    // One platform left mid-attempt leaves its sibling runnable and the owner blocked.
     let mut state = crate::commands::release_test_support::pending_state(&intent);
     assert_eq!(
         crate::commands::release_execution::eligible_operations(&intent, &state),
@@ -398,14 +379,6 @@ fn platform_packages_publish_by_directory_before_their_owner() {
         .apply(
             platforms[0].id(),
             &crate::commands::release_test_support::attempt_event(),
-        )
-        .unwrap();
-    state
-        .apply(
-            platforms[0].id(),
-            &callisto_model::OperationEvent::Blocked {
-                reason: callisto_model::OperationBlockReason::IndeterminateAttempt,
-            },
         )
         .unwrap();
     crate::commands::release_test_support::publish_operation(&mut state, platforms[1].id());
@@ -503,16 +476,9 @@ fn packing_covers_every_npm_publish_of_the_plan_and_no_other_publish() {
         reasons: vec![callisto_model::ReleaseInclusionReason::ExplicitSelection],
     }])
     .unwrap();
-    let intent = build_release_intent(
-        dir.path(),
-        &locator,
-        &runner,
-        &decision,
-        ExecutionTrustProfileV1::GitCommit,
-        None,
-    )
-    .unwrap()
-    .0;
+    let intent = build_release_intent(dir.path(), &locator, &runner, &decision, None)
+        .unwrap()
+        .0;
     let validated = validate_release_intent(dir.path(), &locator, &runner, intent).unwrap();
     let out = tempfile::tempdir().unwrap();
 
@@ -596,16 +562,9 @@ fn packages_whose_names_flatten_alike_are_packed_sealed_and_published_separately
     )
     .unwrap();
     let locator = crate::IgnoreWalkLocator::new(dir.path());
-    let intent = build_release_intent(
-        dir.path(),
-        &locator,
-        &runner,
-        &decision,
-        ExecutionTrustProfileV1::GitCommit,
-        None,
-    )
-    .unwrap()
-    .0;
+    let intent = build_release_intent(dir.path(), &locator, &runner, &decision, None)
+        .unwrap()
+        .0;
     let validated = validate_release_intent(dir.path(), &locator, &runner, intent.clone()).unwrap();
     let out = tempfile::tempdir().unwrap();
 
@@ -633,7 +592,6 @@ fn packages_whose_names_flatten_alike_are_packed_sealed_and_published_separately
             continue;
         };
         super::provider::registry::adapter_for(Ecosystem::Npm)
-            .unwrap()
             .publish(&context, id, operation, Some(&verified))
             .unwrap();
     }
@@ -763,16 +721,9 @@ fn package_calls(
     all.extend(entries(Ecosystem::Npm, npm.to_vec()));
     let decision = ReleaseDecisionV1::new(all).unwrap();
     let locator = crate::IgnoreWalkLocator::new(dir.path());
-    let intent = build_release_intent(
-        dir.path(),
-        &locator,
-        &runner,
-        &decision,
-        ExecutionTrustProfileV1::GitCommit,
-        None,
-    )
-    .unwrap()
-    .0;
+    let intent = build_release_intent(dir.path(), &locator, &runner, &decision, None)
+        .unwrap()
+        .0;
     let validated = validate_release_intent(dir.path(), &locator, &runner, intent).unwrap();
     validated.package_cargo_crates().unwrap();
     let root = dir.path().canonicalize().unwrap();
@@ -849,16 +800,9 @@ fn packing_a_plan_with_no_npm_publish_runs_no_pack() {
         publishes: Default::default(),
     };
     let locator = crate::IgnoreWalkLocator::new(dir.path());
-    let intent = build_release_intent(
-        dir.path(),
-        &locator,
-        &runner,
-        &decision(),
-        ExecutionTrustProfileV1::GitCommit,
-        None,
-    )
-    .unwrap()
-    .0;
+    let intent = build_release_intent(dir.path(), &locator, &runner, &decision(), None)
+        .unwrap()
+        .0;
     let validated = validate_release_intent(dir.path(), &locator, &runner, intent).unwrap();
     let out = tempfile::tempdir().unwrap();
     assert!(validated.pack_npm_tarballs(out.path()).unwrap().is_empty());
@@ -914,14 +858,7 @@ fn an_intent_for_a_yarn_workspace_with_a_registry_only_yarn_reads_is_refused() {
     let build = |yarnrc: &str| {
         let dir = yarn_registry_fixture(yarnrc);
         let locator = crate::IgnoreWalkLocator::new(dir.path());
-        build_release_intent(
-            dir.path(),
-            &locator,
-            &RealGitRunner,
-            &decision,
-            ExecutionTrustProfileV1::GitCommit,
-            None,
-        )
+        build_release_intent(dir.path(), &locator, &RealGitRunner, &decision, None)
     };
     assert!(matches!(
         build("npmPublishRegistry: \"https://r.example/\"\n"),
@@ -936,16 +873,9 @@ fn an_intent_for_a_yarn_workspace_with_a_registry_only_yarn_reads_is_refused() {
 fn fresh_validation_rejects_manifest_change() {
     let (dir, runner) = fixture();
     let locator = crate::IgnoreWalkLocator::new(dir.path());
-    let intent = build_release_intent(
-        dir.path(),
-        &locator,
-        &runner,
-        &decision(),
-        ExecutionTrustProfileV1::GitCommit,
-        None,
-    )
-    .unwrap()
-    .0;
+    let intent = build_release_intent(dir.path(), &locator, &runner, &decision(), None)
+        .unwrap()
+        .0;
     validate_release_intent(dir.path(), &locator, &runner, intent.clone()).unwrap();
     std::fs::write(
         dir.path().join("Cargo.toml"),
@@ -961,16 +891,9 @@ fn fresh_validation_rejects_manifest_change() {
 fn prepared_capability_retains_exact_tag_and_registry_inputs() {
     let (dir, runner) = fixture();
     let locator = crate::IgnoreWalkLocator::new(dir.path());
-    let intent = build_release_intent(
-        dir.path(),
-        &locator,
-        &runner,
-        &decision(),
-        ExecutionTrustProfileV1::GitCommit,
-        None,
-    )
-    .unwrap()
-    .0;
+    let intent = build_release_intent(dir.path(), &locator, &runner, &decision(), None)
+        .unwrap()
+        .0;
     let validated = validate_release_intent(dir.path(), &locator, &runner, intent).unwrap();
     let inputs = validated.prepared();
     assert!(inputs.root.is_absolute());
@@ -1018,16 +941,9 @@ fn prepared_tag_adapter_accepts_only_the_exact_intended_target() {
         ls_remote: state_dir.path().join("ls-remote"),
     };
     let locator = crate::IgnoreWalkLocator::new(dir.path());
-    let intent = build_release_intent(
-        dir.path(),
-        &locator,
-        &runner,
-        &decision(),
-        ExecutionTrustProfileV1::GitCommit,
-        None,
-    )
-    .unwrap()
-    .0;
+    let intent = build_release_intent(dir.path(), &locator, &runner, &decision(), None)
+        .unwrap()
+        .0;
     let validated = validate_release_intent(dir.path(), &locator, &runner, intent).unwrap();
     let tag_id = ReleaseProviderSet::intent(&validated)
         .operations()
@@ -1075,16 +991,9 @@ fn prepared_tag_adapter_rejects_conflicting_existing_target() {
         ls_remote: state_dir.path().join("ls-remote"),
     };
     let locator = crate::IgnoreWalkLocator::new(dir.path());
-    let intent = build_release_intent(
-        dir.path(),
-        &locator,
-        &runner,
-        &decision(),
-        ExecutionTrustProfileV1::GitCommit,
-        None,
-    )
-    .unwrap()
-    .0;
+    let intent = build_release_intent(dir.path(), &locator, &runner, &decision(), None)
+        .unwrap()
+        .0;
     let validated = validate_release_intent(dir.path(), &locator, &runner, intent).unwrap();
     let tag_id = ReleaseProviderSet::intent(&validated)
         .operations()

@@ -5,7 +5,7 @@
 //! can only be minted from a provider observation, so `Attempting` is
 //! unreachable without having observed the operation absent first.
 
-use crate::release::{OperationBlockReason, OperationState};
+use crate::release::OperationState;
 use crate::release_observation::{AbsentProof, ExactEvidence};
 
 /// Something that happened to one operation, carrying the proof that
@@ -13,24 +13,11 @@ use crate::release_observation::{AbsentProof, ExactEvidence};
 #[derive(Debug)]
 pub enum OperationEvent {
     /// About to issue the effect; the provider was observed absent.
-    Attempt {
-        proof: AbsentProof,
-    },
+    Attempt { proof: AbsentProof },
     /// Pre-effect observation found the provider already holds exactly this result.
-    ObservedExactBeforeEffect {
-        evidence: ExactEvidence,
-    },
+    ObservedExactBeforeEffect { evidence: ExactEvidence },
     /// The effect was issued and then observed exact.
-    Confirmed {
-        evidence: ExactEvidence,
-    },
-    /// The effect failed and the provider is proven to hold nothing.
-    EffectFailedAndAbsent {
-        proof: AbsentProof,
-    },
-    Blocked {
-        reason: OperationBlockReason,
-    },
+    Confirmed { evidence: ExactEvidence },
 }
 
 /// The discriminant of an [`OperationEvent`], for error reporting and for
@@ -40,8 +27,6 @@ pub enum OperationEventKind {
     Attempt,
     ObservedExactBeforeEffect,
     Confirmed,
-    EffectFailedAndAbsent,
-    Blocked,
 }
 
 impl OperationEvent {
@@ -49,7 +34,7 @@ impl OperationEvent {
     pub fn exact_evidence(&self) -> Option<&ExactEvidence> {
         match self {
             Self::ObservedExactBeforeEffect { evidence } | Self::Confirmed { evidence } => Some(evidence),
-            Self::Attempt { .. } | Self::EffectFailedAndAbsent { .. } | Self::Blocked { .. } => None,
+            Self::Attempt { .. } => None,
         }
     }
 
@@ -58,8 +43,6 @@ impl OperationEvent {
             Self::Attempt { .. } => OperationEventKind::Attempt,
             Self::ObservedExactBeforeEffect { .. } => OperationEventKind::ObservedExactBeforeEffect,
             Self::Confirmed { .. } => OperationEventKind::Confirmed,
-            Self::EffectFailedAndAbsent { .. } => OperationEventKind::EffectFailedAndAbsent,
-            Self::Blocked { .. } => OperationEventKind::Blocked,
         }
     }
 }
@@ -79,13 +62,6 @@ pub fn transition(current: OperationState, event: &OperationEvent) -> Result<Ope
             Some(OperationState::AlreadySatisfied)
         }
         (OperationState::Attempting, OperationEventKind::Confirmed) => Some(OperationState::Published),
-        (OperationState::Attempting, OperationEventKind::EffectFailedAndAbsent) => Some(OperationState::Failed),
-        (OperationState::Pending | OperationState::Attempting, OperationEventKind::Blocked) => {
-            let OperationEvent::Blocked { reason } = event else {
-                unreachable!("event kind Blocked is produced only by OperationEvent::Blocked")
-            };
-            Some(OperationState::Blocked { reason: *reason })
-        }
         _ => None,
     };
     next.ok_or(InvalidTransition {

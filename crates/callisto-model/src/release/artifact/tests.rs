@@ -60,24 +60,6 @@ fn contextual_release_decoders_reject_cross_grammar_and_non_string_versions() {
 }
 
 #[test]
-fn contextual_release_decoders_reject_an_unimplemented_version_grammar() {
-    let intent = native_intent_with_slot(Ecosystem::Pypi, "1.2.3");
-    let mut entry = serde_json::to_value(&intent.decision().entries()[0]).unwrap();
-    let mut operation = serde_json::to_value(&intent.operations()[0].id).unwrap();
-    let mut slot = serde_json::to_value(&intent.artifact_slots()[0]).unwrap();
-    entry["package"] = serde_json::json!("maven/example");
-    operation["package"] = serde_json::json!("maven/example");
-    slot["package"] = serde_json::json!("maven/example");
-    for error in [
-        serde_json::from_value::<ReleaseDecisionEntry>(entry).unwrap_err(),
-        serde_json::from_value::<ReleaseOperationId>(operation).unwrap_err(),
-        serde_json::from_value::<ArtifactSlotId>(slot).unwrap_err(),
-    ] {
-        assert!(error.to_string().contains("no versioning implementation"));
-    }
-}
-
-#[test]
 fn contextual_release_wire_keeps_unknown_and_duplicate_field_rejection() {
     let intent = native_intent_with_slot(Ecosystem::Pypi, "1.2.3");
     let mut entry = serde_json::to_value(&intent.decision().entries()[0]).unwrap();
@@ -118,7 +100,6 @@ fn artifact_manifest_requires_exact_slot_digest_and_source_binding() {
     let operation = ReleaseOperation::artifact_upload(slot.clone(), vec![]).unwrap();
     let intent = test_intent_with_slots(
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("a".repeat(40)).unwrap(), vec![]),
-        ExecutionTrustProfileV1::GitCommit,
         vec![operation],
         vec![slot.clone()],
     )
@@ -176,7 +157,6 @@ fn artifact_manifest_source_commit_is_release_source_not_orchestration_revision(
             },
             vec![],
         ),
-        ExecutionTrustProfileV1::GitCommit,
         vec![operation],
         vec![slot.clone()],
     )
@@ -234,7 +214,6 @@ fn artifact_manifest_rejects_attestation_source_commit_swapped_for_release_sourc
             },
             vec![],
         ),
-        ExecutionTrustProfileV1::GitCommit,
         vec![operation],
         vec![slot.clone()],
     )
@@ -324,7 +303,6 @@ fn artifact_upload_ids_differing_only_by_attestation_policy_stay_distinct_under_
     };
     let intent = test_intent_with_slots(
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("d".repeat(40)).unwrap(), vec![]),
-        ExecutionTrustProfileV1::GitCommit,
         vec![first, second],
         vec![first_slot, second_slot],
     );
@@ -390,7 +368,6 @@ fn python_intent(names: &[&str]) -> ReleaseIntentV1 {
         .collect();
     test_intent_with_slots(
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("a".repeat(40)).unwrap(), vec![]),
-        ExecutionTrustProfileV1::GitCommit,
         operations,
         vec![],
     )
@@ -533,7 +510,6 @@ fn npm_intent() -> ReleaseIntentV1 {
     ];
     test_intent_with_slots(
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("a".repeat(40)).unwrap(), vec![]),
-        ExecutionTrustProfileV1::GitCommit,
         operations,
         vec![],
     )
@@ -563,7 +539,6 @@ fn cargo_publishes_name_only_the_crates_of_the_plan() {
     ];
     let intent = test_intent_with_slots(
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("a".repeat(40)).unwrap(), vec![]),
-        ExecutionTrustProfileV1::GitCommit,
         operations,
         vec![],
     )
@@ -682,7 +657,6 @@ fn a_python_only_intent_accepts_a_manifest_digest_in_its_envelope() {
     ReleaseRunEnvelopeV1::new(orchestration.clone(), &intent, None).unwrap();
     let cargo = test_intent(
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("a".repeat(40)).unwrap(), vec![]),
-        ExecutionTrustProfileV1::GitCommit,
         vec![ReleaseOperation::registry_publish(
             ReleasePackageId::new(Ecosystem::Cargo, "demo").unwrap(),
             Version::semver(1, 0, 0),

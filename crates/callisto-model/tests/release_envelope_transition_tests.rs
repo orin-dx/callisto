@@ -17,7 +17,6 @@ fn tag_intent() -> ReleaseIntentV1 {
         }])
         .unwrap(),
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("a".repeat(40)).unwrap(), vec![]).unwrap(),
-        ExecutionTrustProfileV1::GitCommit,
         vec![ReleaseOperation::tag(package, version, vec![]).unwrap()],
         vec![],
     )
@@ -46,7 +45,6 @@ fn slotted_intent() -> (ReleaseIntentV1, ArtifactSlotId) {
         }])
         .unwrap(),
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("a".repeat(40)).unwrap(), vec![]).unwrap(),
-        ExecutionTrustProfileV1::GitCommit,
         vec![ReleaseOperation::artifact_upload(slot.clone(), vec![]).unwrap()],
         vec![slot.clone()],
     )
@@ -77,30 +75,20 @@ fn event_of(kind: OperationEventKind) -> OperationEvent {
         OperationEventKind::Confirmed => OperationEvent::Confirmed {
             evidence: tag_evidence(),
         },
-        OperationEventKind::EffectFailedAndAbsent => OperationEvent::EffectFailedAndAbsent { proof: absent_proof() },
-        OperationEventKind::Blocked => OperationEvent::Blocked {
-            reason: OperationBlockReason::IndeterminateAttempt,
-        },
     }
 }
 
-const STATES: [OperationState; 6] = [
+const STATES: [OperationState; 4] = [
     OperationState::Pending,
     OperationState::Attempting,
     OperationState::Published,
     OperationState::AlreadySatisfied,
-    OperationState::Failed,
-    OperationState::Blocked {
-        reason: OperationBlockReason::IndeterminateAttempt,
-    },
 ];
 
-const EVENTS: [OperationEventKind; 5] = [
+const EVENTS: [OperationEventKind; 3] = [
     OperationEventKind::Attempt,
     OperationEventKind::ObservedExactBeforeEffect,
     OperationEventKind::Confirmed,
-    OperationEventKind::EffectFailedAndAbsent,
-    OperationEventKind::Blocked,
 ];
 
 /// The whole legal edge set, written out independently of the implementation.
@@ -111,10 +99,6 @@ fn allowed(from: OperationState, event: OperationEventKind) -> Option<OperationS
         (S::Pending, E::Attempt) => Some(S::Attempting),
         (S::Pending, E::ObservedExactBeforeEffect) => Some(S::AlreadySatisfied),
         (S::Attempting, E::Confirmed) => Some(S::Published),
-        (S::Attempting, E::EffectFailedAndAbsent) => Some(S::Failed),
-        (S::Pending | S::Attempting, E::Blocked) => Some(S::Blocked {
-            reason: OperationBlockReason::IndeterminateAttempt,
-        }),
         _ => None,
     }
 }
@@ -172,13 +156,7 @@ fn no_bounded_event_sequence_reaches_success_without_a_legal_edge() {
             }
         }
         for (state, path) in &frontier {
-            if matches!(
-                state,
-                OperationState::Published
-                    | OperationState::AlreadySatisfied
-                    | OperationState::Failed
-                    | OperationState::Blocked { .. }
-            ) {
+            if matches!(state, OperationState::Published | OperationState::AlreadySatisfied) {
                 assert!(
                     EVENTS.iter().all(|e| transition(*state, &event_of(*e)).is_err()),
                     "terminal state {state:?} must absorb every event: {path:?}"

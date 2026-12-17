@@ -3,7 +3,6 @@ use std::path::PathBuf;
 use crate::{DepKind, ManifestFormat, ManifestRole, PackageId, VersionGrammar, VersionParseError};
 
 #[derive(Debug, thiserror::Error, miette::Diagnostic, Clone, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum ModelError {
     #[error("path `{path}` is absolute; callisto-model paths are workspace-root-relative")]
     #[diagnostic(code(E001), help("Use a relative path relative to the workspace root."))]
@@ -69,7 +68,6 @@ impl ModelError {
 }
 
 #[derive(Clone, Debug, thiserror::Error, miette::Diagnostic, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum ManifestError {
     #[error("failed to read `{path}`: {message}")]
     #[diagnostic(code(E010), help("Check file permissions and path validity."))]

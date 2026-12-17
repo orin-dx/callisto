@@ -6,9 +6,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    ArtifactSlotId, CanonicalTranscript, ExecutionTrustProfileV1, IntentDigest, ReleaseDecisionV1,
-    ReleaseInputSnapshotError, ReleaseInputSnapshotV1, ReleaseInputSnapshotV1Wire, ReleaseOperation,
-    ReleaseOperationId, ReleaseOperationRole, SourceIdentity,
+    ArtifactSlotId, CanonicalTranscript, IntentDigest, ReleaseDecisionV1, ReleaseInputSnapshotError,
+    ReleaseInputSnapshotV1, ReleaseInputSnapshotV1Wire, ReleaseOperation, ReleaseOperationId, ReleaseOperationRole,
 };
 
 /// An immutable, canonical authorization intent. Graph owns its construction.
@@ -18,7 +17,6 @@ pub struct ReleaseIntentV1 {
     schema_version: u8,
     decision: ReleaseDecisionV1,
     snapshot: ReleaseInputSnapshotV1,
-    trust_profile: ExecutionTrustProfileV1,
     operations: Vec<ReleaseOperation>,
     artifact_slots: Vec<ArtifactSlotId>,
     digest: IntentDigest,
@@ -36,7 +34,6 @@ pub struct ReleaseIntentV1Wire {
     schema_version: u8,
     decision: ReleaseDecisionV1,
     snapshot: ReleaseInputSnapshotV1Wire,
-    trust_profile: ExecutionTrustProfileV1,
     operations: Vec<ReleaseOperation>,
     artifact_slots: Vec<ArtifactSlotId>,
     digest: IntentDigest,
@@ -64,13 +61,7 @@ impl ReleaseIntentV1 {
                 ReleaseIntentError::PackagesNotCanonical
             }
         })?;
-        let intent = Self::new(
-            wire.decision,
-            snapshot,
-            wire.trust_profile,
-            wire.operations,
-            wire.artifact_slots,
-        )?;
+        let intent = Self::new(wire.decision, snapshot, wire.operations, wire.artifact_slots)?;
         if intent.digest != wire.digest {
             return Err(ReleaseIntentError::DigestMismatch);
         }
@@ -92,20 +83,15 @@ impl ReleaseIntentV1 {
     /// 4 adds the `platformPublish` role, which an earlier reader cannot execute.
     /// 5 removes the release `profile`.
     /// 6 spells the crates.io registry key `crates-io`.
-    pub const SCHEMA_VERSION: u8 = 6;
+    /// 7 removes the `trustProfile`.
+    pub const SCHEMA_VERSION: u8 = 7;
 
     pub fn new(
         decision: ReleaseDecisionV1,
         snapshot: ReleaseInputSnapshotV1,
-        trust_profile: ExecutionTrustProfileV1,
         operations: Vec<ReleaseOperation>,
         mut artifact_slots: Vec<ArtifactSlotId>,
     ) -> Result<Self, ReleaseIntentError> {
-        if !matches!(trust_profile, ExecutionTrustProfileV1::GitCommit)
-            || !matches!(snapshot.source(), SourceIdentity::GitCommit { .. })
-        {
-            return Err(ReleaseIntentError::UnsupportedTrustProfile);
-        }
         validate_operations(&operations)?;
         validate_operation_roster(&decision, &operations)?;
         artifact_slots.sort();
@@ -125,12 +111,11 @@ impl ReleaseIntentV1 {
             });
         }
         validate_artifact_upload_roster(&operations, &artifact_slots)?;
-        let digest = digest_intent(&decision, &snapshot, trust_profile, &operations, &artifact_slots);
+        let digest = digest_intent(&decision, &snapshot, &operations, &artifact_slots);
         Ok(Self {
             schema_version: Self::SCHEMA_VERSION,
             decision,
             snapshot,
-            trust_profile,
             operations,
             artifact_slots,
             digest,
@@ -147,10 +132,6 @@ impl ReleaseIntentV1 {
 
     pub fn snapshot(&self) -> &ReleaseInputSnapshotV1 {
         &self.snapshot
-    }
-
-    pub fn trust_profile(&self) -> ExecutionTrustProfileV1 {
-        self.trust_profile
     }
 
     /// The operations in canonical order.
@@ -171,7 +152,6 @@ impl ReleaseIntentV1 {
 fn digest_intent(
     decision: &ReleaseDecisionV1,
     snapshot: &ReleaseInputSnapshotV1,
-    trust_profile: ExecutionTrustProfileV1,
     operations: &[ReleaseOperation],
     artifact_slots: &[ArtifactSlotId],
 ) -> IntentDigest {
@@ -179,13 +159,6 @@ fn digest_intent(
     transcript.push_bytes("schema", [ReleaseIntentV1::SCHEMA_VERSION]);
     transcript.push_str("decision", decision.digest().as_str());
     transcript.push_str("snapshot", snapshot.digest().as_str());
-    transcript.push_str(
-        "trust-profile",
-        match trust_profile {
-            ExecutionTrustProfileV1::GitCommit => "git-commit",
-            ExecutionTrustProfileV1::HermeticContent => "hermetic-content",
-        },
-    );
     for operation in operations {
         transcript.push_str("operation", &operation_id_text(&operation.id));
         for prerequisite in &operation.prerequisites {
@@ -347,14 +320,7 @@ pub fn canonical_operation_order(
 
 /// Validation failure for a durable intent DAG.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error, miette::Diagnostic)]
-#[non_exhaustive]
 pub enum ReleaseIntentError {
-    #[error("durable release intents support only clean Git commit trust in v1")]
-    #[diagnostic(
-        code(E284),
-        help("build the intent from a clean Git commit source with the GitCommit trust profile")
-    )]
-    UnsupportedTrustProfile,
     #[error("release operation `{id:?}` is not authorized by the embedded release decision")]
     #[diagnostic(
         code(E285),

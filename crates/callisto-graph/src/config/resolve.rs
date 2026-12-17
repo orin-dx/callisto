@@ -302,7 +302,6 @@ pub fn parse_publish_target(s: &str, registries: &BTreeMap<RegistryKey, Registry
                     access: None,
                 }),
                 Ecosystem::Pypi => (name == RegistryKey::PYPI).then_some(PublishTarget::Pypi { index: None }),
-                _ => None,
             }
         }
     }
@@ -673,7 +672,7 @@ pub fn resolve(root: &Path, raw: RawConfig) -> Result<ResolvedConfig, ConfigErro
     // Resolve [[package]] blocks into per-package override rules, keeping declaration order.
     let mut packages: Vec<(PackageMatch, PackageConfig)> = Vec::new();
     for raw_pkg in raw.package.unwrap_or_default() {
-        ConfigError::require_canonical_ecosystem(&raw_pkg.pattern, "[[package]] match")?;
+        ConfigError::require_qualified(&raw_pkg.pattern, "[[package]] match")?;
         let invalid_match = |reason: String| ConfigError::InvalidPackageMatch {
             path: callisto_toml.clone(),
             location: "[[package]] match".to_owned(),

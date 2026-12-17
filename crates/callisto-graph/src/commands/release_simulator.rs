@@ -18,11 +18,10 @@ use std::time::Duration;
 
 use callisto_model::{
     AbsentProof, ApplyPermit, ArtifactDigest, ArtifactManifestEntryV1, ArtifactManifestV1, ArtifactSlotId, CommitSha,
-    Ecosystem, ExactEvidence, ExecutionTrustProfileV1, GitHubArtifactAttestationV1, GitHubRepository,
-    ProviderConflictReason, ProviderEvidenceV1, ProviderIndeterminateCause, ProviderObservationV1,
-    RegistryBindingDigest, RegistryBindingId, ReleaseDecisionEntry, ReleaseDecisionV1, ReleaseInclusionReason,
-    ReleaseInputSnapshotV1, ReleaseIntentV1, ReleaseOperation, ReleaseOperationId, ReleasePackageId, ReleaseReceiptV1,
-    SourceIdentity, Version,
+    Ecosystem, ExactEvidence, GitHubArtifactAttestationV1, GitHubRepository, ProviderConflictReason,
+    ProviderEvidenceV1, ProviderIndeterminateCause, ProviderObservationV1, RegistryBindingDigest, RegistryBindingId,
+    ReleaseDecisionEntry, ReleaseDecisionV1, ReleaseInclusionReason, ReleaseInputSnapshotV1, ReleaseIntentV1,
+    ReleaseOperation, ReleaseOperationId, ReleasePackageId, ReleaseReceiptV1, SourceIdentity, Version,
 };
 
 use crate::commands::release::provider::preflight_from_observation;
@@ -154,7 +153,6 @@ fn simulator_intent() -> (ReleaseIntentV1, ArtifactManifestV1) {
     let intent = ReleaseIntentV1::new(
         decision,
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("a".repeat(40)).unwrap(), vec![]).unwrap(),
-        ExecutionTrustProfileV1::GitCommit,
         operations,
         slots.clone(),
     )

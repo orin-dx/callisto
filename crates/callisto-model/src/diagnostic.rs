@@ -82,13 +82,8 @@ pub enum StrictFlag {
 /// Stable machine-readable identifier for one kind of [`Diagnostic`]. Serializes to
 /// kebab-case (e.g. `"empty-changeset"`) — the wire form every `--format json` consumer
 /// matches on, so a variant's Rust name and its JSON string always move together.
-///
-/// `#[non_exhaustive]`: a new variant is not a breaking change for a consumer that already
-/// handles an unrecognized code gracefully, which any `--format json` consumer parsing this
-/// as an open string set should.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
-#[non_exhaustive]
 pub enum DiagnosticCode {
     /// A changeset file has no entries at all.
     EmptyChangeset,

@@ -46,7 +46,6 @@ fn durable_prerequisites_decode_with_their_own_package_ecosystem() {
     .unwrap();
     let intent = test_intent(
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("a".repeat(40)).unwrap(), vec![]),
-        ExecutionTrustProfileV1::GitCommit,
         vec![cargo, python],
     )
     .unwrap();
@@ -94,9 +93,6 @@ fn native_decision_and_intent_validation_stays_strict() {
     let mut changed = wire.clone();
     changed["operations"][3]["id"]["role"]["slot"]["version"] = serde_json::json!("1.2.4");
     assert!(serde_json::from_value::<ReleaseIntentV1>(changed).is_err());
-    let mut changed = wire.clone();
-    changed["trustProfile"] = serde_json::json!("hermeticContent");
-    assert!(serde_json::from_value::<ReleaseIntentV1>(changed).is_err());
     let mut changed = wire;
     changed["schemaVersion"] = serde_json::json!(9);
     assert!(serde_json::from_value::<ReleaseIntentV1>(changed).is_err());
@@ -143,18 +139,10 @@ fn release_intent_rejects_noncanonical_duplicate_and_cyclic_dags() {
     let tag = ReleaseOperation::tag(package, version, vec![publish.id().clone()]).unwrap();
     let snapshot = ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("a".repeat(40)).unwrap(), vec![]);
 
-    let reversed = test_intent(
-        snapshot.clone(),
-        ExecutionTrustProfileV1::GitCommit,
-        vec![tag.clone(), publish.clone()],
-    );
+    let reversed = test_intent(snapshot.clone(), vec![tag.clone(), publish.clone()]);
     assert!(matches!(reversed, Err(ReleaseIntentError::NonCanonicalOperationOrder)));
 
-    let duplicate = test_intent(
-        snapshot,
-        ExecutionTrustProfileV1::GitCommit,
-        vec![publish.clone(), publish],
-    );
+    let duplicate = test_intent(snapshot, vec![publish.clone(), publish]);
     assert!(matches!(duplicate, Err(ReleaseIntentError::DuplicateOperation { .. })));
 
     let mut cycle_publish = ReleaseOperation::registry_publish(
@@ -168,7 +156,6 @@ fn release_intent_rejects_noncanonical_duplicate_and_cyclic_dags() {
     cycle_publish.prerequisites = vec![tag.id().clone()];
     let cycle = test_intent(
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("b".repeat(40)).unwrap(), vec![]),
-        ExecutionTrustProfileV1::GitCommit,
         vec![cycle_publish, tag],
     );
     assert!(matches!(cycle, Err(ReleaseIntentError::Cycle { .. })));
@@ -287,7 +274,6 @@ fn durable_intent_wire_rejects_forged_digest_unknown_fields_and_invalid_dag() {
     .unwrap();
     let intent = test_intent(
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("d".repeat(40)).unwrap(), vec![]),
-        ExecutionTrustProfileV1::GitCommit,
         vec![operation],
     )
     .unwrap();
@@ -324,7 +310,6 @@ fn an_intent_reports_a_noncanonical_or_unsupported_snapshot_by_its_own_code() {
             SourceIdentity::git_commit("d".repeat(40)).unwrap(),
             vec![input("cargo/alpha", 'a'), input("cargo/zeta", 'b')],
         ),
-        ExecutionTrustProfileV1::GitCommit,
         vec![operation],
     )
     .unwrap();

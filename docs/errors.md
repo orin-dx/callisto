@@ -6,7 +6,7 @@ One registry: every diagnostic code is a numeric `E####`, across every crate (`c
 
 "Fix" is the code's `help(...)` text verbatim. "—" means the variant has no help text in the source.
 
-Retired codes, no longer emitted and never reused: E008, E042, E043, E047, E050, E053, E055, E187, E195, E199, E216, E217, E218, E248, E253, E254, E257, E258, E262, E282, E318, E339. E254 once covered every invalid `callisto.toml` value, under the name "unknown key"; an unknown key is E325, and each value condition now has its own code (E330 to E338). E318 refused `release-pr decide` in pre mode; a release PR now runs a whole pre cycle.
+Retired codes, no longer emitted and never reused: E008, E042, E043, E047, E050, E053, E055, E187, E195, E199, E216, E217, E218, E248, E253, E254, E257, E258, E262, E282, E284, E318, E339. E254 once covered every invalid `callisto.toml` value, under the name "unknown key"; an unknown key is E325, and each value condition now has its own code (E330 to E338). E318 refused `release-pr decide` in pre mode; a release PR now runs a whole pre cycle.
 
 ## callisto-model
 
@@ -62,7 +62,6 @@ Retired codes, no longer emitted and never reused: E008, E042, E043, E047, E050,
 | E261 | Tag template contains an unknown placeholder | Remove the unknown placeholder; `{version}` is the only placeholder supported. |
 | E263 | Tag template has no literal text around `{version}`; its tag glob would be `*` | Add literal text before or after `{version}` so the tag glob is not `*`. |
 | E264 | Tag template renders a value that is not a legal Git ref name | Change the tag template so its rendered form is a legal Git ref name. |
-| E284 | Durable release intent uses a trust profile other than a clean Git commit | build the intent from a clean Git commit source with the GitCommit trust profile |
 | E285 | Release operation is not authorized by the embedded release decision | only include operations for packages present in the release decision |
 | E286 | Release intent repeats an artifact slot | list each artifact slot at most once |
 | E287 | Release intent artifact slot's asset is built by a package outside the release | release the asset's package too, or put it in the product's [[fixed-group]] |
@@ -199,7 +198,7 @@ Retired codes, no longer emitted and never reused: E008, E042, E043, E047, E050,
 | E139 | Artifact doesn't match its manifest digest or byte length | Rebuild and re-attest the artifact; it was not uploaded. |
 | E140 | GitHub could not verify the artifact's attestation | Verify that the artifact was built by the exact trusted workflow and source commit declared in the release intent. |
 | E157 | Registry reported a package version published, but still did not show it after the confirmation window. Callisto waits the registry's `confirm-timeout` (default 6 minutes for npm and PyPI, 2 for Cargo) before reporting this. After a text-mode error, the most recent failed command, its exit status and the end of its stderr and stdout (20 lines or 2 KiB each, credentials redacted) are printed. | The publish command already ran and the registry client reported success; this is registry propagation lag, not an unauthorized or stale operation. Re-run the failed job once the registry shows the version -- do not regenerate the release intent. To wait longer, set `confirm-timeout` on the registry in callisto.toml. |
-| E158 | Release intent could not be constructed | Fix the reported release-intent construction problem (for example, an unsupported execution trust profile) and rebuild the release intent from a valid decision. |
+| E158 | Release intent could not be constructed | Fix the reported release-intent construction problem and rebuild the release intent from a valid decision. |
 | E159 | Release operation could not be constructed | Fix the reported release-operation construction problem in the source release decision or package graph. |
 | E160 | Release decision could not be constructed | Fix the reported release-decision problem (for example an empty or duplicate roster) and re-derive it. |
 | E161 | Release input snapshot could not be constructed | Fix the reported release-input-snapshot problem (for example a duplicated package) and re-derive it. |
@@ -309,7 +308,7 @@ Retired codes, no longer emitted and never reused: E008, E042, E043, E047, E050,
 | E314 | Cannot apply the version plan: N file(s) cannot be written, so nothing was changed | Fix the files named above (a missing file, permissions, a symbolic link Git cannot stage, or a path a .gitignore ignores) and re-run; no manifest, changelog or changeset was touched. |
 | E315 | Commit-based version inference needs the full Git history, but this repository is a shallow clone | Fetch the full history (`git fetch --unshallow`, or `fetch-depth: 0` for actions/checkout), or give the packages that need no commit inference `release-trigger = "changeset"`. |
 | E316 | A package reference uses the colon form (`cargo:foo`). The slash form is the only qualified spelling in `callisto.toml`, changesets, `pre.json` and command-line arguments. | Write the ecosystem and name with a slash: `<canonical>`. |
-| E317 | A package named in `callisto.toml`, or in `add --package` or `matrix --package`, has no ecosystem (`foo`). Those places accept no other form; changeset entries keep native names. | Write the ecosystem and name with a slash, such as `cargo/<given>`, `npm/<given>` or `pypi/<given>`. |
+| E317 | A package named in `callisto.toml`, or in `add --package` or `matrix --package`, has no ecosystem (`foo`) or an unsupported one (`go/foo`). Those places accept no other form; changeset entries keep native names. | Write the ecosystem and name with a slash, such as `cargo/<given>`, `npm/<given>` or `pypi/<given>`. |
 | E319 | A dependency spec is out of range of the new version and cannot be rewritten mechanically (an npm range with spaces, `||`, a hyphen or a wildcard, or a Cargo range whose upper bound excludes the new version) | Edit the range in <manifest> so it covers <version> (Callisto rewrites only single-operator ranges), then re-run. |
 | E320 | A local release would tag a version the registry already holds on a commit whose files differ from the commit that set it, or whose version commit is not in this history. The fix names the commit to check out (`git checkout --detach <sha>`); `callisto release` then adopts the published version and tags that commit. When no commit is named, check out the commit that was published, or tag it by hand. | <fix> |
 | E321 | A `[registries.<name>]` entry for a custom registry has no `kind` | Add `kind = "cargo"`, `kind = "npm"` or `kind = "pypi"` to `[registries.<registry>]`. Only the predeclared `crates-io`, `npm` and `pypi` registries may leave it out. |

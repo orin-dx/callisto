@@ -11,7 +11,7 @@ use callisto_model::{
 };
 
 use crate::commands::registry_argv;
-use crate::error::{CommandFailure, RemoteConflict, UnsupportedReleaseFeature};
+use crate::error::{CommandFailure, RemoteConflict};
 use crate::GraphError;
 
 use super::http::parse_http_response;
@@ -33,7 +33,7 @@ impl ReleaseProvider for RegistryProvider {
         request: &ProviderRequest<'_>,
     ) -> Result<ProviderObservationV1, GraphError> {
         let operation = registry_operation(request)?;
-        registry_observation(adapter_for(request.id.package.ecosystem())?, context, operation)
+        registry_observation(adapter_for(request.id.package.ecosystem()), context, operation)
     }
 
     fn preflight_conflict(&self) -> RemoteConflict {
@@ -45,7 +45,7 @@ impl ReleaseProvider for RegistryProvider {
         context: &ProviderContext<'_>,
         request: &ProviderRequest<'_>,
     ) -> Result<ReleasePreflight, GraphError> {
-        let adapter = adapter_for(request.id.package.ecosystem())?;
+        let adapter = adapter_for(request.id.package.ecosystem());
         let operation = registry_operation(request)?;
         let preflight = adapter.preflight(context, request.id, operation, request.artifacts)?;
         if matches!(preflight, ReleasePreflight::AlreadySatisfied { .. }) {
@@ -55,7 +55,7 @@ impl ReleaseProvider for RegistryProvider {
     }
 
     fn defers_confirmation(&self, request: &ProviderRequest<'_>) -> bool {
-        adapter_for(request.id.package.ecosystem()).is_ok_and(|adapter| adapter.defers_confirmation())
+        adapter_for(request.id.package.ecosystem()).defers_confirmation()
     }
 
     fn issue(
@@ -65,7 +65,7 @@ impl ReleaseProvider for RegistryProvider {
         _effect: &EffectAuthorization<'_>,
     ) -> Result<(), GraphError> {
         let operation = registry_operation(request)?;
-        let adapter = adapter_for(request.id.package.ecosystem())?;
+        let adapter = adapter_for(request.id.package.ecosystem());
         if !adapter.defers_confirmation() {
             return Err(GraphError::ReleaseInvariant {
                 detail: format!("`{}` is confirmed as it is published", request.id),
@@ -75,10 +75,9 @@ impl ReleaseProvider for RegistryProvider {
     }
 
     fn confirmation_window(&self, request: &ProviderRequest<'_>) -> Duration {
-        match (registry_operation(request), adapter_for(request.id.package.ecosystem())) {
-            (Ok(operation), Ok(adapter)) => visibility_window(adapter, operation),
-            _ => Duration::ZERO,
-        }
+        registry_operation(request).map_or(Duration::ZERO, |operation| {
+            visibility_window(adapter_for(request.id.package.ecosystem()), operation)
+        })
     }
 
     fn publish(
@@ -88,7 +87,7 @@ impl ReleaseProvider for RegistryProvider {
         _effect: &EffectAuthorization<'_>,
     ) -> Result<ExactEvidence, GraphError> {
         let operation = registry_operation(request)?;
-        let adapter = adapter_for(request.id.package.ecosystem())?;
+        let adapter = adapter_for(request.id.package.ecosystem());
         run_publish_client(adapter, context, request, operation)?;
         // Neither a zero exit nor the client's "already exists" text is a
         // receipt: a yanked version is not the version this intent authorized,
@@ -271,18 +270,15 @@ pub(crate) fn recorded_repository(
     ecosystem: Ecosystem,
     operation: &RegistryPublishOperation,
 ) -> Option<String> {
-    adapter_for(ecosystem).ok()?.repository(context, operation)
+    adapter_for(ecosystem).repository(context, operation)
 }
 
 /// The production adapter set, keyed by ecosystem.
-pub(crate) fn adapter_for(ecosystem: Ecosystem) -> Result<&'static dyn RegistryEcosystem, GraphError> {
+pub(crate) fn adapter_for(ecosystem: Ecosystem) -> &'static dyn RegistryEcosystem {
     match ecosystem {
-        Ecosystem::Cargo => Ok(&CargoRegistry),
-        Ecosystem::Npm => Ok(&NpmRegistry),
-        Ecosystem::Pypi => Ok(&PypiRegistry),
-        _ => Err(GraphError::UnsupportedRelease {
-            feature: UnsupportedReleaseFeature::Ecosystem,
-        }),
+        Ecosystem::Cargo => &CargoRegistry,
+        Ecosystem::Npm => &NpmRegistry,
+        Ecosystem::Pypi => &PypiRegistry,
     }
 }
 

@@ -190,7 +190,6 @@ impl TryFrom<String> for TagName {
 
 /// Errors produced while parsing a [`TagName`].
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
 pub enum TagNameError {
     #[error("`{name}` is not a valid Git tag name")]
     InvalidGitRefName { name: String },
@@ -286,7 +285,6 @@ pub fn select_last_tag<'a>(
 }
 
 #[derive(Clone, Debug, thiserror::Error, miette::Diagnostic, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum TagTemplateError {
     #[error("tag template `{template}` contains no `{{version}}` placeholder")]
     #[diagnostic(code(E259), help("Add a `{{version}}` placeholder to the tag template."))]

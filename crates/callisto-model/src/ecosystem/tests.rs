@@ -66,32 +66,6 @@ fn maps_ecosystem_prefixes() {
 }
 
 #[test]
-fn canonical_ecosystems_each_have_a_canonical_manifest_format() {
-    assert_eq!(Ecosystem::CANONICAL.len(), 3);
-    assert_eq!(
-        Ecosystem::Cargo.canonical_manifest_format(),
-        Some(ManifestFormat::CargoToml)
-    );
-    assert_eq!(
-        Ecosystem::Npm.canonical_manifest_format(),
-        Some(ManifestFormat::PackageJson)
-    );
-    assert_eq!(
-        Ecosystem::Pypi.canonical_manifest_format(),
-        Some(ManifestFormat::PyprojectToml)
-    );
-}
-
-#[test]
-fn non_canonical_ecosystems_have_no_canonical_manifest_format() {
-    assert_eq!(Ecosystem::Go.canonical_manifest_format(), None);
-    assert_eq!(Ecosystem::Maven.canonical_manifest_format(), None);
-    assert_eq!(Ecosystem::NuGet.canonical_manifest_format(), None);
-    assert_eq!(Ecosystem::Deno.canonical_manifest_format(), None);
-    assert_eq!(Ecosystem::Jsr.canonical_manifest_format(), None);
-}
-
-#[test]
 fn normalize_pypi_package_name_treats_hyphen_underscore_dot_as_equivalent() {
     assert_eq!(normalize_pypi_package_name("my-package"), "my_package");
     assert_eq!(normalize_pypi_package_name("my_package"), "my_package");

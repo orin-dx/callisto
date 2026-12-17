@@ -204,7 +204,7 @@ fn observe_cargo(operation: &RegistryPublishOperation) -> (ProviderObservationV1
     let sleeper = RecordingSleeper::new();
     let workspace = fixture.workspace.clone();
     let context = ProviderContext::new(&workspace, &runner, None).with_sleeper(&sleeper);
-    let observation = registry_observation(adapter_for(Ecosystem::Cargo).unwrap(), &context, operation).unwrap();
+    let observation = registry_observation(adapter_for(Ecosystem::Cargo), &context, operation).unwrap();
     (observation, sleeper.waits())
 }
 
@@ -489,7 +489,7 @@ fn observe_npm(output: CommandOutput) -> ProviderObservationV1 {
     let root = std::env::temp_dir();
     let context = ProviderContext::new(&root, &runner, None).with_sleeper(&sleeper);
     let operation = operation("npm", "callisto-no-such-package-zz", "1.0.0");
-    registry_observation(adapter_for(Ecosystem::Npm).unwrap(), &context, &operation).unwrap()
+    registry_observation(adapter_for(Ecosystem::Npm), &context, &operation).unwrap()
 }
 
 fn npm_json_error(code: &str, summary: &str) -> String {
@@ -555,8 +555,7 @@ fn confirm_npm(
     let context = ProviderContext::new(&root, &runner, None).with_sleeper(&sleeper);
     let mut operation = operation("npm", "callisto-no-such-package-zz", "1.0.0");
     operation.registry.confirm_timeout = confirm_timeout;
-    let observation =
-        confirmed_registry_observation(adapter_for(Ecosystem::Npm).unwrap(), &context, &operation).unwrap();
+    let observation = confirmed_registry_observation(adapter_for(Ecosystem::Npm), &context, &operation).unwrap();
     (observation, sleeper.waits())
 }
 
@@ -613,7 +612,7 @@ fn the_npm_adapter_reads_the_repository_a_published_version_names() {
         let root = std::env::temp_dir();
         let context = ProviderContext::new(&root, &runner, None);
         let operation = operation("npm", "callisto-no-such-package-zz", "1.0.0");
-        adapter_for(Ecosystem::Npm).unwrap().repository(&context, &operation)
+        adapter_for(Ecosystem::Npm).repository(&context, &operation)
     };
     assert_eq!(
         read(npm_output(
@@ -1074,16 +1073,6 @@ fn the_simple_index_url_uses_the_default_endpoint_and_the_normalized_project_nam
 
 // ----------------------------------------------------- adapter capabilities
 
-#[test]
-fn an_ecosystem_with_no_registry_adapter_is_unsupported() {
-    assert!(matches!(
-        adapter_for(Ecosystem::NuGet),
-        Err(GraphError::UnsupportedRelease {
-            feature: UnsupportedReleaseFeature::Ecosystem
-        })
-    ));
-}
-
 /// Records every command and answers success, so a publish argv can be read back.
 struct RecordingRunner(std::sync::Mutex<Vec<(String, Vec<String>, PathBuf)>>);
 
@@ -1218,7 +1207,7 @@ fn npm_view_args_carry_the_userconfig_only_when_there_is_one() {
 #[test]
 fn the_confirmation_and_repository_lookups_pass_the_publish_config_to_npm_view() {
     let root = tempfile::tempdir().unwrap();
-    let adapter = adapter_for(Ecosystem::Npm).unwrap();
+    let adapter = adapter_for(Ecosystem::Npm);
     let operation = operation("npm", "pkg", "1.0.0");
     let view_calls = |config: Option<&str>| {
         temp_env::with_var("CALLISTO_PUBLISH_NPM_CONFIG", config, || {
@@ -1377,7 +1366,6 @@ fn a_platform_package_is_packed_by_directory_with_npm_and_published_as_a_tarball
         platform.by_directory = true;
 
         adapter_for(Ecosystem::Npm)
-            .unwrap()
             .publish(&context, &operation_id(Ecosystem::Npm, &platform), &platform, None)
             .unwrap();
         let calls = runner.calls();
@@ -1402,7 +1390,6 @@ fn a_platform_package_is_packed_by_directory_with_npm_and_published_as_a_tarball
         let context = ProviderContext::new(root.path(), &runner, None);
         let owner = operation("npm", "@s/cli", "1.0.0");
         adapter_for(Ecosystem::Npm)
-            .unwrap()
             .publish(&context, &operation_id(Ecosystem::Npm, &owner), &owner, None)
             .unwrap();
         assert_eq!(runner.calls()[0].0, "pnpm");
@@ -1455,7 +1442,6 @@ fn a_pack_that_writes_another_tarball_than_the_planned_one_publishes_nothing() {
         let context = ProviderContext::new(root.path(), &runner, None);
         let package = operation("npm", "pkg", "1.0.0");
         let error = adapter_for(Ecosystem::Npm)
-            .unwrap()
             .publish(&context, &operation_id(Ecosystem::Npm, &package), &package, None)
             .unwrap_err();
         assert!(
@@ -1479,7 +1465,6 @@ fn a_sealed_tarball_is_published_without_packing() {
         let artifacts = sealed.verified();
 
         adapter_for(Ecosystem::Npm)
-            .unwrap()
             .publish(
                 &context,
                 &operation_id(Ecosystem::Npm, &package),
@@ -1506,7 +1491,7 @@ fn the_ci_route_without_a_manifest_refuses_to_pack_and_the_local_route_packs() {
     temp_env::with_var_unset("CALLISTO_PUBLISH_NPM_CONFIG", || {
         let root = tempfile::tempdir().unwrap();
         let package = operation("npm", "pkg", "1.0.0");
-        let adapter = adapter_for(Ecosystem::Npm).unwrap();
+        let adapter = adapter_for(Ecosystem::Npm);
 
         let runner = PackingRunner::new("pkg-1.0.0.tgz", "pkg", "1.0.0");
         let ci = ProviderContext::new(root.path(), &runner, None).with_route(PublishRoute::Ci);
@@ -1547,7 +1532,6 @@ fn a_cargo_publish_skips_verification_only_on_the_ci_route() {
         let context = ProviderContext::new(root.path(), &runner, None).with_route(route);
         let publish = operation(RegistryKey::CRATES_IO, "demo", "2.0.0");
         adapter_for(Ecosystem::Cargo)
-            .unwrap()
             .publish(&context, &operation_id(Ecosystem::Cargo, &publish), &publish, None)
             .unwrap();
         let args = runner.0.lock().unwrap()[0].1.clone();
@@ -1567,7 +1551,6 @@ fn a_manifest_that_seals_no_tarball_for_the_package_is_refused_without_running_a
         let sealed = SealedNpm::new("npm/other", &[("other-1.0.0.tgz", "bytes")]);
         let artifacts = sealed.verified();
         let error = adapter_for(Ecosystem::Npm)
-            .unwrap()
             .publish(
                 &context,
                 &operation_id(Ecosystem::Npm, &package),
@@ -1604,7 +1587,6 @@ fn a_sealed_tarball_swapped_after_verification_is_not_published() {
             let artifacts = sealed.verified();
             let _swapped = swap.apply(&sealed.dir.path().join("pkg-1.0.0.tgz"), b"sealed bytes");
             let error = adapter_for(Ecosystem::Npm)
-                .unwrap()
                 .publish(
                     &context,
                     &operation_id(Ecosystem::Npm, &package),
@@ -1671,7 +1653,6 @@ fn a_cargo_publish_names_a_custom_registry_and_omits_the_default() {
         let context = ProviderContext::new(root.path(), &runner, None);
         let publish = operation(key, "demo", "2.0.0");
         adapter_for(Ecosystem::Cargo)
-            .unwrap()
             .publish(&context, &operation_id(Ecosystem::Cargo, &publish), &publish, None)
             .unwrap();
         let args = runner.0.lock().unwrap()[0].1.clone();
@@ -1696,7 +1677,6 @@ fn a_configured_npm_registry_reaches_the_publish_in_a_yarn_workspace() {
         publish.registry.endpoint = Some("https://npm.corp.example/".to_owned());
 
         adapter_for(Ecosystem::Npm)
-            .unwrap()
             .publish(&context, &operation_id(Ecosystem::Npm, &publish), &publish, None)
             .unwrap();
         let calls = runner.calls();
@@ -1733,7 +1713,7 @@ fn observing_and_publishing_a_nested_npm_package_all_run_in_the_workspace_that_o
         write("web/packages/a/package.json", r#"{"name":"a","version":"1.0.0"}"#);
         let runner = PackingRunner::new("a-1.0.0.tgz", "a", "1.0.0");
         let context = ProviderContext::new(root.path(), &runner, None);
-        let adapter = adapter_for(Ecosystem::Npm).unwrap();
+        let adapter = adapter_for(Ecosystem::Npm);
 
         let mut package = operation("npm", "a", "1.0.0");
         package.package_dir = PathBuf::from("web/packages/a");

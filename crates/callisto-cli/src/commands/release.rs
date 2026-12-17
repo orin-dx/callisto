@@ -18,10 +18,10 @@ use callisto_graph::commands::{
 use callisto_graph::locate::IgnoreWalkLocator;
 use callisto_graph::GraphError;
 use callisto_model::{
-    ApplyPermit, ArtifactDigest, ArtifactManifestEntryV1, ArtifactManifestV1, CommitSha, ExecutionTrustProfileV1,
-    GitHubArtifactAttestationV1, PackageId, ReleaseArtifactManifestReport, ReleaseDryRunReport, ReleaseExecuteReport,
-    ReleaseIntentV1, ReleaseIntentV1Wire, ReleaseNothingReport, ReleasePackageId, ReleasePlanReport, ReleaseReceiptV1,
-    ReleaseReport, ReleaseRunEnvelopeV1,
+    ApplyPermit, ArtifactDigest, ArtifactManifestEntryV1, ArtifactManifestV1, CommitSha, GitHubArtifactAttestationV1,
+    PackageId, ReleaseArtifactManifestReport, ReleaseDryRunReport, ReleaseExecuteReport, ReleaseIntentV1,
+    ReleaseIntentV1Wire, ReleaseNothingReport, ReleasePackageId, ReleasePlanReport, ReleaseReceiptV1, ReleaseReport,
+    ReleaseRunEnvelopeV1,
 };
 
 use crate::cli::{
@@ -234,11 +234,7 @@ fn release(
     if let Some(receipt) = &receipt {
         receipt.probe()?;
     }
-    let callisto_model::SourceIdentity::GitCommit { sha } = intent.snapshot().source() else {
-        return Err(CliError::ReleaseEnvelopeInvalid {
-            detail: "a local release source must be a Git commit".to_owned(),
-        });
-    };
+    let callisto_model::SourceIdentity::GitCommit { sha } = intent.snapshot().source();
     // A local run is its own orchestration, so both revisions are the source commit.
     let envelope =
         ReleaseRunEnvelopeV1::new(sha.clone(), &intent, None).map_err(|error| CliError::ReleaseEnvelopeInvalid {
@@ -820,7 +816,6 @@ fn plan(args: ReleasePlanArgs, global: &GlobalArgs) -> Result<ExitCode, CliError
                 &locator,
                 &runner,
                 &decision,
-                ExecutionTrustProfileV1::GitCommit,
                 Some(&callisto_graph::commands::ArtifactBuildPolicy {
                     repository,
                     workflow_path: callisto_model::RELEASE_COORDINATOR_WORKFLOW_PATH.to_owned(),
@@ -839,14 +834,7 @@ fn plan(args: ReleasePlanArgs, global: &GlobalArgs) -> Result<ExitCode, CliError
                     "notice: --orchestration-revision and --artifact-repository ignored: the source has no [release] section; planning with zero artifact slots",
                 )?;
             }
-            build_release_intent(
-                &workspace.root,
-                &locator,
-                &runner,
-                &decision,
-                ExecutionTrustProfileV1::GitCommit,
-                None,
-            )?
+            build_release_intent(&workspace.root, &locator, &runner, &decision, None)?
         }
     };
     let out_path = out.path().to_path_buf();

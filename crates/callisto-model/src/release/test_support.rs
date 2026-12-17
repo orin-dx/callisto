@@ -135,7 +135,6 @@ pub(super) fn native_intent_with_slot(ecosystem: Ecosystem, raw: &str) -> Releas
     operations.extend([publish, tag, forge, upload, complete]);
     test_intent_with_slots(
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("a".repeat(40)).unwrap(), vec![]),
-        ExecutionTrustProfileV1::GitCommit,
         operations,
         vec![slot],
     )
@@ -144,15 +143,13 @@ pub(super) fn native_intent_with_slot(ecosystem: Ecosystem, raw: &str) -> Releas
 
 pub(super) fn test_intent(
     snapshot: Result<ReleaseInputSnapshotV1, ReleaseInputSnapshotError>,
-    trust_profile: ExecutionTrustProfileV1,
     operations: Vec<ReleaseOperation>,
 ) -> Result<ReleaseIntentV1, ReleaseIntentError> {
-    test_intent_with_slots(snapshot, trust_profile, operations, vec![])
+    test_intent_with_slots(snapshot, operations, vec![])
 }
 
 pub(super) fn test_intent_with_slots(
     snapshot: Result<ReleaseInputSnapshotV1, ReleaseInputSnapshotError>,
-    trust_profile: ExecutionTrustProfileV1,
     operations: Vec<ReleaseOperation>,
     slots: Vec<ArtifactSlotId>,
 ) -> Result<ReleaseIntentV1, ReleaseIntentError> {
@@ -171,7 +168,6 @@ pub(super) fn test_intent_with_slots(
     ReleaseIntentV1::new(
         ReleaseDecisionV1::new(entries).expect("test operations define a roster"),
         snapshot.expect("test snapshot is valid"),
-        trust_profile,
         operations,
         slots,
     )
