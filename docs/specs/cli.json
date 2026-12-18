@@ -30,7 +30,7 @@
     {
       "name": "version",
       "signature": "callisto version [--no-refresh-lockfiles] [--strict] [--allow-empty-changesets] [--emit-decision <PATH>] [--emit-preview <PATH>]",
-      "description": "Consumes pending changesets and applies the planned version bumps.",
+      "description": "Consumes pending changesets and applies the planned version bumps. `--emit-decision` and `--emit-preview` are release-workflow plumbing, hidden from help.",
       "error_conditions": [
         "With --strict, no pending changesets exits 1 with an error diagnostic."
       ]

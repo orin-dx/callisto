@@ -21,7 +21,7 @@ Agent-specific rules (invariants, fixing-bugs workflow, specs/plans, crate/licen
 git clone https://github.com/orin-dx/callisto.git
 cd callisto
 just hooks   # installs .git/hooks/pre-commit and pre-push
-just ci      # full local verification pipeline
+just ci      # the local part of CI; see the PR checklist for what only CI runs
 ```
 
 ---
@@ -30,7 +30,7 @@ just ci      # full local verification pipeline
 
 | Command | Runs |
 | :--- | :--- |
-| `just ci` | Everything CI runs except Docker-based actionlint and the binary-dependent release-PR/artifact-preflight jobs: `fmt-check lint fuzz-check doctest audit doc-check zizmor workflow-contracts coverage 90`, where `coverage 90` is the test run |
+| `just ci` | `fmt-check lint fuzz-check doctest audit doc-check zizmor workflow-contracts coverage 90`, where `coverage 90` is the test run; the checks only CI runs are listed in the PR checklist |
 | `just build` | `cargo build --workspace` |
 | `just build-release` | `cargo build --release -p callisto-cli` |
 | `just test` | `just nextest` (`cargo nextest run --workspace`) then `just doctest` (`cargo test --doc --workspace`); CI runs it on macOS |
@@ -99,7 +99,7 @@ The release artifact preflight (`.github/workflows/callisto-release-preflight.ym
 
 Tests earn their place by covering a behavior, an edge case or an error state, not a line. A change that adds a diagnostic code also adds its row to [docs/errors.md](docs/errors.md); a test fails without it.
 
-Before opening a PR: run `just ci` locally and make sure `just pre-push` is clean. `just ci` covers the format, lint, test, security and workflow-contract checks and the 90% workspace coverage; `just machete`, `just features-boundary`, `just check-api`, per-crate coverage, the MSRV check, the real-tool tests, changeset validation and the artifact preflight run only in CI. Add a changeset for any user-facing change (see above). Before 1.0, a change that breaks a public Rust item in any crate needs a `minor` changeset, or `just check-api` fails on the release PR. Follow [Conventional Commits](https://www.conventionalcommits.org/) for commit messages.
+Before opening a PR: run `just ci` locally and make sure `just pre-push` is clean. `just ci` covers the format, lint, test, security and workflow-contract checks and the 90% workspace coverage. Only CI runs actionlint, `just machete`, `just features-boundary`, `just check-api`, per-crate coverage, the MSRV check, the macOS test run, the Release-PR action's binary contract test, the problem matcher test, the real-tool tests, changeset validation, the release asset attestation and the artifact preflight. Add a changeset for any user-facing change (see above). Before 1.0, a change that breaks a public Rust item in any crate needs a `minor` changeset, or `just check-api` fails on the release PR. Follow [Conventional Commits](https://www.conventionalcommits.org/) for commit messages.
 
 ## Merging to main
 
