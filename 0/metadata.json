@@ -1,0 +1,139 @@
+{
+  "cli_version": "0.14.2-nightly.202612170614.f54ca9c53",
+  "checkpoint_id": "01MA3CNF6ZZ10MFDP2Q2JVY9M0",
+  "session_id": "d58474bb-d86a-4bc1-a0f7-dfd7661b6cbe",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-18T01:36:14.202462Z",
+  "branch": "wp-graph-model-dead-code",
+  "checkpoints_count": 4,
+  "save_step_count": 1,
+  "files_touched": [],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "c8c57070f91d",
+  "checkpoint_transcript_start": 42929,
+  "transcript_lines_at_start": 42929,
+  "compact_transcript_start": 3284,
+  "token_usage": {
+    "input_tokens": 38,
+    "cache_creation_tokens": 325327,
+    "cache_read_tokens": 5695895,
+    "output_tokens": 6447,
+    "api_call_count": 19
+  },
+  "session_token_usage": {
+    "input_tokens": 5720,
+    "cache_creation_tokens": 24499666,
+    "cache_read_tokens": 1191955270,
+    "output_tokens": 1570119,
+    "api_call_count": 2589,
+    "subagent_tokens": {
+      "input_tokens": 14418,
+      "cache_creation_tokens": 35378405,
+      "cache_read_tokens": 675789905,
+      "output_tokens": 3858090,
+      "api_call_count": 7408
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 1432,
+    "layers": {
+      "betterleaks": 22,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 39,
+      "credentialed_uri": 14,
+      "entropy": 1367,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "prompt-skill-claude-code-send-to-project-2026-12-01T19:10:17.995915Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "send-to-project"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "ef06b2d0e408",
+      "timestamp": "2026-12-01T19:10:17.995915Z",
+      "native": {
+        "command": "/send-to-project"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/send-to-project",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_013RwkJ5d5DCzi9x94XgANdc",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "workflow-authoring"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "27f89c4611ae",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 27709,
+        "end": 27710,
+        "entry_ids": [
+          "b4448200-86cf-4a93-a5ee-22728fd88efd"
+        ],
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: workflow-authoring",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 601
+  },
+  "summary": {
+    "intent": "Get failing CI checks and a merge conflict on open PRs (#715, #716) resolved, then confirm progress and next steps on the remaining wave 3 work.",
+    "outcome": "Main was fixed via #717 (stale `tags` field in a cascade test). #715's conflict in docs/errors.md was resolved and the full gate passed on it combined with main. #715 and #716 were merged, and the last wave 3 batch was relaunched as two lanes (dead-code removal and errors-doc generation).",
+    "learnings": {
+      "repo": [
+        "CI builds each PR merged with main, so a PR can fail from breakage that exists only in main or in the combination of other PRs.",
+        "Two PRs (#712 and #713) merged cleanly as text but together broke compilation of tests on main; text-conflict checks don't prove the combination builds.",
+        "The full local gate is `just pre-push && just doc-check && just test`.",
+        "docs/errors.md holds a list of retired error codes that conflicts when parallel PRs both add entries; resolution is to union the lists.",
+        "Commits are signed and the signature is verified as `valid` after pushing."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-graph/src/cascade/tests.rs",
+          "finding": "A new test still set the `tags` field that #713 removed, which broke test compilation on main after #712 and #713 both landed. Fixed in #717 by removing the field from that test."
+        }
+      ],
+      "workflow": [
+        "Before recommending a merge order, build and test the PRs combined with main, not just check for text conflicts.",
+        "Run the full gate on each branch merged with main before pushing.",
+        "Launching workflow agents from inside a worktree prevents them from writing their own worktrees; launch from the main checkout instead.",
+        "After stopping a workflow run, check that it left no stray worktrees or branches before relaunching."
+      ]
+    },
+    "friction": null,
+    "open_items": null
+  }
+}
