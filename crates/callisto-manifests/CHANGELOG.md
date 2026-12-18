@@ -1,5 +1,18 @@
 # callisto-manifests
 
+## 0.24.0
+
+_2026-12-18 · [compare](https://github.com/orin-dx/callisto/compare/callisto-manifests@0.23.0...callisto-manifests@0.24.0)_
+
+### Minor Changes
+
+- Released together with the `workspace` fixed group.
+
+### Patch Changes
+
+- Dependency updates
+  - `callisto-model` → `0.24.0`
+
 ## 0.23.0
 
 _2026-12-16 · [compare](https://github.com/orin-dx/callisto/compare/callisto-manifests@0.22.0...callisto-manifests@0.23.0)_

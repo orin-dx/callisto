@@ -1,5 +1,45 @@
 # callisto-cli
 
+## 0.24.0
+
+_2026-12-18 · [compare](https://github.com/orin-dx/callisto/compare/callisto@0.23.0...callisto@0.24.0)_
+
+### Minor Changes
+
+- **Hand-written changesets now parse exactly as Changesets parses them.** The frontmatter is read as YAML, so notes written by hand or by other tools bump the same packages under callisto and `changeset version`.
+
+  - Single-quoted names (`'@scope/pkg': minor`) are now applied; before, they named no package and the note was silently left unapplied.
+  - Trailing comments, quoted change types (`pkg: "patch"`), flow mappings (`{ a: patch, b: minor }`), text before the opening `---` and an empty summary are now accepted instead of failing with E210.
+
+  **Breaking:** Notes that Changesets itself refuses are now refused too. An unquoted name starting with `@` (`@scope/pkg: minor`) and a change type that is not lowercase (`pkg: Patch`) used to be accepted and now fail with E210. Quote the name (`"@scope/pkg": minor`) and write the change type in lowercase.
+- **Packages that depend through `workspace:*`, `workspace:^` or `workspace:~` are released when the dependency leaves that range.** Plans now match Changesets and the range pnpm writes at publish.
+
+  - The shorthand is read as the exact, caret or tilde range on the dependency's current version: a patch of a `workspace:*` dependency releases its dependents, a minor also releases `workspace:~` dependents, and a major releases all three.
+  - The ranges are left as written; pnpm resolves them when it publishes.
+  - Before, these dependents were never released by a dependency's bump, so their published manifests kept pointing at the old version.
+- **Fixed groups, linked groups and prerelease numbers now version exactly as Changesets does.** A repository moving from Changesets gets the same versions from `callisto version`.
+
+  - A fixed group whose members are at different versions, tagged or not, releases every member at the highest member version bumped. It no longer stops with E106.
+  - E106, E205 and E206 are retired: none of them can occur any more.
+  - `callisto init` still does not translate a Changesets `linked` key: write a `[[linked-group]]` with the same members by hand.
+
+  **Breaking:** In pre mode the prerelease number used to restart at 0 whenever the release part changed (1.0.1-next.0, then 1.1.0-next.0). It now runs on through the whole pre cycle, as in Changesets (1.0.1-next.0, then 1.1.0-next.1). A repository in the middle of a pre cycle continues from its current number on the next `callisto version` instead of restarting at 0. Nothing needs to be done unless a script expects the number to restart.
+
+  **Breaking:** A linked group used to release every member whenever any member released. It now releases only the members that have changes, each at the group's highest version bumped by their highest severity; members with nothing to release keep their version, as in Changesets. Run `callisto version --dry-run` to see which members a release now includes.
+
+### Patch Changes
+
+- **Package names with an unsupported ecosystem prefix are rejected as unqualified.** `go/foo`, `maven/foo` and similar now fail with E317 wherever `callisto.toml`, `add --package` or `matrix --package` needs an `<ecosystem>/<name>`, instead of a later "package not found" (E102).
+
+  - Only `cargo/`, `npm/` and `pypi/` are ecosystem prefixes.
+- **Release plans no longer record a trust profile.** The field only ever held `gitCommit`, so the plan file is smaller and carries one less value to check.
+
+  **Breaking:** `release execute` and `release artifact-manifest` refuse a plan written by an earlier Callisto with E215. Run `release plan` again with this version.
+- Dependency updates
+  - `callisto-graph` → `0.24.0`
+  - `callisto-manifests` → `0.24.0`
+  - `callisto-model` → `0.24.0`
+
 ## 0.23.0
 
 _2026-12-16 · [compare](https://github.com/orin-dx/callisto/compare/callisto@0.22.0...callisto@0.23.0)_

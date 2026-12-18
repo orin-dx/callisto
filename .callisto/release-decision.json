@@ -3,7 +3,7 @@
   "entries": [
     {
       "package": "cargo/callisto-cli",
-      "targetVersion": "0.23.0",
+      "targetVersion": "0.24.0",
       "reasons": [
         {
           "kind": "changeset"
@@ -12,7 +12,7 @@
     },
     {
       "package": "cargo/callisto-fixtures",
-      "targetVersion": "0.23.0",
+      "targetVersion": "0.24.0",
       "reasons": [
         {
           "kind": "fixedGroup",
@@ -22,7 +22,7 @@
     },
     {
       "package": "cargo/callisto-graph",
-      "targetVersion": "0.23.0",
+      "targetVersion": "0.24.0",
       "reasons": [
         {
           "kind": "fixedGroup",
@@ -32,7 +32,7 @@
     },
     {
       "package": "cargo/callisto-manifests",
-      "targetVersion": "0.23.0",
+      "targetVersion": "0.24.0",
       "reasons": [
         {
           "kind": "fixedGroup",
@@ -42,7 +42,7 @@
     },
     {
       "package": "cargo/callisto-model",
-      "targetVersion": "0.23.0",
+      "targetVersion": "0.24.0",
       "reasons": [
         {
           "kind": "fixedGroup",
@@ -52,51 +52,11 @@
     }
   ],
   "consumedChangesets": [
-    ".changeset/bold-otters-roam.md",
-    ".changeset/brave-eagles-race.md",
-    ".changeset/bright-stags-hunt.md",
-    ".changeset/calm-owls-drift.md",
-    ".changeset/clever-cheetahs-chase.md",
-    ".changeset/clever-eagles-run.md",
-    ".changeset/clever-falcons-dash.md",
-    ".changeset/clever-foxes-jump.md",
-    ".changeset/clever-lions-chase.md",
-    ".changeset/clever-lions-drift.md",
-    ".changeset/eager-eagles-pounce.md",
-    ".changeset/eager-lions-run.md",
-    ".changeset/gentle-foxes-roar.md",
-    ".changeset/happy-bears-race.md",
-    ".changeset/happy-cobras-leap.md",
-    ".changeset/happy-ravens-jump.md",
-    ".changeset/jolly-falcons-spin.md",
-    ".changeset/jolly-leopards-strut.md",
-    ".changeset/keen-eagles-glide.md",
-    ".changeset/keen-hawks-run.md",
-    ".changeset/keen-leopards-dash.md",
-    ".changeset/lively-ravens-bound.md",
-    ".changeset/mighty-pandas-swim.md",
-    ".changeset/noble-dolphins-strut.md",
-    ".changeset/noble-leopards-jump.md",
-    ".changeset/noble-wolves-spin.md",
-    ".changeset/quick-cobras-run.md",
-    ".changeset/quick-panthers-dash.md",
-    ".changeset/quiet-herons-point.md",
-    ".changeset/radiant-hawks-sprint.md",
-    ".changeset/radiant-pandas-roar.md",
-    ".changeset/radiant-pandas-surge.md",
-    ".changeset/radiant-wolves-swim.md",
-    ".changeset/sharp-badgers-hunt.md",
-    ".changeset/sharp-leopards-chase.md",
-    ".changeset/sharp-pandas-jump.md",
-    ".changeset/sharp-wolves-race.md",
-    ".changeset/silent-eagles-roar.md",
-    ".changeset/swift-cheetahs-pounce.md",
-    ".changeset/swift-lions-climb.md",
-    ".changeset/swift-otters-run.md",
-    ".changeset/tough-pandas-leap.md",
-    ".changeset/vivid-cobras-spin.md",
-    ".changeset/vivid-stags-hunt.md",
-    ".changeset/vivid-stags-surge.md"
+    ".changeset/clever-cheetahs-run.md",
+    ".changeset/proud-leopards-run.md",
+    ".changeset/shorthand-dependents-cascade.md",
+    ".changeset/silent-bears-bound.md",
+    ".changeset/steady-groups-match.md"
   ],
-  "digest": "e04e10a2994bb8481d913e49701b8c2a231f4f5451d7b58a4a8d1b689bdcdc30"
+  "digest": "f580bfa2045ae968fe0c9ca4c0498cb4f412fa3e485a52fdd1742877955cabeb"
 }
