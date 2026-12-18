@@ -19,10 +19,7 @@ fn workspace_coverage_distinguishes_rolling_suffixes_from_explicit_zero_major_ra
         (">=0.2.3", Coverage::Covers),
         ("https://example.com/lib.tgz", Coverage::Unknown),
     ] {
-        let spec = DepSpec::WorkspaceProtocol(callisto_model::WorkspaceSpec {
-            kind: callisto_model::WorkspaceKind::Pnpm,
-            suffix: suffix.into(),
-        });
+        let spec = DepSpec::WorkspaceProtocol(callisto_model::WorkspaceSpec { suffix: suffix.into() });
         assert_eq!(
             coverage(&spec, &Version::semver(0, 3, 0)).unwrap(),
             expected,
@@ -40,7 +37,6 @@ fn workspace_rewrites_keep_protocol_and_alias_even_when_npm_range_preservation_i
         preserve_npm_ranges: false,
     };
     let spec = DepSpec::WorkspaceProtocol(callisto_model::WorkspaceSpec {
-        kind: callisto_model::WorkspaceKind::Pnpm,
         suffix: "@scope/lib@^0.2.3".into(),
     });
     let lib = PackageId::parse("lib").unwrap();
@@ -51,10 +47,7 @@ fn workspace_rewrites_keep_protocol_and_alias_even_when_npm_range_preservation_i
     };
     assert_eq!(rewritten.render(), "workspace:@scope/lib@^0.3.0");
     for suffix in ["*", "^", "~", "../lib", ">=0.2.3", "<0.2.3"] {
-        let spec = DepSpec::WorkspaceProtocol(callisto_model::WorkspaceSpec {
-            kind: callisto_model::WorkspaceKind::Pnpm,
-            suffix: suffix.into(),
-        });
+        let spec = DepSpec::WorkspaceProtocol(callisto_model::WorkspaceSpec { suffix: suffix.into() });
         assert!(
             matches!(
                 rewrite_spec(&spec, new, Ecosystem::Npm, &cfg),
@@ -179,7 +172,7 @@ fn cascade_input_accepts_identity_field() {
         identity: &identity,
     };
 
-    assert!(input.identity.native.is_empty());
+    assert!(input.identity.native().is_empty());
 }
 
 struct TwoPackageGraph {
@@ -295,9 +288,9 @@ fn test_dual_identity_rewrite_key_preserves_declared_name() {
 
     let mut identity = IdentityIndex::default();
     identity
-        .native
+        .native_mut()
         .insert(NativeName::new(Ecosystem::Cargo, "my-native-lib"), dep_target.clone());
-    identity.native.insert(
+    identity.native_mut().insert(
         NativeName::new(Ecosystem::Npm, "@scope/my-native-lib"),
         dep_target.clone(),
     );
@@ -1918,7 +1911,6 @@ fn workspace_shorthand_cascades_when_the_new_version_leaves_its_published_range(
         .iter()
         .map(|(from, suffix)| DepEdge {
             spec: DepSpec::WorkspaceProtocol(callisto_model::WorkspaceSpec {
-                kind: callisto_model::WorkspaceKind::Pnpm,
                 suffix: (*suffix).into(),
             }),
             from_manifest: std::path::PathBuf::from(format!("{}/package.json", from.name())),

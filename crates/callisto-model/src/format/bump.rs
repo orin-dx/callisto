@@ -37,10 +37,10 @@ pub struct Pep440Versioning;
 
 static PEP440_VERSIONING: Pep440Versioning = Pep440Versioning;
 
-pub fn versioning_for(grammar: VersionGrammar) -> Option<&'static dyn Versioning> {
+pub fn versioning_for(grammar: VersionGrammar) -> &'static dyn Versioning {
     match grammar {
-        VersionGrammar::SemVer => Some(&SEMVER_VERSIONING),
-        VersionGrammar::Pep440 => Some(&PEP440_VERSIONING),
+        VersionGrammar::SemVer => &SEMVER_VERSIONING,
+        VersionGrammar::Pep440 => &PEP440_VERSIONING,
     }
 }
 
@@ -289,9 +289,6 @@ pub enum BumpError {
     #[error("bump requires a SemVer version; `{raw}` was parsed as {grammar:?}")]
     #[diagnostic(code(E035))]
     NotSemVer { raw: String, grammar: VersionGrammar },
-    #[error("no versioning implementation exists for {grammar:?}")]
-    #[diagnostic(code(E036))]
-    UnsupportedGrammar { grammar: VersionGrammar },
     #[error("bump requires a PEP 440 version; `{raw}` was parsed as {grammar:?}")]
     #[diagnostic(code(E037))]
     NotPep440 { raw: String, grammar: VersionGrammar },

@@ -29,7 +29,7 @@ fn bin_names_read_project_scripts_keys() {
             workspace_root: dir.path(),
             cargo_workspace: None,
             cargo_roots: Default::default(),
-            npm_workspace_kind: None,
+            npm_workspace: false,
         };
         PyprojectToml::open(&decl, &ctx).unwrap()
     };
@@ -104,7 +104,7 @@ dependencies = [
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
@@ -136,7 +136,7 @@ fn write_version_refuses_a_project_key_that_is_not_a_table() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
@@ -161,7 +161,7 @@ fn write_version_does_not_touch_disk_until_persist_called() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
@@ -194,7 +194,7 @@ fn handles_utf8_bom_pyproject_toml() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let manifest = PyprojectToml::open(&decl, &ctx).unwrap();
@@ -223,7 +223,7 @@ fn preserves_bom_and_crlf_line_endings_on_write() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
@@ -272,7 +272,7 @@ fn preserves_crlf_line_endings_without_bom_on_write() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
@@ -321,7 +321,7 @@ fn preserves_bom_without_crlf_on_write() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
@@ -361,7 +361,7 @@ fn empty_pyproject_toml_returns_parse_error_not_panic() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     // An empty TOML document is technically valid (empty table), so this
@@ -386,7 +386,7 @@ fn bom_only_pyproject_toml_returns_parse_error_not_panic() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     // BOM-only content strips down to an empty string, which parses as an
@@ -411,7 +411,7 @@ fn garbage_pyproject_toml_returns_parse_error_not_panic() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let result = PyprojectToml::open(&decl, &ctx);
@@ -439,7 +439,7 @@ fn preserves_tab_indentation_pyproject_toml() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
@@ -479,7 +479,7 @@ dependencies = [
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let manifest = PyprojectToml::open(&decl, &ctx).unwrap();
@@ -632,7 +632,7 @@ fn open_poetry_manifest(dir: &tempfile::TempDir) -> PyprojectToml {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
     PyprojectToml::open(&decl, &ctx).unwrap()
 }
@@ -814,7 +814,7 @@ fn pep621_unparseable_version_spec_appears_as_opaque_not_dropped() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
     let manifest = PyprojectToml::open(&decl, &ctx).unwrap();
 
@@ -854,7 +854,7 @@ dependencies = [
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
@@ -891,7 +891,7 @@ fn update_dependency_spec_does_not_touch_disk_until_persist_called() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
@@ -934,7 +934,7 @@ fn update_dependency_spec_non_range_variant_is_ok_and_persist_is_a_no_op() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
@@ -1059,7 +1059,7 @@ fn poetry_rewrite(source: &str, dependency: &str, new: &str) -> String {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     let at = locator_of(&manifest, dependency);
@@ -1425,7 +1425,7 @@ dependencies = [
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
@@ -1465,7 +1465,7 @@ fn update_dependency_spec_matches_pep503_equivalent_separator_spelling() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
@@ -1517,7 +1517,7 @@ docs = ["sphinx>=4.0.0"]
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
@@ -1553,7 +1553,7 @@ fn update_optional_dependencies_matches_pep503_equivalent_separator_spelling() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
@@ -1588,7 +1588,7 @@ fn update_optional_dependencies_does_not_touch_disk_until_persist_called() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
@@ -1642,7 +1642,7 @@ requests = "^2.28.0"
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let manifest = PyprojectToml::open(&decl, &ctx).unwrap();
@@ -1687,7 +1687,7 @@ exclude = ["tests/"]
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let manifest = PyprojectToml::open(&decl, &ctx).unwrap();
@@ -1734,7 +1734,7 @@ fn open_pyproject(dir: &std::path::Path, content: &str) -> PyprojectToml {
         workspace_root: dir,
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
     PyprojectToml::open(&decl, &ctx).unwrap()
 }
@@ -1891,7 +1891,7 @@ fn persist_is_exposed_as_a_manifest_trait_method() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();

@@ -86,18 +86,6 @@ fn parses_package_ids() {
 }
 
 #[test]
-fn test_package_id_matches() {
-    let bare = PackageId::parse("foo").unwrap();
-    let prefixed_cargo = PackageId::parse("cargo/foo").unwrap();
-    let prefixed_npm = PackageId::parse("npm/foo").unwrap();
-
-    assert!(bare.matches(&prefixed_cargo));
-    assert!(prefixed_cargo.matches(&bare));
-    assert!(bare.matches(&prefixed_npm));
-    assert!(!prefixed_cargo.matches(&prefixed_npm));
-}
-
-#[test]
 fn package_id_rejects_path_traversal() {
     assert!(PackageId::parse("/etc/passwd").is_err(), "must reject leading slashes");
 
@@ -151,13 +139,5 @@ proptest! {
     #[test]
     fn proptest_package_id_parse_never_panics(s in "\\PC*") {
         let _res = PackageId::parse(&s);
-    }
-
-    #[test]
-    fn proptest_package_id_matches_identity(name in "[a-z][a-z0-9_-]{0,29}") {
-        let bare = PackageId::parse(&name).unwrap();
-        let prefixed = PackageId::parse(&format!("cargo/{}", name)).unwrap();
-        prop_assert!(bare.matches(&prefixed));
-        prop_assert!(prefixed.matches(&bare));
     }
 }

@@ -10,9 +10,7 @@ mod tests;
 
 #[derive(Clone, Debug, Default)]
 pub struct IdentityIndex {
-    pub bare: BTreeMap<String, PackageId>,
-    pub prefixed: BTreeMap<(Ecosystem, String), PackageId>,
-    pub native: BTreeMap<NativeName, PackageId>,
+    native: BTreeMap<NativeName, PackageId>,
     /// Keyed by a platform npm manifest's own package name (e.g.
     /// `"@myorg/my-crate-linux-x64-gnu"`) -- distinct from `owner`'s name
     /// when the owning package's primary identity comes from a
@@ -21,9 +19,9 @@ pub struct IdentityIndex {
     /// `Package`, they are never independently-registered `Package`s of
     /// their own). The `ManifestRole::Platform` is carried alongside so
     /// `GroupTable::resolve` doesn't need a second disk read to recover it.
-    pub platform: BTreeMap<String, (PackageId, PathBuf, ManifestRole)>,
+    platform: BTreeMap<String, (PackageId, PathBuf, ManifestRole)>,
     /// `native` and `platform` seen from the package that owns each name, so a lookup by package does not scan every
-    /// name. Built by the first such lookup and rebuilt when either map has changed size since.
+    /// name. Built by the first such lookup and dropped by any mutable access to either map.
     by_package: ByPackageCache,
 }
 
@@ -39,28 +37,38 @@ impl Clone for ByPackageCache {
 
 #[derive(Debug, Default)]
 struct ByPackage {
-    sizes: (usize, usize),
     native: HashMap<PackageId, Vec<NativeName>>,
     platform: HashMap<PackageId, Vec<String>>,
 }
 
 impl IdentityIndex {
-    /// Runs `lookup` on the by-package view of `native` and `platform`, building it first when it is missing or stale.
+    pub fn native(&self) -> &BTreeMap<NativeName, PackageId> {
+        &self.native
+    }
+
+    pub fn native_mut(&mut self) -> &mut BTreeMap<NativeName, PackageId> {
+        self.by_package = ByPackageCache::default();
+        &mut self.native
+    }
+
+    pub fn platform(&self) -> &BTreeMap<String, (PackageId, PathBuf, ManifestRole)> {
+        &self.platform
+    }
+
+    pub fn platform_mut(&mut self) -> &mut BTreeMap<String, (PackageId, PathBuf, ManifestRole)> {
+        self.by_package = ByPackageCache::default();
+        &mut self.platform
+    }
+
+    /// Runs `lookup` on the by-package view of `native` and `platform`, building it first when it is missing.
     fn by_package<T>(&self, lookup: impl FnOnce(&ByPackage) -> T) -> T {
-        let sizes = (self.native.len(), self.platform.len());
         let mut cached = self
             .by_package
             .0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if cached.as_ref().is_some_and(|known| known.sizes != sizes) {
-            *cached = None;
-        }
         let view = cached.get_or_insert_with(|| {
-            let mut view = ByPackage {
-                sizes,
-                ..ByPackage::default()
-            };
+            let mut view = ByPackage::default();
             for (name, id) in &self.native {
                 view.native.entry(id.clone()).or_default().push(name.clone());
             }
@@ -124,13 +132,6 @@ impl IdentityIndex {
     /// True when `selector` (an ecosystem-qualified or bare configured
     /// package identity, e.g. from `[[release.artifact]]` or
     /// `product-package`) resolves to `candidate`.
-    ///
-    /// The single replacement for the `selector.matches(&candidate) &&
-    /// selector.ecosystem() == Some(candidate_ecosystem)` guard that was
-    /// hand-rolled at every config-selector call site: `PackageId::matches`
-    /// alone treats a bare id as an ecosystem wildcard, so a qualified
-    /// selector for one ecosystem's package would otherwise match a
-    /// same-named package in another.
     pub fn identifies(&self, selector: &PackageId, candidate: &PackageId) -> bool {
         self.resolve_id(selector).is_ok_and(|resolved| &resolved == candidate)
     }

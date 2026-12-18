@@ -149,7 +149,7 @@ pub fn identity_for(graph: &InMemoryGraph) -> callisto_graph::IdentityIndex {
     for pkg in graph.packages() {
         for manifest in pkg.canonical_manifests() {
             index
-                .native
+                .native_mut()
                 .insert(NativeName::new(manifest.ecosystem(), pkg.id.name()), pkg.id.clone());
         }
     }

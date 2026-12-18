@@ -62,7 +62,7 @@ fn workspace_parser_preserves_every_suffix_and_catalog() {
         "^1 || ^2",
     ] {
         let raw = format!("workspace:{suffix}");
-        let spec = parse_npm_spec_str(&raw, Some(WorkspaceKind::Pnpm));
+        let spec = parse_npm_spec_str(&raw, true);
         assert!(matches!(spec, DepSpec::WorkspaceProtocol(_)));
         assert_eq!(spec.render(), raw);
     }
@@ -73,13 +73,10 @@ fn workspace_parser_preserves_every_suffix_and_catalog() {
         "file:../lib",
         "git+https://example.com/lib",
     ] {
-        assert_eq!(parse_npm_spec_str(raw, Some(WorkspaceKind::Pnpm)).render(), raw);
+        assert_eq!(parse_npm_spec_str(raw, true).render(), raw);
     }
-    assert!(matches!(
-        parse_npm_spec_str("catalog:", Some(WorkspaceKind::Pnpm)),
-        DepSpec::Catalog(None)
-    ));
-    assert!(matches!(parse_npm_spec_str("workspace:^", None), DepSpec::Opaque(_)));
+    assert!(matches!(parse_npm_spec_str("catalog:", true), DepSpec::Catalog(None)));
+    assert!(matches!(parse_npm_spec_str("workspace:^", false), DepSpec::Opaque(_)));
 }
 
 /// node-semver reads a `v` prefix and `~>` as the plain forms; left opaque they were never tested against a bump.
@@ -92,20 +89,20 @@ fn v_prefixed_and_tilde_arrow_clauses_parse_like_their_plain_forms() {
         ("~>1.2.3", "~1.2.3"),
     ] {
         assert_eq!(
-            parse_npm_spec_str(raw, None),
-            parse_npm_spec_str(plain, None),
+            parse_npm_spec_str(raw, false),
+            parse_npm_spec_str(plain, false),
             "{raw} should read as {plain}"
         );
     }
     // Only a lowercase `v` is a version prefix; anything else is a dist-tag.
     for tag in ["vendor-pkg", "V1.2.3", "^V1.2.3"] {
-        assert!(matches!(parse_npm_spec_str(tag, None), DepSpec::Opaque(_)), "{tag}");
+        assert!(matches!(parse_npm_spec_str(tag, false), DepSpec::Opaque(_)), "{tag}");
     }
 }
 
 #[test]
 fn ordinary_npm_disjunctions_remain_ranges_and_match_any_valid_arm() {
-    let spec = parse_npm_spec_str("^1.0.0 || ^2.0.0", None);
+    let spec = parse_npm_spec_str("^1.0.0 || ^2.0.0", false);
     let DepSpec::Range(requirement, original) = spec else {
         panic!("valid npm disjunction should be understood as a range");
     };
@@ -127,7 +124,7 @@ fn workspace_round_trip_only_updates_safe_out_of_range_constraints() {
         ("workspace:~0.2.3", "workspace:~0.3.0"),
         ("workspace:@scope/lib@^0.2.3", "workspace:@scope/lib@^0.3.0"),
     ] {
-        let spec = parse_npm_spec_str(raw, Some(WorkspaceKind::Pnpm));
+        let spec = parse_npm_spec_str(raw, true);
         assert_eq!(round_trip(&spec, &target).unwrap().render(), expected);
     }
     for raw in [
@@ -145,11 +142,11 @@ fn workspace_round_trip_only_updates_safe_out_of_range_constraints() {
         "catalog:tools",
         "https://example.com/lib.tgz",
     ] {
-        let spec = parse_npm_spec_str(raw, Some(WorkspaceKind::Pnpm));
+        let spec = parse_npm_spec_str(raw, true);
         assert!(round_trip(&spec, &target).is_none(), "{raw}");
     }
     let snapshot = Version::parse("0.0.0-canary.1", VersionGrammar::SemVer).unwrap();
-    let spec = parse_npm_spec_str("workspace:@scope/lib@^0.2.3", Some(WorkspaceKind::Pnpm));
+    let spec = parse_npm_spec_str("workspace:@scope/lib@^0.2.3", true);
     assert_eq!(
         round_trip(&spec, &snapshot).unwrap().render(),
         "workspace:@scope/lib@^0.0.0-canary.1"
@@ -178,7 +175,7 @@ fn workspace_alias_and_relative_targets_retain_declaration_keys() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: Some(WorkspaceKind::Pnpm),
+        npm_workspace: true,
     };
     let manifest = PackageJson::open(&decl, &ctx).unwrap();
     let entries: Vec<_> = manifest.iter_dependencies().collect();
@@ -206,7 +203,7 @@ fn workspace_rewrite_preserves_catalogs_and_manifest_format() {
     let dir = tempdir().unwrap();
     let content = "{\r\n\t\"name\": \"app\",\r\n\t\"version\": \"1.0.0\",\r\n\t\"dependencies\": {\r\n\t\t\"alias\": \"workspace:@scope/lib@^0.2.3\",\r\n\t\t\"catalogued\": \"catalog:tools\"\r\n\t}\r\n}\r\n";
     let mut manifest = open_manifest(&dir, content);
-    let original = parse_npm_spec_str("workspace:@scope/lib@^0.2.3", Some(WorkspaceKind::Pnpm));
+    let original = parse_npm_spec_str("workspace:@scope/lib@^0.2.3", true);
     let rewritten = round_trip(&original, &Version::parse("0.3.0", VersionGrammar::SemVer).unwrap()).unwrap();
     manifest
         .update_dependency_spec("alias", DepKind::Runtime, &Default::default(), rewritten, &permit())
@@ -230,7 +227,7 @@ fn workspace_rewrite_leaves_override_and_resolution_sources_unchanged() {
             "resolutions":{"alias":"catalog:tools"}
         }"#,
     );
-    let original = parse_npm_spec_str("workspace:@scope/lib@^0.2.3", Some(WorkspaceKind::Pnpm));
+    let original = parse_npm_spec_str("workspace:@scope/lib@^0.2.3", true);
     let rewritten = round_trip(&original, &Version::parse("0.3.0", VersionGrammar::SemVer).unwrap()).unwrap();
     manifest
         .update_dependency_spec("alias", DepKind::Runtime, &Default::default(), rewritten, &permit())
@@ -246,10 +243,7 @@ fn workspace_rewrite_leaves_override_and_resolution_sources_unchanged() {
 fn pnpm_workspace_file_detects_protocol_before_a_lockfile_exists() {
     let dir = tempdir().unwrap();
     fs::write(dir.path().join("pnpm-workspace.yaml"), "packages:\n  - packages/*\n").unwrap();
-    assert_eq!(
-        detect_npm_workspace_kind(dir.path()).unwrap(),
-        Some(WorkspaceKind::Pnpm)
-    );
+    assert!(is_npm_workspace(dir.path()).unwrap());
 }
 
 /// Helper: write `content` to `<dir>/package.json` and open it as a
@@ -263,7 +257,7 @@ fn open_manifest(dir: &tempfile::TempDir, content: &str) -> PackageJson {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
     PackageJson::open(&decl, &ctx).unwrap()
 }
@@ -363,7 +357,7 @@ fn a_package_json_that_is_not_json_fails_to_open_with_a_parse_error_naming_the_f
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
     let error = PackageJson::open(&decl, &ctx)
         .err()
@@ -542,7 +536,7 @@ fn parses_package_json_and_updates_version() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = PackageJson::open(&decl, &ctx).unwrap();
@@ -561,10 +555,7 @@ fn parses_package_json_and_updates_version() {
 fn detects_workspace_kind() {
     let dir = tempdir().unwrap();
     fs::write(dir.path().join("pnpm-lock.yaml"), "").unwrap();
-    assert_eq!(
-        detect_npm_workspace_kind(dir.path()).unwrap(),
-        Some(WorkspaceKind::Pnpm)
-    );
+    assert!(is_npm_workspace(dir.path()).unwrap());
 }
 
 #[test]
@@ -579,7 +570,7 @@ fn parses_package_json_with_utf8_bom() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let manifest = PackageJson::open(&decl, &ctx).unwrap();
@@ -609,7 +600,7 @@ fn update_dependency_spec_does_not_mutate_overrides_when_primary_section_missing
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = PackageJson::open(&decl, &ctx).unwrap();
@@ -1025,7 +1016,7 @@ fn update_dependency_spec_does_not_mutate_overrides_when_dev_dep_missing() {
 }
 
 /// A package.json that contains a top-level `"workspaces"` array must be
-/// detected as an NPM workspace root by `detect_npm_workspace_kind`, even
+/// detected as an NPM workspace root by `is_npm_workspace`, even
 /// when no lock-file is present on disk (the lock-file heuristic alone is
 /// not sufficient for projects that have not yet run `npm install`).
 #[test]
@@ -1043,11 +1034,9 @@ fn detects_workspace_kind_from_workspaces_field_in_package_json() {
     fs::write(&pkg_json, content).unwrap();
 
     // No lock-file on disk, only the "workspaces" field in package.json.
-    let kind = detect_npm_workspace_kind(dir.path()).unwrap();
-    assert_eq!(
-        kind,
-        Some(WorkspaceKind::Npm),
-        "workspaces field in package.json must imply WorkspaceKind::Npm"
+    assert!(
+        is_npm_workspace(dir.path()).unwrap(),
+        "workspaces field in package.json must imply an npm workspace"
     );
 }
 
@@ -1112,7 +1101,6 @@ fn a_leading_byte_order_mark_does_not_hide_the_private_field_or_the_platform_rol
 /// two-space indentation instead of the original tab characters.
 #[test]
 fn tab_indentation_is_preserved_after_version_write() {
-    use callisto_model::WorkspaceKind;
     let dir = tempdir().unwrap();
     let path = dir.path().join("package.json");
     let content = "{\n\t\"name\": \"tab-app\",\n\t\"version\": \"1.0.0\"\n}\n";
@@ -1123,7 +1111,7 @@ fn tab_indentation_is_preserved_after_version_write() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: Some(WorkspaceKind::Pnpm),
+        npm_workspace: true,
     };
 
     let mut pj = PackageJson::open(&decl, &ctx).unwrap();
@@ -1154,7 +1142,7 @@ fn preserves_crlf_line_endings_on_write() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut pj = PackageJson::open(&decl, &ctx).unwrap();
@@ -1266,7 +1254,6 @@ fn round_trip_prerelease_target_is_rendered_in_full() {
 fn round_trip_non_range_variants_return_none() {
     let target = npm_version("2.0.0");
     assert!(round_trip(&DepSpec::Opaque("weird".to_string()), &target).is_none());
-    assert!(round_trip(&DepSpec::Workspace(WorkspaceKind::Npm), &target).is_none());
     assert!(round_trip(&DepSpec::Catalog(None), &target).is_none());
     assert!(round_trip(&DepSpec::CargoBare(npm_version("1.0.0")), &target).is_none());
 }

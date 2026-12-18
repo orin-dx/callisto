@@ -64,7 +64,7 @@ fn open_cargo(dir: &std::path::Path, content: &str) -> CargoToml {
         workspace_root: dir,
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
     CargoToml::open(&decl, &ctx).unwrap()
 }
@@ -200,7 +200,7 @@ fn persist_is_exposed_as_a_manifest_trait_method() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
@@ -232,7 +232,7 @@ serde = "1.0"
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
@@ -259,7 +259,7 @@ fn write_version_does_not_touch_disk_until_persist_called() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
@@ -285,7 +285,7 @@ fn handles_utf8_bom_cargo_toml() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let manifest = CargoToml::open(&decl, &ctx).unwrap();
@@ -304,7 +304,7 @@ fn preserves_bom_on_write_round_trip() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
@@ -344,7 +344,7 @@ fn preserves_crlf_line_endings_on_write() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
@@ -383,7 +383,7 @@ fn empty_cargo_toml_returns_parse_error_not_panic() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     // An empty TOML document is technically valid (empty table); must not panic.
@@ -402,7 +402,7 @@ fn bom_only_cargo_toml_returns_parse_error_not_panic() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     // BOM-only content strips down to an empty string, which parses as an
@@ -422,7 +422,7 @@ fn garbage_cargo_toml_returns_parse_error_not_panic() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let result = CargoToml::open(&decl, &ctx);
@@ -575,7 +575,7 @@ fn preserves_tab_indentation_cargo_toml() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
@@ -605,7 +605,7 @@ fn test_cargo_is_publishable() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let manifest = CargoToml::open(&decl, &ctx).unwrap();
@@ -627,7 +627,7 @@ fn pinned_over_inherited(source: &str) -> String {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
     manifest
@@ -750,7 +750,7 @@ fn publish_targets_uses_trait_default_dispatch_for_cargo() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
     let manifest = CargoToml::open(&decl, &ctx).unwrap();
     assert_eq!(
@@ -808,7 +808,7 @@ helper = { version = "1.0.0", path = "../helper" }
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
@@ -849,7 +849,7 @@ fn update_dependency_spec_errors_on_unrecognized_value_shape_instead_of_silently
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
@@ -890,7 +890,7 @@ fn update_dependency_spec_errors_on_array_of_tables_dependency_shape() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
@@ -924,7 +924,7 @@ fn update_dependency_spec_does_not_touch_disk_until_persist_called() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
@@ -969,7 +969,7 @@ edition = "2021"
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
@@ -1001,7 +1001,7 @@ path = "../helper"
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
@@ -1042,7 +1042,7 @@ helper = { version = "1.0.0", path = "../helper" } # dep comment
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
@@ -1111,7 +1111,7 @@ edition = "2021"
         workspace_root: dir.path(),
         cargo_workspace: Some(inheritance),
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
@@ -1184,7 +1184,7 @@ fn current_version_errors_when_inherited_but_workspace_has_no_version() {
         workspace_root: dir.path(),
         cargo_workspace: Some(inheritance),
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
     let manifest = CargoToml::open(&decl, &ctx).unwrap();
 
@@ -1231,7 +1231,7 @@ fn iter_dependencies_resolves_inherited_deps_and_flags_unresolved_ones() {
         workspace_root: dir.path(),
         cargo_workspace: Some(inheritance),
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
     let manifest = CargoToml::open(&decl, &ctx).unwrap();
 
@@ -1294,7 +1294,7 @@ fn update_dependency_spec_delegates_inherited_dependency_write_to_workspace_root
         workspace_root: dir.path(),
         cargo_workspace: Some(inheritance),
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
 
@@ -1335,7 +1335,7 @@ fn update_dependency_spec_rejects_peer_dep_kind() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
 
@@ -1506,7 +1506,7 @@ serde = { version = "1.0", features = ["derive"] }
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     // A virtual workspace root has no [package] table: open must succeed
@@ -1541,7 +1541,7 @@ fn cargo_toml_with_workspace_version_requires_a_governing_workspace() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let err = CargoToml::open(&decl, &ctx)
@@ -1559,7 +1559,7 @@ fn cargo_toml_with_workspace_version_requires_a_governing_workspace() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
     let manifest = CargoToml::open(&decl, &ctx).unwrap();
     assert_eq!(manifest.package_name().unwrap(), "my-inherited-crate");
@@ -1627,7 +1627,7 @@ fn update_dependency_spec_self_referential_workspace_delegation_returns_invarian
         workspace_root: dir.path(),
         cargo_workspace: Some(Arc::new(inheritance)),
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
@@ -1681,7 +1681,7 @@ fn update_dependency_spec_refuses_a_python_locator() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
     let spec = DepSpec::Range(

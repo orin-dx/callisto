@@ -231,7 +231,6 @@ fn a_change_names_the_pull_request_that_added_it() {
             input: crate::changelog::ChangelogInput {
                 style: Default::default(),
                 package,
-                from: Version::semver(1, 0, 0),
                 to: Some(Version::semver(1, 1, 0)),
                 entries: vec![crate::changelog::ChangelogEntry {
                     severity: Severity::Minor,
@@ -290,7 +289,6 @@ fn changes_are_grouped_by_bump_and_titled_by_headline() {
             input: crate::changelog::ChangelogInput {
                 style: Default::default(),
                 package,
-                from: Version::semver(1, 0, 0),
                 to: Some(Version::semver(2, 0, 0)),
                 entries: vec![crate::changelog::ChangelogEntry {
                     severity,
@@ -566,7 +564,6 @@ fn render_section_takes_priority_over_fallback_when_both_available() {
     let input = crate::changelog::ChangelogInput {
         style: Default::default(),
         package: pkg_a.clone(),
-        from: Version::semver(1, 0, 0),
         to: Some(Version::semver(1, 1, 0)),
         entries: vec![crate::changelog::ChangelogEntry {
             severity: Severity::Minor,
@@ -638,7 +635,6 @@ fn changes_render_as_the_changelog_will_write_them() {
     let input = crate::changelog::ChangelogInput {
         style: Default::default(),
         package: pkg.clone(),
-        from: Version::semver(1, 0, 0),
         to: Some(Version::semver(1, 0, 1)),
         entries: vec![
             entry(
@@ -704,7 +700,6 @@ fn dependency_updates_nest_under_patch_as_the_changelog_writes_them() {
     let input = crate::changelog::ChangelogInput {
         style: Default::default(),
         package: pkg.clone(),
-        from: Version::semver(1, 0, 0),
         to: Some(Version::semver(1, 1, 0)),
         entries: vec![
             crate::changelog::ChangelogEntry {
@@ -763,7 +758,6 @@ fn a_newline_in_a_dependency_name_keeps_each_update_with_its_own_packages() {
         let input = crate::changelog::ChangelogInput {
             style: Default::default(),
             package: pkg.clone(),
-            from: Version::semver(1, 0, 0),
             to: Some(Version::semver(1, 0, 1)),
             entries: vec![crate::changelog::ChangelogEntry {
                 severity: Severity::Patch,
@@ -823,7 +817,6 @@ fn each_dependency_update_names_only_its_own_packages() {
         let input = crate::changelog::ChangelogInput {
             style: Default::default(),
             package: pkg.clone(),
-            from: Version::semver(1, 0, 0),
             to: Some(Version::semver(1, 0, 1)),
             entries: vec![crate::changelog::ChangelogEntry {
                 severity: Severity::Patch,
@@ -908,7 +901,6 @@ fn empty_entries_falls_back_and_other_package_renders_normally() {
     let good_input = crate::changelog::ChangelogInput {
         style: Default::default(),
         package: pkg_b.clone(),
-        from: Version::semver(1, 0, 0),
         to: Some(Version::semver(1, 0, 1)),
         entries: vec![crate::changelog::ChangelogEntry {
             severity: Severity::Patch,
@@ -931,7 +923,6 @@ fn empty_entries_falls_back_and_other_package_renders_normally() {
                 input: crate::changelog::ChangelogInput {
                     style: Default::default(),
                     package: pkg_a.clone(),
-                    from: Version::semver(1, 0, 0),
                     to: Some(Version::semver(1, 1, 0)),
                     entries: vec![],
                 },
@@ -996,7 +987,6 @@ fn severity_none_entry_falls_back() {
             input: crate::changelog::ChangelogInput {
                 style: Default::default(),
                 package: pkg_a.clone(),
-                from: Version::semver(1, 0, 0),
                 to: Some(Version::semver(1, 1, 0)),
                 entries: vec![crate::changelog::ChangelogEntry {
                     severity: Severity::None,
@@ -1047,7 +1037,6 @@ fn empty_entries_and_no_reason_uses_no_changelog_entries_literal() {
             input: crate::changelog::ChangelogInput {
                 style: Default::default(),
                 package: pkg_a.clone(),
-                from: Version::semver(1, 0, 0),
                 to: Some(Version::semver(1, 1, 0)),
                 entries: vec![],
             },
@@ -1087,7 +1076,6 @@ fn shared_changeset_across_packages_renders_exactly_once() {
         input: crate::changelog::ChangelogInput {
             style: Default::default(),
             package: package.clone(),
-            from: Version::semver(1, 0, 0),
             to: Some(Version::semver(1, 1, 0)),
             entries: vec![crate::changelog::ChangelogEntry {
                 severity: Severity::Minor,
@@ -1251,7 +1239,6 @@ fn bystander_package_gets_a_note_not_an_empty_block() {
             input: crate::changelog::ChangelogInput {
                 style: Default::default(),
                 package: pkg_a.clone(),
-                from: Version::semver(1, 0, 0),
                 to: Some(Version::semver(1, 1, 0)),
                 entries: vec![crate::changelog::ChangelogEntry {
                     severity: Severity::Minor,

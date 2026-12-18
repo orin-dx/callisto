@@ -97,7 +97,7 @@ fn a_package_that_cannot_be_named_leaves_the_release_unselected() {
 
 fn plan_with_summary(severity: Severity, from: Version, summary: &str) -> VersionPlan {
     let mut planned = bump(severity);
-    planned.from = from.clone();
+    planned.from = from;
     let package = planned.package.clone();
     VersionPlan {
         bumps: vec![planned],
@@ -108,7 +108,6 @@ fn plan_with_summary(severity: Severity, from: Version, summary: &str) -> Versio
             changelog_path: std::path::PathBuf::from("CHANGELOG.md"),
             input: crate::changelog::ChangelogInput {
                 package,
-                from,
                 to: Some(Version::semver(2, 0, 0)),
                 entries: vec![crate::changelog::ChangelogEntry {
                     severity,

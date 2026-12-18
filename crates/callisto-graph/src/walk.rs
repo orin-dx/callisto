@@ -324,7 +324,6 @@ impl<'a> IdentityAssigner<'a> {
         self.path_native_keys.insert(rel_path.clone(), this_native_keys);
         self.primary_ecosystems.insert(rel_path.clone(), list[0].0);
 
-        let mut branch_ii_promoted = false;
         if self.promoted_siblings.contains_key(primary_id.name()) {
             let this_set = self.claiming_ecosystems.get(&rel_path).cloned().unwrap_or_default();
             let promoted_id = PackageId::Prefixed {
@@ -336,13 +335,6 @@ impl<'a> IdentityAssigner<'a> {
                 .or_default()
                 .push((promoted_id.clone(), this_set));
             primary_id = promoted_id;
-            branch_ii_promoted = true;
-        }
-
-        if !branch_ii_promoted {
-            self.index
-                .bare
-                .insert(primary_id.name().to_string(), primary_id.clone());
         }
 
         let mut decls = Vec::new();
@@ -395,7 +387,7 @@ impl<'a> IdentityAssigner<'a> {
                     }
                     // `id` is this manifest's own npm identity; config members use it as the index key, `primary_id` is the owner.
                     self.index
-                        .platform
+                        .platform_mut()
                         .insert(id.name().to_string(), (primary_id.clone(), manifest_rel, role));
                     self.path_platform_keys
                         .entry(rel_path.clone())
@@ -404,13 +396,8 @@ impl<'a> IdentityAssigner<'a> {
                 }
             }
             self.index
-                .native
+                .native_mut()
                 .insert(NativeName::new(*eco, id.name()), primary_id.clone());
-            if id.name() == primary_id.name() {
-                self.index
-                    .prefixed
-                    .insert((*eco, id.name().to_string()), primary_id.clone());
-            }
         }
 
         let current_decls = decls.clone();
@@ -450,51 +437,34 @@ impl<'a> IdentityAssigner<'a> {
         self.package_manifest_decls
             .insert(current_id.clone(), (rel_path.clone(), current_decls));
         self.package_manifest_decls.remove(&primary_id);
-        // STALE-KEY REWRITE location (1): once a bare name is promoted,
-        // it MUST NOT remain in index.bare.
-        self.index.bare.remove(&name);
         // STALE-KEY REWRITE location (2): update index.native values
         // for all native keys declared by either path so they map to
         // their path's newly-promoted Prefixed id, not the stale primary_id.
         if let Some(keys) = self.path_native_keys.get(&existing_path) {
             for key in keys {
-                self.index.native.insert(key.clone(), existing_id.clone());
+                self.index.native_mut().insert(key.clone(), existing_id.clone());
             }
         }
         if let Some(keys) = self.path_native_keys.get(&rel_path) {
             for key in keys {
-                self.index.native.insert(key.clone(), current_id.clone());
+                self.index.native_mut().insert(key.clone(), current_id.clone());
             }
-        }
-        // STALE-KEY REWRITE location (3)/(5): update index.prefixed values
-        // for the primary identities so they point to the newly-promoted
-        // Prefixed id rather than the pre-promotion primary_id.
-        for eco in self
-            .claiming_ecosystems
-            .get(&existing_path)
-            .cloned()
-            .unwrap_or_default()
-        {
-            self.index.prefixed.insert((eco, name.clone()), existing_id.clone());
-        }
-        for eco in self.claiming_ecosystems.get(&rel_path).cloned().unwrap_or_default() {
-            self.index.prefixed.insert((eco, name.clone()), current_id.clone());
         }
         // STALE-KEY REWRITE (6): re-point `index.platform` owners at the promoted Prefixed id.
         if let Some(keys) = self.path_platform_keys.get(&existing_path) {
             for key in keys {
-                if let Some((_, manifest_rel, role)) = self.index.platform.get(key).cloned() {
+                if let Some((_, manifest_rel, role)) = self.index.platform().get(key).cloned() {
                     self.index
-                        .platform
+                        .platform_mut()
                         .insert(key.clone(), (existing_id.clone(), manifest_rel, role));
                 }
             }
         }
         if let Some(keys) = self.path_platform_keys.get(&rel_path) {
             for key in keys {
-                if let Some((_, manifest_rel, role)) = self.index.platform.get(key).cloned() {
+                if let Some((_, manifest_rel, role)) = self.index.platform().get(key).cloned() {
                     self.index
-                        .platform
+                        .platform_mut()
                         .insert(key.clone(), (current_id.clone(), manifest_rel, role));
                 }
             }
@@ -529,7 +499,9 @@ impl<'a> IdentityAssigner<'a> {
             match ManifestDecl::new(manifest_rel.clone(), role.clone(), ManifestFormat::PackageJson) {
                 Ok(decl) => {
                     decls.push(decl);
-                    self.index.platform.insert(name, (owner_id.clone(), manifest_rel, role));
+                    self.index
+                        .platform_mut()
+                        .insert(name, (owner_id.clone(), manifest_rel, role));
                 }
                 Err(error) => self
                     .unresolved

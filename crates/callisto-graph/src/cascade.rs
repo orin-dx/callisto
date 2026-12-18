@@ -98,7 +98,6 @@ pub fn coverage(spec: &DepSpec, new: &Version) -> Result<Coverage, GrammarMismat
                 Ok(Coverage::DoesNotCover)
             }
         }
-        DepSpec::Workspace(_) => Ok(Coverage::Covers),
         DepSpec::WorkspaceProtocol(workspace) => workspace.coverage(new),
         DepSpec::Catalog(_) | DepSpec::Opaque(_) => Ok(Coverage::Unknown),
     }
@@ -411,10 +410,7 @@ pub fn solve_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Resul
             if edge.kind == DepKind::Dev {
                 continue;
             }
-            if matches!(
-                edge.spec,
-                DepSpec::Workspace(_) | DepSpec::Catalog(_) | DepSpec::Opaque(_)
-            ) {
+            if matches!(edge.spec, DepSpec::Catalog(_) | DepSpec::Opaque(_)) {
                 continue;
             }
             let Some(new_version) = out.targets.get(&edge.to) else {
@@ -576,7 +572,7 @@ pub(crate) fn snapshot_rewrites<D: DependencyResolver>(
 
     for pkg in graph.packages() {
         for edge in graph.dependencies_of(&pkg.id) {
-            if matches!(edge.spec, DepSpec::Workspace(_) | DepSpec::Catalog(_)) {
+            if matches!(edge.spec, DepSpec::Catalog(_)) {
                 if matches!(edge.spec, DepSpec::Catalog(_)) {
                     diagnostics.push(Diagnostic {
                         code: DiagnosticCode::CatalogSpecNotRewritten,

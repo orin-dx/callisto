@@ -292,7 +292,6 @@ pub fn plan_version_dated<R: CommandRunner, D: DependencyResolver, I: SeverityIn
             let mut input = match agg.changelog_inputs.get(id).cloned() {
                 Some(mut agg_input) => {
                     // Real changeset data: use it, but set the resolved target version.
-                    agg_input.from = from.clone();
                     agg_input.to = Some(to.clone());
                     if let Some(reason) = outcome.reasons.get(id)
                         && let Some(source) = map_reason_to_change_source(reason, id, &to, &outcome, &agg)
@@ -332,7 +331,6 @@ pub fn plan_version_dated<R: CommandRunner, D: DependencyResolver, I: SeverityIn
                     ChangelogInput {
                         style: ChangelogStyle::default(),
                         package: id.clone(),
-                        from: from.clone(),
                         to: Some(to.clone()),
                         entries,
                     }
