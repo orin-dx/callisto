@@ -188,7 +188,7 @@ fn identity_for_all<'a>(packages: impl IntoIterator<Item = &'a Package>) -> Iden
     for pkg in packages {
         for manifest in pkg.canonical_manifests() {
             index
-                .native
+                .native_mut()
                 .insert(NativeName::new(manifest.ecosystem(), pkg.id.name()), pkg.id.clone());
         }
     }
@@ -1290,67 +1290,6 @@ fn test_aggregate_does_not_consume_changesets_during_pre_mode() {
         "changesets must NOT be consumed during a pre-release cycle (PreMode::Pre); \
              agg.consumed must be empty but got: {:?}",
         agg.consumed
-    );
-}
-
-/// The pre-mode changelog baseline must key `initialVersions` by `PackageId::name()`, not `display_name()`.
-#[test]
-fn test_aggregate_pre_mode_changelog_baseline_reads_the_qualified_key() {
-    let ws_dir = tempfile::tempdir().unwrap();
-    let root = ws_dir.path();
-
-    init_repo(root);
-    std::fs::write(root.join("README.md"), "hello\n").unwrap();
-    run_git(root, &["add", "."]);
-    run_git(root, &["commit", "-q", "-m", "initial commit"]);
-
-    let cs_dir = root.join(".changeset");
-    std::fs::create_dir_all(&cs_dir).unwrap();
-    std::fs::write(
-        cs_dir.join("some-feature.md"),
-        "---\n\"npm/pkg-a\": minor\n---\n\nA feature in pre mode.\n",
-    )
-    .unwrap();
-
-    let pkg_id = PackageId::parse("npm/pkg-a").unwrap();
-    let graph = SinglePackageGraph {
-        pkg: make_pkg(pkg_id.clone()),
-    };
-    let cfg = crate::config::load(root).unwrap();
-    let runner = RealGitRunner;
-    let git = GitAccess::new(root, &runner);
-    let tags = crate::tags::TagIndex::build(&git, &graph, &Default::default(), &cfg).unwrap();
-    let mut base_versions = BTreeMap::new();
-    // Far from the pinned pre-cycle baseline, so a key-lookup miss falling back to this is caught below.
-    base_versions.insert(pkg_id.clone(), Version::semver(9, 9, 9));
-
-    let pre_state =
-        callisto_model::format::PreState::entering("next", [("npm/pkg-a".to_string(), Version::semver(1, 2, 3))]);
-
-    let inference = RecordingInference::default();
-    let agg = aggregate(
-        &graph,
-        &identity_for(&graph.pkg),
-        &cfg,
-        &git,
-        &tags,
-        &base_versions,
-        Some(&pre_state),
-        &inference,
-    )
-    .unwrap();
-
-    let cl_input = agg
-        .changelog_inputs
-        .get(&pkg_id)
-        .expect("changeset entry must produce a changelog input");
-
-    assert_eq!(
-        cl_input.from.render(),
-        "1.2.3",
-        "pre-mode changelog baseline must resolve pre.json's pinned initialVersions \
-             entry via the bare-name key, not fall through to base_versions (9.9.9) because \
-             a display_name() lookup (\"npm/pkg-a\") missed the bare-name (\"pkg-a\") key"
     );
 }
 

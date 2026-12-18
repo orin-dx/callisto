@@ -5,7 +5,7 @@ fn resolve_native_with_fallback_returns_none_on_single_cross_ecosystem_candidate
     let mut index = IdentityIndex::default();
     let cargo_serde = PackageId::Bare("serde".to_string());
     index
-        .native
+        .native_mut()
         .insert(NativeName::new(Ecosystem::Cargo, "serde"), cargo_serde);
     let mut diagnostics = Vec::new();
     let result = index.resolve_native_with_fallback(Ecosystem::Npm, "serde", &mut diagnostics);
@@ -21,11 +21,11 @@ fn resolve_native_with_fallback_returns_none_on_single_cross_ecosystem_candidate
 #[test]
 fn resolve_native_with_fallback_returns_none_and_one_diagnostic_for_two_candidates() {
     let mut index = IdentityIndex::default();
-    index.native.insert(
+    index.native_mut().insert(
         NativeName::new(Ecosystem::Cargo, "ambiguous-lib"),
         PackageId::Bare("ambiguous-lib".to_string()),
     );
-    index.native.insert(
+    index.native_mut().insert(
         NativeName::new(Ecosystem::Pypi, "ambiguous-lib"),
         PackageId::Prefixed {
             ecosystem: Ecosystem::Pypi,
@@ -49,7 +49,7 @@ fn resolve_miss_suggests_only_registered_names_that_are_close() {
             ecosystem: Ecosystem::Cargo,
             name: name.to_string(),
         };
-        index.native.insert(NativeName::new(Ecosystem::Cargo, name), id);
+        index.native_mut().insert(NativeName::new(Ecosystem::Cargo, name), id);
     }
     let GraphError::UnknownPackage { hint, .. } = index.resolve("cargo/lib2").unwrap_err() else {
         panic!("expected E102");
@@ -66,7 +66,7 @@ fn resolve_qualified_selector_is_exact_and_misses_report_e102() {
     let mut index = IdentityIndex::default();
     let npm_only = PackageId::Bare("foo".to_string());
     index
-        .native
+        .native_mut()
         .insert(NativeName::new(Ecosystem::Npm, "foo"), npm_only.clone());
 
     // repro/ws-qual: `cargo/foo` must not select the npm-only `foo`.
@@ -91,10 +91,10 @@ fn resolve_bare_selector_finds_a_dual_manifest_packages_non_primary_name() {
     let mut index = IdentityIndex::default();
     let owner = PackageId::Bare("x-core".to_string());
     index
-        .native
+        .native_mut()
         .insert(NativeName::new(Ecosystem::Cargo, "x-core"), owner.clone());
     index
-        .native
+        .native_mut()
         .insert(NativeName::new(Ecosystem::Npm, "@x/core"), owner.clone());
 
     assert_eq!(index.resolve("@x/core").unwrap(), owner);
@@ -110,10 +110,10 @@ fn resolve_bare_selector_ambiguous_across_ecosystems_reports_e103() {
         name: "foo".to_string(),
     };
     index
-        .native
+        .native_mut()
         .insert(NativeName::new(Ecosystem::Cargo, "foo"), cargo_foo.clone());
     index
-        .native
+        .native_mut()
         .insert(NativeName::new(Ecosystem::Npm, "foo"), npm_foo.clone());
 
     let err = index.resolve("foo").unwrap_err();
@@ -137,10 +137,10 @@ fn identifies_rejects_a_same_named_package_in_a_different_ecosystem() {
         name: "foo".to_string(),
     };
     index
-        .native
+        .native_mut()
         .insert(NativeName::new(Ecosystem::Cargo, "foo"), cargo_foo.clone());
     index
-        .native
+        .native_mut()
         .insert(NativeName::new(Ecosystem::Npm, "foo"), npm_foo.clone());
 
     let selector = PackageId::Prefixed {
@@ -157,10 +157,10 @@ fn a_selector_resolves_through_the_registry_equivalence_of_the_name() {
     let pypi = PackageId::Bare("my-pkg".to_string());
     let cargo = PackageId::Bare("serde-json".to_string());
     index
-        .native
+        .native_mut()
         .insert(NativeName::new(Ecosystem::Pypi, "My_Pkg"), pypi.clone());
     index
-        .native
+        .native_mut()
         .insert(NativeName::new(Ecosystem::Cargo, "serde-json"), cargo.clone());
     assert_eq!(index.resolve("pypi/my.pkg").expect("pypi equivalent"), pypi);
     assert_eq!(index.resolve("cargo/Serde_Json").expect("cargo equivalent"), cargo);
@@ -173,9 +173,11 @@ fn resolve_native_with_fallback_lists_the_candidates_own_native_name_not_the_pri
     let mut index = IdentityIndex::default();
     let owner = PackageId::Bare("foo".to_string());
     index
-        .native
+        .native_mut()
         .insert(NativeName::new(Ecosystem::Cargo, "foo"), owner.clone());
-    index.native.insert(NativeName::new(Ecosystem::Pypi, "foo-py"), owner);
+    index
+        .native_mut()
+        .insert(NativeName::new(Ecosystem::Pypi, "foo-py"), owner);
     let mut diagnostics = Vec::new();
     index.resolve_native_with_fallback(Ecosystem::Npm, "foo-py", &mut diagnostics);
     assert_eq!(diagnostics.len(), 1);
@@ -196,9 +198,9 @@ fn python_native_lookup_normalizes_names_without_changing_registered_names() {
     let mut index = IdentityIndex::default();
     let owner = PackageId::Bare("My..Lib".to_string());
     index
-        .native
+        .native_mut()
         .insert(NativeName::new(Ecosystem::Pypi, "My..Lib"), owner.clone());
-    index.native.insert(
+    index.native_mut().insert(
         NativeName::new(Ecosystem::Cargo, "my_lib"),
         PackageId::Bare("cargo-owner".to_string()),
     );
@@ -212,7 +214,9 @@ fn python_native_lookup_normalizes_names_without_changing_registered_names() {
         assert!(diagnostics.is_empty());
     }
     assert_eq!(index.native_name(&owner, Ecosystem::Pypi), Some("My..Lib"));
-    assert!(index.native.contains_key(&NativeName::new(Ecosystem::Pypi, "My..Lib")));
+    assert!(index
+        .native()
+        .contains_key(&NativeName::new(Ecosystem::Pypi, "My..Lib")));
 }
 
 #[test]
@@ -220,7 +224,7 @@ fn native_lookup_applies_only_the_registrys_own_equivalence() {
     let owner = PackageId::Bare("my-lib".to_string());
     let mut cargo = IdentityIndex::default();
     cargo
-        .native
+        .native_mut()
         .insert(NativeName::new(Ecosystem::Cargo, "my-lib"), owner.clone());
     let mut diagnostics = Vec::new();
     assert!(cargo
@@ -231,7 +235,8 @@ fn native_lookup_applies_only_the_registrys_own_equivalence() {
         .is_none());
 
     let mut npm = IdentityIndex::default();
-    npm.native.insert(NativeName::new(Ecosystem::Npm, "my-lib"), owner);
+    npm.native_mut()
+        .insert(NativeName::new(Ecosystem::Npm, "my-lib"), owner);
     for name in ["my_lib", "MY-LIB", "my.lib"] {
         let mut diagnostics = Vec::new();
         assert!(npm
@@ -248,13 +253,13 @@ fn lookups_by_package_follow_changes_to_the_name_maps() {
     let other = PackageId::parse("other").unwrap();
     let mut index = IdentityIndex::default();
     index
-        .native
+        .native_mut()
         .insert(NativeName::new(Ecosystem::Cargo, "dual"), owner.clone());
     index
-        .native
+        .native_mut()
         .insert(NativeName::new(Ecosystem::Npm, "@scope/dual"), owner.clone());
     index
-        .native
+        .native_mut()
         .insert(NativeName::new(Ecosystem::Cargo, "other"), other.clone());
 
     assert_eq!(index.native_name(&owner, Ecosystem::Npm), Some("@scope/dual"));
@@ -265,9 +270,9 @@ fn lookups_by_package_follow_changes_to_the_name_maps() {
     assert_eq!(index.native_name(&other, Ecosystem::Npm), None);
 
     index
-        .native
+        .native_mut()
         .insert(NativeName::new(Ecosystem::Npm, "other-js"), other.clone());
-    index.platform.insert(
+    index.platform_mut().insert(
         "@scope/dual-linux".to_string(),
         (
             owner.clone(),
@@ -282,4 +287,21 @@ fn lookups_by_package_follow_changes_to_the_name_maps() {
         vec![("@scope/dual-linux", Path::new("npm/linux/package.json"))]
     );
     assert_eq!(index.platforms_of(&other).count(), 0);
+}
+
+#[test]
+fn lookups_by_package_follow_a_same_size_overwrite() {
+    let first = PackageId::parse("first").unwrap();
+    let second = PackageId::parse("second").unwrap();
+    let mut index = IdentityIndex::default();
+    index
+        .native_mut()
+        .insert(NativeName::new(Ecosystem::Cargo, "shared"), first.clone());
+    assert_eq!(index.native_name(&first, Ecosystem::Cargo), Some("shared"));
+
+    index
+        .native_mut()
+        .insert(NativeName::new(Ecosystem::Cargo, "shared"), second.clone());
+    assert_eq!(index.native_name(&first, Ecosystem::Cargo), None);
+    assert_eq!(index.native_name(&second, Ecosystem::Cargo), Some("shared"));
 }

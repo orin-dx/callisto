@@ -83,11 +83,7 @@ pub fn versioned_bump(
     severity: Severity,
     pre: Option<&callisto_model::format::PreState>,
 ) -> Result<Version, GraphError> {
-    let versioning = callisto_model::format::versioning_for(from.grammar())
-        .ok_or(callisto_model::format::BumpError::UnsupportedGrammar {
-            grammar: from.grammar(),
-        })
-        .map_err(GraphError::Bump)?;
+    let versioning = callisto_model::format::versioning_for(from.grammar());
     let regression = |to: Version, from: &Version| GraphError::VersionRegression {
         package: package.clone(),
         from: from.clone(),

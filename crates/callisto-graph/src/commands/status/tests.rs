@@ -55,7 +55,7 @@ fn identity_for(entries: &[(Ecosystem, &str, &Package)]) -> IdentityIndex {
     let mut index = IdentityIndex::default();
     for (eco, name, pkg) in entries {
         index
-            .native
+            .native_mut()
             .insert(callisto_model::NativeName::new(*eco, name), pkg.id.clone());
     }
     index

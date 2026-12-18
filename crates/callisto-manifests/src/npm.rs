@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use callisto_model::{
     ApplyPermit, DepKind, DepLocator, DepSpec, DependencyEntry, Ecosystem, ManifestDecl, ManifestError, ManifestFormat,
-    ManifestRole, Version, VersionGrammar, VersionReq, WorkspaceKind, WorkspaceSpec,
+    ManifestRole, Version, VersionGrammar, VersionReq, WorkspaceSpec,
 };
 use indexmap::IndexMap;
 use serde_json::{Map, Value};
@@ -20,7 +20,7 @@ pub struct PackageJson {
     source: String,
     source_doc: Map<String, Value>,
     fingerprint: FormatFingerprint,
-    npm_workspace_kind: Option<WorkspaceKind>,
+    npm_workspace: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,7 +65,7 @@ impl PackageJson {
             source: clean_content.to_owned(),
             doc,
             fingerprint,
-            npm_workspace_kind: ctx.npm_workspace_kind,
+            npm_workspace: ctx.npm_workspace,
         })
     }
 
@@ -445,7 +445,7 @@ impl Manifest for PackageJson {
             if let Some(obj) = self.doc.get(section_name).and_then(|v| v.as_object()) {
                 for (name, val) in obj {
                     if let Some(v_str) = val.as_str() {
-                        let spec = parse_npm_spec_str(v_str, self.npm_workspace_kind);
+                        let spec = parse_npm_spec_str(v_str, self.npm_workspace);
                         entries.push(DependencyEntry {
                             name: name.clone(),
                             package_name: self.dependency_target(name, &spec),
@@ -576,11 +576,10 @@ fn follow_pin(tbl: &mut Map<String, Value>, name: &str, rendered: &str) {
     }
 }
 
-fn parse_npm_spec_str(s: &str, ws_kind: Option<WorkspaceKind>) -> DepSpec {
+fn parse_npm_spec_str(s: &str, npm_workspace: bool) -> DepSpec {
     if let Some(rest) = s.strip_prefix("workspace:") {
-        if let Some(kind) = ws_kind {
+        if npm_workspace {
             return DepSpec::WorkspaceProtocol(WorkspaceSpec {
-                kind,
                 suffix: rest.to_string(),
             });
         }
@@ -684,7 +683,7 @@ fn render_at_precision(target: &Version, original_clause: &str) -> String {
     }
 }
 
-pub fn detect_npm_workspace_kind(workspace_root: &Path) -> Result<Option<WorkspaceKind>, ManifestError> {
+pub fn is_npm_workspace(workspace_root: &Path) -> Result<bool, ManifestError> {
     let present = |name: &str| -> Result<bool, ManifestError> {
         let path = workspace_root.join(name);
         callisto_model::strict_fs::exists(&path).map_err(|e| ManifestError::Read {
@@ -692,14 +691,15 @@ pub fn detect_npm_workspace_kind(workspace_root: &Path) -> Result<Option<Workspa
             message: e.to_string(),
         })
     };
-    if present("pnpm-lock.yaml")? || present("pnpm-workspace.yaml")? {
-        return Ok(Some(WorkspaceKind::Pnpm));
-    }
-    if present("yarn.lock")? {
-        return Ok(Some(WorkspaceKind::Yarn));
-    }
-    if present("package-lock.json")? {
-        return Ok(Some(WorkspaceKind::Npm));
+    for marker in [
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "yarn.lock",
+        "package-lock.json",
+    ] {
+        if present(marker)? {
+            return Ok(true);
+        }
     }
 
     let root_pkg_json = workspace_root.join("package.json");
@@ -714,11 +714,11 @@ pub fn detect_npm_workspace_kind(workspace_root: &Path) -> Result<Option<Workspa
             message: e.to_string(),
         })?;
         if val.get("workspaces").is_some() {
-            return Ok(Some(WorkspaceKind::Npm));
+            return Ok(true);
         }
     }
 
-    Ok(None)
+    Ok(false)
 }
 
 #[cfg(test)]

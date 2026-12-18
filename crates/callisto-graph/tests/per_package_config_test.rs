@@ -8,7 +8,7 @@ use std::path::Path;
 use callisto_graph::locate::IgnoreWalkLocator;
 use callisto_graph::DependencyResolver;
 use callisto_graph::Workspace;
-use callisto_model::{CommandError, CommandOutput, CommandRunner, PackageId, ReleaseTrigger};
+use callisto_model::{CommandError, CommandOutput, CommandRunner, ReleaseTrigger};
 
 struct NoopRunner;
 
@@ -81,7 +81,7 @@ changelog = "RELEASES.md"
     let pkg = ws
         .graph
         .packages()
-        .find(|p| p.id.matches(&PackageId::parse("my-crate").unwrap()))
+        .find(|p| p.id.name() == "my-crate")
         .expect("package my-crate should be discovered");
 
     // The override says RELEASES.md — the changelog should be relative
@@ -122,7 +122,7 @@ release-trigger = "auto"
     let pkg = ws
         .graph
         .packages()
-        .find(|p| p.id.matches(&PackageId::parse("my-crate").unwrap()))
+        .find(|p| p.id.name() == "my-crate")
         .expect("package my-crate should be discovered");
 
     assert_eq!(
@@ -157,7 +157,7 @@ release-trigger = "auto"
     let pkg = ws
         .graph
         .packages()
-        .find(|p| p.id.matches(&PackageId::parse("my-lib").unwrap()))
+        .find(|p| p.id.name() == "my-lib")
         .expect("package my-lib should be discovered");
 
     assert_eq!(
@@ -191,7 +191,7 @@ release-trigger = "auto"
     let pkg = ws
         .graph
         .packages()
-        .find(|p| p.id.matches(&PackageId::parse("other-crate").unwrap()))
+        .find(|p| p.id.name() == "other-crate")
         .expect("package other-crate should be discovered");
 
     assert_eq!(
@@ -235,7 +235,7 @@ changelog = "RELEASES.md"
     let pkg = ws
         .graph
         .packages()
-        .find(|p| p.id.matches(&PackageId::parse("cross-eco").unwrap()))
+        .find(|p| p.id.name() == "cross-eco")
         .expect("cross-eco should be discovered");
     let changelog = pkg
         .changelog
@@ -282,7 +282,7 @@ changelog = "ALSO-WRONG.md"
     let pkg = ws
         .graph
         .packages()
-        .find(|p| p.id.matches(&PackageId::parse("solo").unwrap()))
+        .find(|p| p.id.name() == "solo")
         .expect("solo should be discovered");
     assert_eq!(
         pkg.release_trigger,
@@ -319,7 +319,7 @@ changelog = "WRONG.md"
     let pkg = ws
         .graph
         .packages()
-        .find(|p| p.id.matches(&PackageId::parse("orphan").unwrap()))
+        .find(|p| p.id.name() == "orphan")
         .expect("orphan should be discovered");
     assert_eq!(
         pkg.release_trigger,
@@ -333,8 +333,7 @@ changelog = "WRONG.md"
 }
 /// When a package is matched only by Prefixed rules (no Bare rule in
 /// cfg.packages matches it), the first Prefixed rule in declaration order wins.
-/// Both `cargo/multi` and `npm/multi` are Prefixed and both match Bare("multi")
-/// — Prefixed(E,x).matches(Bare(x)) is true for any E per PackageId::matches.
+/// Both `cargo/multi` and `npm/multi` are Prefixed and both name the package `multi`.
 #[test]
 fn first_prefixed_rule_wins_when_multiple_prefixed_rules_match() {
     let tmp = tempfile::tempdir().expect("tempdir");
@@ -358,7 +357,7 @@ changelog = "SECOND.md"
     let pkg = ws
         .graph
         .packages()
-        .find(|p| p.id.matches(&PackageId::parse("multi").unwrap()))
+        .find(|p| p.id.name() == "multi")
         .expect("multi should be discovered");
     let changelog = pkg.changelog.as_ref().expect("changelog should be set");
     assert!(

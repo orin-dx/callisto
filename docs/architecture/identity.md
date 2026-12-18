@@ -23,7 +23,7 @@ How the workspace names packages, why bare names match across ecosystems, and wh
   - Different names never match.
   - A bare id matches any id with the same name, in either direction: bare is an ecosystem wildcard.
   - Two prefixed ids match only when their ecosystems are equal.
-- A dual-manifest package can have different native names. `IdentityIndex` resolves each ecosystem/name to its owner; the weak `matches` relation alone does not establish distribution identity or ownership.
+- A dual-manifest package can have different native names. `IdentityIndex` resolves each ecosystem/name to its owner; a shared name alone does not establish distribution identity or ownership.
 
 ## Resolving ambiguity
 

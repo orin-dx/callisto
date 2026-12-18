@@ -40,18 +40,16 @@ fn fixed_group_member_resolves_via_prefixed_unpromoted_cargo_package() {
     let native = ws
         .graph
         .identity()
-        .native
+        .native()
         .get(&callisto_model::NativeName::new(Ecosystem::Cargo, "foo"))
         .expect("native entry must exist");
-    let prefixed = ws
-        .graph
-        .identity()
-        .prefixed
-        .get(&(Ecosystem::Cargo, "foo".to_string()))
-        .expect("prefixed entry must exist");
     assert_eq!(
-        prefixed, native,
-        "prefixed and native must resolve to the identical PackageId for an unpromoted single-ecosystem package"
+        &ws.graph
+            .identity()
+            .resolve("cargo/foo")
+            .expect("qualified selector resolves"),
+        native,
+        "the qualified selector and native name must resolve to the identical PackageId"
     );
     let group = ws
         .config
@@ -309,7 +307,7 @@ fn build_infers_linux_gnu_abi_from_package_name_suffix_via_npm_role() {
     let (_, _, role) = ws
         .graph
         .identity()
-        .platform
+        .platform()
         .get("@scope/my-lib-linux-x64-gnu")
         .expect("platform entry must exist");
 
@@ -336,7 +334,7 @@ fn build_infers_linux_musl_abi_from_package_name_suffix_via_npm_role() {
     let (_, _, role) = ws
         .graph
         .identity()
-        .platform
+        .platform()
         .get("@scope/my-lib-linux-arm64-musl")
         .expect("platform entry must exist");
 
@@ -363,7 +361,7 @@ fn build_infers_linux_gnueabihf_abi_from_package_name_suffix_via_npm_role() {
     let (_, _, role) = ws
         .graph
         .identity()
-        .platform
+        .platform()
         .get("@scope/my-lib-linux-arm-gnueabihf")
         .expect("platform entry must exist");
 
@@ -393,7 +391,7 @@ fn build_does_not_infer_abi_for_non_linux_platforms_via_npm_role() {
     let (_, _, role) = ws
         .graph
         .identity()
-        .platform
+        .platform()
         .get("@scope/my-lib-darwin-arm64-gnu")
         .expect("platform entry must exist");
 
@@ -426,7 +424,7 @@ fn build_leaves_abi_none_when_linux_name_has_no_recognized_suffix_via_npm_role()
     let (_, _, role) = ws
         .graph
         .identity()
-        .platform
+        .platform()
         .get("@scope/my-lib-linux-x64")
         .expect("platform entry must exist");
 
@@ -659,7 +657,7 @@ fn promotion_changes_the_display_id_but_not_the_key() {
 }
 
 #[test]
-fn promoted_name_removed_from_index_bare() {
+fn promoted_bare_name_is_ambiguous() {
     let dir = tempfile::tempdir().expect("tempdir");
     let root = dir.path();
     write_pkg(root, "crates/native-core", Ecosystem::Cargo, "native-core");
@@ -667,10 +665,6 @@ fn promoted_name_removed_from_index_bare() {
     let locator = crate::locate::IgnoreWalkLocator::new(root);
     let runner = NoopRunner;
     let ws = crate::Workspace::load(root.to_path_buf(), &locator, &runner).expect("promotion must succeed");
-    assert!(
-        !ws.graph.identity().bare.contains_key("native-core"),
-        "index.bare must not retain the stale pre-promotion key once both occurrences promote"
-    );
     let unprefixed_lookup = ws.graph.identity().resolve("native-core");
     assert!(matches!(unprefixed_lookup, Err(GraphError::AmbiguousName { .. })));
 }
@@ -688,13 +682,13 @@ fn promoted_native_values_point_to_prefixed_ids() {
     let cargo_native = ws
         .graph
         .identity()
-        .native
+        .native()
         .get(&callisto_model::NativeName::new(Ecosystem::Cargo, "native-core"))
         .expect("Cargo native entry must exist");
     let npm_native = ws
         .graph
         .identity()
-        .native
+        .native()
         .get(&callisto_model::NativeName::new(Ecosystem::Npm, "native-core"))
         .expect("Npm native entry must exist");
 
@@ -716,53 +710,11 @@ fn promoted_native_values_point_to_prefixed_ids() {
     );
 }
 
-#[test]
-fn promoted_prefixed_values_point_to_prefixed_ids() {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let root = dir.path();
-    write_pkg(root, "crates/native-core", Ecosystem::Cargo, "native-core");
-    write_pkg(root, "packages/native-core", Ecosystem::Npm, "native-core");
-    let locator = crate::locate::IgnoreWalkLocator::new(root);
-    let runner = NoopRunner;
-    let ws = crate::Workspace::load(root.to_path_buf(), &locator, &runner).expect("promotion must succeed");
-
-    let cargo_prefixed = ws
-        .graph
-        .identity()
-        .prefixed
-        .get(&(Ecosystem::Cargo, "native-core".to_string()))
-        .expect("Cargo prefixed entry must exist");
-    let npm_prefixed = ws
-        .graph
-        .identity()
-        .prefixed
-        .get(&(Ecosystem::Npm, "native-core".to_string()))
-        .expect("Npm prefixed entry must exist");
-
-    assert_eq!(
-        cargo_prefixed,
-        &PackageId::Prefixed {
-            ecosystem: Ecosystem::Cargo,
-            name: "native-core".to_string(),
-        },
-        "index.prefixed value must point to the promoted Cargo-prefixed ID"
-    );
-    assert_eq!(
-        npm_prefixed,
-        &PackageId::Prefixed {
-            ecosystem: Ecosystem::Npm,
-            name: "native-core".to_string(),
-        },
-        "index.prefixed value must point to the promoted Npm-prefixed ID"
-    );
-}
-
 /// A platform npm manifest co-located with a Cargo owner whose
 /// owner later gets promoted via a disjoint cross-ecosystem bare-name
 /// collision elsewhere in the workspace: `index.platform`'s stored
 /// owner id must be rewritten to the promoted Prefixed id, matching the
-/// same rewrite already applied to `index.bare`/`index.native`/
-/// `index.prefixed` for this exact scenario.
+/// same rewrite already applied to `index.native` for this exact scenario.
 #[test]
 fn promoted_platform_index_value_points_to_prefixed_owner_id() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -782,7 +734,7 @@ fn promoted_platform_index_value_points_to_prefixed_owner_id() {
     let platform_entry = ws
         .graph
         .identity()
-        .platform
+        .platform()
         .get("@myorg/native-core-linux-x64-gnu")
         .expect("platform entry must exist");
 
@@ -818,11 +770,6 @@ fn unpromoted_standalone_cargo_package_retains_bare_id() {
     assert!(
         ws.graph.get(&prefixed_id).is_none(),
         "unpromoted package must NOT register under Prefixed ID directly"
-    );
-    assert_eq!(
-        ws.graph.identity().bare.get("single"),
-        Some(&bare_id),
-        "index.bare must point to the Bare ID"
     );
     let resolved = ws
         .graph
@@ -960,9 +907,9 @@ fn platform_candidate_beside_a_foreign_cargo_toml_is_never_attached() {
     let ws = crate::Workspace::load(root.to_path_buf(), &locator, &runner).expect("workspace load must succeed");
 
     assert!(
-        !ws.graph.identity().platform.contains_key("outsider-linux-x64-gnu"),
+        !ws.graph.identity().platform().contains_key("outsider-linux-x64-gnu"),
         "a platform candidate beside a foreign Cargo.toml must never be attached, got: {:?}",
-        ws.graph.identity().platform
+        ws.graph.identity().platform()
     );
 }
 
@@ -1076,52 +1023,11 @@ fn case_d_single_path_multi_ecosystem_retains_bare_id_and_preserves_platform() {
     let platform_entry = ws
         .graph
         .identity()
-        .platform
+        .platform()
         .get("@myorg/hybrid-darwin-arm64")
         .expect("platform entry must exist in IdentityIndex.platform");
     assert_eq!(platform_entry.0, bare_id, "platform entry owner must be the Bare ID");
     assert_eq!(platform_entry.1, PathBuf::from("crates/hybrid/package.json"));
-}
-
-#[test]
-fn promoted_index_prefixed_holds_two_distinct_ids_not_stale_bare() {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let root = dir.path();
-    write_pkg(root, "crates/native-core", Ecosystem::Cargo, "native-core");
-    write_pkg(root, "packages/native-core", Ecosystem::Npm, "native-core");
-    let locator = crate::locate::IgnoreWalkLocator::new(root);
-    let runner = NoopRunner;
-    let ws = crate::Workspace::load(root.to_path_buf(), &locator, &runner).expect("promotion must succeed");
-    let cargo_id = ws
-        .graph
-        .identity()
-        .prefixed
-        .get(&(Ecosystem::Cargo, "native-core".to_string()))
-        .expect("prefixed Cargo entry must exist");
-    let npm_id = ws
-        .graph
-        .identity()
-        .prefixed
-        .get(&(Ecosystem::Npm, "native-core".to_string()))
-        .expect("prefixed Npm entry must exist");
-    assert_eq!(
-        *cargo_id,
-        PackageId::Prefixed {
-            ecosystem: Ecosystem::Cargo,
-            name: "native-core".to_string()
-        }
-    );
-    assert_eq!(
-        *npm_id,
-        PackageId::Prefixed {
-            ecosystem: Ecosystem::Npm,
-            name: "native-core".to_string()
-        }
-    );
-    assert_ne!(
-        cargo_id, npm_id,
-        "a distinct-id count of 2 is required to retain this name"
-    );
 }
 
 #[test]
@@ -1408,7 +1314,7 @@ fn promoted_platform_index_value_follows_the_later_path_too() {
     let platform_entry = ws
         .graph
         .identity()
-        .platform
+        .platform()
         .get("@myorg/native-core-linux-x64-gnu")
         .expect("platform entry must exist");
     assert_eq!(

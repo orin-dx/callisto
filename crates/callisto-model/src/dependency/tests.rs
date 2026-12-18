@@ -9,10 +9,6 @@ fn dep_spec_render_covers_every_variant() {
     let range = DepSpec::Range(VersionReq::parse("^1.0", Ecosystem::Cargo).unwrap(), "^1.0".to_string());
     assert_eq!(range.render(), "^1.0");
 
-    for kind in [WorkspaceKind::Pnpm, WorkspaceKind::Yarn, WorkspaceKind::Npm] {
-        assert_eq!(DepSpec::Workspace(kind).render(), "workspace:*", "kind={kind:?}");
-    }
-
     assert_eq!(
         DepSpec::Catalog(Some("react18".to_string())).render(),
         "catalog:react18"
@@ -32,18 +28,16 @@ fn dep_spec_render_covers_every_variant() {
 fn workspace_protocol_keeps_suffix_and_identity_source() {
     for suffix in ["", "*", "^", "~", "^0.2.3", "@scope/lib@~0.2.3", "../lib"] {
         let workspace = WorkspaceSpec {
-            kind: WorkspaceKind::Pnpm,
             suffix: suffix.to_string(),
         };
         let spec = DepSpec::WorkspaceProtocol(workspace);
         assert_eq!(spec.render(), format!("workspace:{suffix}"));
         assert_eq!(
             serde_json::to_value(&spec).unwrap(),
-            serde_json::json!({ "workspaceProtocol": { "kind": "pnpm", "suffix": suffix } })
+            serde_json::json!({ "workspaceProtocol": { "suffix": suffix } })
         );
     }
     let alias = WorkspaceSpec {
-        kind: WorkspaceKind::Pnpm,
         suffix: "@scope/lib@^0.2.3".into(),
     };
     assert_eq!(alias.alias(), Some("@scope/lib"));
@@ -51,7 +45,6 @@ fn workspace_protocol_keeps_suffix_and_identity_source() {
     assert_eq!(alias.range(), Some("^0.2.3"));
     assert_eq!(alias.with_range("^0.3.0").suffix, "@scope/lib@^0.3.0");
     let relative = WorkspaceSpec {
-        kind: WorkspaceKind::Pnpm,
         suffix: "../lib@dev".into(),
     };
     assert_eq!(relative.alias(), None);
@@ -62,10 +55,7 @@ fn workspace_protocol_keeps_suffix_and_identity_source() {
 #[test]
 fn workspace_shorthand_covers_current_versions_including_prereleases() {
     for suffix in ["", "*", "^", "~", "lib@*", "@scope/lib@^", "../lib"] {
-        let workspace = WorkspaceSpec {
-            kind: WorkspaceKind::Pnpm,
-            suffix: suffix.into(),
-        };
+        let workspace = WorkspaceSpec { suffix: suffix.into() };
         for raw in ["0.0.1", "0.3.0", "2.0.0", "0.0.0-canary.1"] {
             assert_eq!(
                 workspace
@@ -106,17 +96,8 @@ fn workspace_explicit_ranges_use_npm_bounds_and_exact_pins() {
         ("^1.0.0 | ^2.0.0", "1.2.3", Coverage::Unknown),
     ] {
         let version = Version::parse(candidate, VersionGrammar::SemVer).unwrap();
-        for kind in [WorkspaceKind::Pnpm, WorkspaceKind::Npm] {
-            let workspace = WorkspaceSpec {
-                kind,
-                suffix: suffix.into(),
-            };
-            assert_eq!(
-                workspace.coverage(&version).unwrap(),
-                expected,
-                "{kind:?}: {suffix}: {candidate}"
-            );
-        }
+        let workspace = WorkspaceSpec { suffix: suffix.into() };
+        assert_eq!(workspace.coverage(&version).unwrap(), expected, "{suffix}: {candidate}");
     }
 }
 
@@ -132,10 +113,7 @@ fn workspace_shorthand_publishes_as_a_range_on_the_current_version() {
         ("", ""),
         ("^1.0.0", "^1.0.0"),
     ] {
-        let workspace = WorkspaceSpec {
-            kind: WorkspaceKind::Pnpm,
-            suffix: suffix.into(),
-        };
+        let workspace = WorkspaceSpec { suffix: suffix.into() };
         assert_eq!(workspace.published(&current).suffix, published, "{suffix}");
     }
 }

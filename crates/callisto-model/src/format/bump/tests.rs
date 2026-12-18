@@ -44,18 +44,13 @@ fn bump_prerelease_counter_continues_across_release_parts(
     #[case] current: &str,
     #[case] expected: &str,
 ) {
-    let versioning = versioning_for(grammar).unwrap();
+    let versioning = versioning_for(grammar);
     let base = Version::parse("1.0.0", grammar).unwrap();
     let current = Version::parse(current, grammar).unwrap();
     let next = versioning
         .bump_prerelease(&base, Severity::Minor, tag, &current)
         .unwrap();
     assert_eq!(next.render(), expected);
-}
-
-#[test]
-fn versioning_for_pep440_returns_an_impl() {
-    assert!(versioning_for(VersionGrammar::Pep440).is_some());
 }
 
 #[rstest]
@@ -95,7 +90,7 @@ fn versioning_for_pep440_returns_an_impl() {
 #[case("1!2.0.0", Severity::Patch, "1!2.0.1")]
 fn test_pep440_bump_matrix(#[case] input: &str, #[case] sev: Severity, #[case] expected: &str) {
     let v = Version::parse(input, VersionGrammar::Pep440).unwrap();
-    let versioning = versioning_for(VersionGrammar::Pep440).expect("pep440 versioning should be registered");
+    let versioning = versioning_for(VersionGrammar::Pep440);
     let bumped = versioning.bump(&v, sev).unwrap();
     assert_eq!(bumped.render(), expected);
     assert!(
@@ -107,14 +102,14 @@ fn test_pep440_bump_matrix(#[case] input: &str, #[case] sev: Severity, #[case] e
 #[test]
 fn pep440_bump_rejects_non_pep440_grammar() {
     let v = Version::parse("1.2.3", VersionGrammar::SemVer).unwrap();
-    let versioning = versioning_for(VersionGrammar::Pep440).unwrap();
+    let versioning = versioning_for(VersionGrammar::Pep440);
     let err = versioning.bump(&v, Severity::Patch).unwrap_err();
     assert!(matches!(err, BumpError::NotPep440 { .. }));
 }
 
 #[test]
 fn pep440_bump_prerelease_uses_recognized_letter_and_is_monotonic() {
-    let versioning = versioning_for(VersionGrammar::Pep440).unwrap();
+    let versioning = versioning_for(VersionGrammar::Pep440);
     let base = Version::parse("1.1.0", VersionGrammar::Pep440).unwrap();
     let cur = Version::parse("1.1.0", VersionGrammar::Pep440).unwrap();
 
@@ -127,7 +122,7 @@ fn pep440_bump_prerelease_uses_recognized_letter_and_is_monotonic() {
 
 #[test]
 fn pep440_bump_prerelease_falls_back_to_dev_for_unrecognized_tag() {
-    let versioning = versioning_for(VersionGrammar::Pep440).unwrap();
+    let versioning = versioning_for(VersionGrammar::Pep440);
     let base = Version::parse("1.1.0", VersionGrammar::Pep440).unwrap();
     let cur = Version::parse("1.1.0", VersionGrammar::Pep440).unwrap();
 
@@ -149,7 +144,7 @@ fn pep440_bump_prerelease_falls_back_to_dev_for_unrecognized_tag() {
 #[case("1!2.3.post1.dev1", Severity::Major, "1!3.0.0")]
 fn test_pep440_bump_epoch_post_dev_combined(#[case] input: &str, #[case] sev: Severity, #[case] expected: &str) {
     let v = Version::parse(input, VersionGrammar::Pep440).unwrap();
-    let versioning = versioning_for(VersionGrammar::Pep440).unwrap();
+    let versioning = versioning_for(VersionGrammar::Pep440);
     assert_eq!(versioning.bump(&v, sev).unwrap().render(), expected);
 }
 
@@ -164,7 +159,7 @@ fn test_pep440_bump_epoch_post_dev_combined(#[case] input: &str, #[case] sev: Se
 #[case("1.2.3+build.5", Severity::Major, "2.0.0")]
 fn test_pep440_bump_drops_local_version_label(#[case] input: &str, #[case] sev: Severity, #[case] expected: &str) {
     let v = Version::parse(input, VersionGrammar::Pep440).unwrap();
-    let versioning = versioning_for(VersionGrammar::Pep440).unwrap();
+    let versioning = versioning_for(VersionGrammar::Pep440);
     assert_eq!(versioning.bump(&v, sev).unwrap().render(), expected);
 }
 
@@ -194,7 +189,7 @@ fn semver_zero_base_prerelease_bump_hits_zero_guards() {
 
 #[test]
 fn pep440_zero_base_plain_bump() {
-    let versioning = versioning_for(VersionGrammar::Pep440).unwrap();
+    let versioning = versioning_for(VersionGrammar::Pep440);
     let v = Version::parse("0.0.0", VersionGrammar::Pep440).unwrap();
     assert_eq!(versioning.bump(&v, Severity::Minor).unwrap().render(), "0.1.0");
     let v = Version::parse("0.0.0", VersionGrammar::Pep440).unwrap();
@@ -203,7 +198,7 @@ fn pep440_zero_base_plain_bump() {
 
 #[test]
 fn pep440_zero_base_prerelease_bump_hits_zero_guards() {
-    let versioning = versioning_for(VersionGrammar::Pep440).unwrap();
+    let versioning = versioning_for(VersionGrammar::Pep440);
     let v = Version::parse("0.0.0a1", VersionGrammar::Pep440).unwrap();
     assert_eq!(versioning.bump(&v, Severity::Minor).unwrap().render(), "0.0.0");
     let v = Version::parse("0.0.0a1", VersionGrammar::Pep440).unwrap();
@@ -268,7 +263,7 @@ fn pep440_parse_malformed_string_returns_err_not_panic() {
 #[case("1!2.3.post1.dev1")]
 fn pep440_severity_none_leaves_post_and_dev_tagged_input_unchanged(#[case] input: &str) {
     let v = Version::parse(input, VersionGrammar::Pep440).unwrap();
-    let versioning = versioning_for(VersionGrammar::Pep440).unwrap();
+    let versioning = versioning_for(VersionGrammar::Pep440);
     assert_eq!(versioning.bump(&v, Severity::None).unwrap().render(), v.render());
 }
 
@@ -292,7 +287,7 @@ fn test_semver_bump_patch_at_max_returns_error() {
 fn test_pep440_bump_at_max_returns_error() {
     let input = format!("{}.0.0", u64::MAX);
     let v = Version::parse(&input, VersionGrammar::Pep440).unwrap();
-    let versioning = versioning_for(VersionGrammar::Pep440).unwrap();
+    let versioning = versioning_for(VersionGrammar::Pep440);
     let err = versioning.bump(&v, Severity::Major).unwrap_err();
     assert!(matches!(err, BumpError::Overflow { .. }));
 }

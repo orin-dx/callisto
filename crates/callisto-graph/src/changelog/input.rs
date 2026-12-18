@@ -3,7 +3,6 @@ use callisto_model::{CommitSha, DepKind, GroupKind, GroupName, PackageId, Severi
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChangelogInput {
     pub package: PackageId,
-    pub from: Version,
     pub to: Option<Version>,
     pub entries: Vec<ChangelogEntry>,
     pub style: ChangelogStyle,
