@@ -191,7 +191,6 @@ fn output_tail(text: &str) -> &str {
 
 /// Errors occurring during command execution.
 #[derive(Clone, Debug, thiserror::Error, miette::Diagnostic, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum CommandError {
     #[error("`{program}` was not found; callisto requires it to be available")]
     #[diagnostic(code(E020), help("Ensure program is installed and available on system PATH."))]

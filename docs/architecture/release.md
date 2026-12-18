@@ -111,8 +111,6 @@ After a registry publish the version may not be readable yet: npm serves a packa
 | Pending | `Attempt { AbsentProof }` | Attempting |
 | Pending | `ObservedExactBeforeEffect { ExactEvidence }` | AlreadySatisfied |
 | Attempting | `Confirmed { ExactEvidence }` | Published |
-| Attempting | `EffectFailedAndAbsent { AbsentProof }` | Failed |
-| Pending or Attempting | `Blocked { reason }` | Blocked |
 
 - Any other pair is an `InvalidTransition`.
 - `Attempting` is unreachable without a proof of absence.

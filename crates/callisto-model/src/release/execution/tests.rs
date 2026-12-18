@@ -4,8 +4,8 @@ use crate::release_transition::OperationEvent;
 use crate::{CommitSha, Ecosystem};
 
 use super::super::test_support::{
-    attempt_event, exact_observation, native_intent_with_slot, native_versions, pending_state, publish_operation,
-    registry_binding, test_envelope, test_intent,
+    exact_observation, native_intent_with_slot, native_versions, pending_state, publish_operation, registry_binding,
+    test_envelope, test_intent,
 };
 use super::*;
 use crate::release::*;
@@ -77,7 +77,6 @@ fn native_receipts_reject_tampered_evidence_and_unsupported_schema() {
 fn release_run_envelope_wire_fails_closed() {
     let intent = test_intent(
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("a".repeat(40)).unwrap(), vec![]),
-        ExecutionTrustProfileV1::GitCommit,
         vec![ReleaseOperation::tag(
             ReleasePackageId::parse("cargo/callisto-model").unwrap(),
             Version::semver(1, 2, 3),
@@ -105,7 +104,6 @@ fn receipt_is_bound_to_intent_and_requires_terminal_outcomes() {
             .unwrap();
     let intent = test_intent(
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("c".repeat(40)).unwrap(), vec![]),
-        ExecutionTrustProfileV1::GitCommit,
         vec![operation.clone()],
     )
     .unwrap();
@@ -116,21 +114,6 @@ fn receipt_is_bound_to_intent_and_requires_terminal_outcomes() {
     publish_operation(&mut complete, operation.id());
     let receipt = ReleaseReceiptV1::from_state(&intent, &complete).unwrap();
     assert_eq!(receipt.intent_digest(), intent.digest());
-
-    let mut failed = pending_state(&intent);
-    failed.apply(operation.id(), &attempt_event()).unwrap();
-    failed
-        .apply(
-            operation.id(),
-            &OperationEvent::EffectFailedAndAbsent {
-                proof: ProviderObservationV1::Absent.absent_proof().unwrap(),
-            },
-        )
-        .unwrap();
-    assert!(matches!(
-        ReleaseReceiptV1::from_state(&intent, &failed),
-        Err(ReleaseReceiptError::NonSuccessfulOperation { .. })
-    ));
     assert_eq!(
         receipt.observation(operation.id()),
         Some(&exact_observation(operation.id())),
@@ -149,7 +132,6 @@ fn apply_rejects_success_evidence_of_another_role() {
     .unwrap();
     let intent = test_intent(
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("c".repeat(40)).unwrap(), vec![]),
-        ExecutionTrustProfileV1::GitCommit,
         vec![operation.clone()],
     )
     .unwrap();
@@ -181,7 +163,6 @@ fn receipt_wire_rejects_unknown_schema() {
     .unwrap();
     let intent = test_intent(
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("e".repeat(40)).unwrap(), vec![]),
-        ExecutionTrustProfileV1::GitCommit,
         vec![operation.clone()],
     )
     .unwrap();
@@ -200,13 +181,11 @@ fn state_and_receipt_require_exact_intent_digest_and_roster() {
     let different_operation = ReleaseOperation::forge_release(package, Version::semver(1, 2, 3), vec![]).unwrap();
     let first = test_intent(
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("f".repeat(40)).unwrap(), vec![]),
-        ExecutionTrustProfileV1::GitCommit,
         vec![operation.clone()],
     )
     .unwrap();
     let different_digest = test_intent(
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("0".repeat(40)).unwrap(), vec![]),
-        ExecutionTrustProfileV1::GitCommit,
         vec![operation.clone()],
     )
     .unwrap();

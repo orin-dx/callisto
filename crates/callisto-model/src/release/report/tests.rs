@@ -44,7 +44,6 @@ fn release_plan_report_flattens_intent_and_omits_empty_diagnostics() {
     let tag = ReleaseOperation::tag(package, version, vec![]).unwrap();
     let intent = test_intent(
         Ok(ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("a".repeat(40)).unwrap(), vec![]).unwrap()),
-        ExecutionTrustProfileV1::GitCommit,
         vec![tag],
     )
     .unwrap();

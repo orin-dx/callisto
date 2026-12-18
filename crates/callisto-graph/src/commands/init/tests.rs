@@ -700,7 +700,7 @@ fn render_workflow_wires_a_secret_per_detected_ecosystem() {
         "{execute}"
     );
 
-    facts.ecosystems = BTreeSet::from([Ecosystem::Go]);
+    facts.ecosystems = BTreeSet::new();
     let none = render_workflow_0_8_0(&facts, "main");
     for secret in [
         "CARGO_REGISTRY_TOKEN",

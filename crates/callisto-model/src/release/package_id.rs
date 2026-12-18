@@ -141,7 +141,6 @@ impl TryFrom<String> for ReleasePackageId {
 
 /// Errors produced while parsing a ReleasePackageId.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
 pub enum ReleasePackageIdParseError {
     #[error("release package identity {raw} must include an ecosystem prefix")]
     MissingEcosystem { raw: String },
@@ -190,15 +189,6 @@ fn check_release_package_name(ecosystem: Ecosystem, name: &str) -> Result<(), &'
         Ecosystem::Cargo => check_cargo_name(name),
         Ecosystem::Npm => check_npm_name(name),
         Ecosystem::Pypi => check_pypi_name(name),
-        // No publish path is implemented for these, so only the shared
-        // argv/URL rules above apply; a `/` would still traverse a URL path.
-        _ => {
-            if name.contains('/') {
-                Err("name contains a path separator")
-            } else {
-                Ok(())
-            }
-        }
     }
 }
 

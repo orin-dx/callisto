@@ -75,7 +75,6 @@ fn fallback_reason_text(reason: &Option<BumpReason<String>>) -> String {
             BumpReason::NewGroupMember { group } => {
                 format!("New member of group `{}`.", group.as_str())
             }
-            _ => "_No changelog entries available._".to_string(),
         },
         None => "_No changelog entries available._".to_string(),
     }

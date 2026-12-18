@@ -312,7 +312,6 @@ pub(crate) fn nested_workspace_admits(
                 |membership, within| membership.admits(within, false),
             )
         }
-        _ => Ok(true),
     }
 }
 

@@ -135,18 +135,11 @@ pub enum ManifestRole {
 /// Format of a manifest file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
-#[non_exhaustive]
 pub enum ManifestFormat {
     CargoToml,
     PackageJson,
     PyprojectToml,
     SetupCfg,
-    GoMod,
-    PomXml,
-    GradleVersionCatalog,
-    SettingsGradle,
-    VersionSbt,
-    DenoJson,
     CargoLock,
     PackageLockJson,
     PnpmLockYaml,
@@ -162,12 +155,6 @@ impl ManifestFormat {
             | ManifestFormat::PnpmLockYaml
             | ManifestFormat::YarnLock => Ecosystem::Npm,
             ManifestFormat::PyprojectToml | ManifestFormat::SetupCfg => Ecosystem::Pypi,
-            ManifestFormat::GoMod => Ecosystem::Go,
-            ManifestFormat::PomXml
-            | ManifestFormat::GradleVersionCatalog
-            | ManifestFormat::SettingsGradle
-            | ManifestFormat::VersionSbt => Ecosystem::Maven,
-            ManifestFormat::DenoJson => Ecosystem::Deno,
         }
     }
 
@@ -187,12 +174,6 @@ impl ManifestFormat {
             ManifestFormat::PackageJson => "package.json",
             ManifestFormat::PyprojectToml => "pyproject.toml",
             ManifestFormat::SetupCfg => "setup.cfg",
-            ManifestFormat::GoMod => "go.mod",
-            ManifestFormat::PomXml => "pom.xml",
-            ManifestFormat::GradleVersionCatalog => "libs.versions.toml",
-            ManifestFormat::SettingsGradle => "settings.gradle",
-            ManifestFormat::VersionSbt => "build.sbt",
-            ManifestFormat::DenoJson => "deno.json",
             ManifestFormat::CargoLock => "Cargo.lock",
             ManifestFormat::PackageLockJson => "package-lock.json",
             ManifestFormat::PnpmLockYaml => "pnpm-lock.yaml",
@@ -210,9 +191,6 @@ impl ManifestFormat {
             "package.json" => Ok(ManifestFormat::PackageJson),
             "pyproject.toml" => Ok(ManifestFormat::PyprojectToml),
             "setup.cfg" => Ok(ManifestFormat::SetupCfg),
-            "go.mod" => Ok(ManifestFormat::GoMod),
-            "pom.xml" => Ok(ManifestFormat::PomXml),
-            "deno.json" | "deno.jsonc" => Ok(ManifestFormat::DenoJson),
             _ => Err(ModelError::UnknownManifestFormat { path: p.to_path_buf() }),
         }
     }

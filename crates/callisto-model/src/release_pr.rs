@@ -180,7 +180,6 @@ pub struct ReleasePrPullRequestV2 {
     tag = "kind",
     deny_unknown_fields
 )]
-#[non_exhaustive]
 pub enum ReleasePrActionV2 {
     Noop {
         reason: ReleasePrNoopReasonV1,
@@ -218,7 +217,6 @@ impl PendingRelease {
 /// Why a release-PR run is intentionally mutation-free.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", tag = "kind", deny_unknown_fields)]
-#[non_exhaustive]
 pub enum ReleasePrNoopReasonV1 {
     NoPendingChangesets,
 }
@@ -375,7 +373,6 @@ impl TryFrom<ReleasePrDecisionWireV2> for ReleasePrDecisionV2 {
 
 /// Invalid or unsafe release-PR observations and policies.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error, miette::Diagnostic)]
-#[non_exhaustive]
 pub enum ReleasePrDecisionError {
     #[error("release PR repository `{repository}` is invalid")]
     #[diagnostic(

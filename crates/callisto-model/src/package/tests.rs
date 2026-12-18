@@ -132,12 +132,6 @@ fn manifest_format_file_name_covers_every_variant() {
         (ManifestFormat::PackageJson, "package.json"),
         (ManifestFormat::PyprojectToml, "pyproject.toml"),
         (ManifestFormat::SetupCfg, "setup.cfg"),
-        (ManifestFormat::GoMod, "go.mod"),
-        (ManifestFormat::PomXml, "pom.xml"),
-        (ManifestFormat::GradleVersionCatalog, "libs.versions.toml"),
-        (ManifestFormat::SettingsGradle, "settings.gradle"),
-        (ManifestFormat::VersionSbt, "build.sbt"),
-        (ManifestFormat::DenoJson, "deno.json"),
         (ManifestFormat::CargoLock, "Cargo.lock"),
         (ManifestFormat::PackageLockJson, "package-lock.json"),
         (ManifestFormat::PnpmLockYaml, "pnpm-lock.yaml"),
@@ -153,10 +147,6 @@ fn manifest_format_from_path_reads_recognized_names_and_rejects_unknown() {
     assert_eq!(
         ManifestFormat::from_path(std::path::Path::new("Cargo.toml")).unwrap(),
         ManifestFormat::CargoToml
-    );
-    assert_eq!(
-        ManifestFormat::from_path(std::path::Path::new("deno.jsonc")).unwrap(),
-        ManifestFormat::DenoJson
     );
 
     let err = ManifestFormat::from_path(std::path::Path::new("Makefile")).unwrap_err();

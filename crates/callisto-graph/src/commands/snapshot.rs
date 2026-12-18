@@ -129,11 +129,6 @@ fn snapshot_version_for(
     let raw = match grammar {
         callisto_model::VersionGrammar::SemVer => format!("{SNAPSHOT_SEMVER_PREFIX}{tag}-{sha_short}"),
         callisto_model::VersionGrammar::Pep440 => format!("{SNAPSHOT_PEP440_PREFIX}{tag}.{sha_short}"),
-        _ => {
-            return Err(GraphError::Bump(
-                callisto_model::format::BumpError::UnsupportedGrammar { grammar },
-            ));
-        }
     };
     callisto_model::Version::parse(&raw, grammar).map_err(|err| {
         GraphError::Bump(callisto_model::format::BumpError::ComputedVersionInvalid {

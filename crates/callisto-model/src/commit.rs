@@ -36,7 +36,6 @@ pub struct CommitRecord {
 /// reason it can only describe in prose. Backends map their richer errors
 /// into these variants at the boundary.
 #[derive(Clone, Debug, thiserror::Error, miette::Diagnostic, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum CommitWalkError {
     /// The walk was served by shelling out, and the subprocess itself failed
     /// (e.g. no `git` binary on `PATH`).

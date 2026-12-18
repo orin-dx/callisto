@@ -1,6 +1,6 @@
 use callisto_model::{
-    Ecosystem, ExecutionTrustProfileV1, OperationBlockReason, RegistryBindingDigest, RegistryBindingId,
-    ReleaseInputSnapshotV1, ReleaseOperation, ReleasePackageId, SourceIdentity, Version,
+    Ecosystem, RegistryBindingDigest, RegistryBindingId, ReleaseInputSnapshotV1, ReleaseOperation, ReleasePackageId,
+    SourceIdentity, Version,
 };
 
 use super::*;
@@ -27,7 +27,6 @@ fn intent() -> ReleaseIntentV1 {
         }])
         .unwrap(),
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("a".repeat(40)).unwrap(), vec![]).unwrap(),
-        ExecutionTrustProfileV1::GitCommit,
         vec![publish, tag, forge],
         vec![],
     )
@@ -61,7 +60,6 @@ fn npm_only_intent() -> ReleaseIntentV1 {
         }])
         .unwrap(),
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("a".repeat(40)).unwrap(), vec![]).unwrap(),
-        ExecutionTrustProfileV1::GitCommit,
         vec![publish],
         vec![],
     )
@@ -126,7 +124,6 @@ fn intent_with_artifact_slot_named(name: &str) -> (ReleaseIntentV1, callisto_mod
         }])
         .unwrap(),
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("a".repeat(40)).unwrap(), vec![]).unwrap(),
-        ExecutionTrustProfileV1::GitCommit,
         vec![upload],
         vec![slot.clone()],
     )
@@ -324,7 +321,6 @@ fn an_observation_that_errors_never_reaches_the_effect() {
         }])
         .unwrap(),
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("a".repeat(40)).unwrap(), vec![]).unwrap(),
-        ExecutionTrustProfileV1::GitCommit,
         vec![tag.clone()],
         vec![],
     )
@@ -399,15 +395,6 @@ fn non_successful_or_attempting_prerequisites_never_make_dependents_eligible() {
     let mut state = pending_state(&intent);
     state.apply(&publish, &attempt_event()).unwrap();
     assert!(eligible_operations(&intent, &state).is_empty());
-    state
-        .apply(
-            &publish,
-            &OperationEvent::Blocked {
-                reason: OperationBlockReason::IndeterminateAttempt,
-            },
-        )
-        .unwrap();
-    assert!(eligible_operations(&intent, &state).is_empty());
     assert_eq!(state.operation_state(&tag), Some(OperationState::Pending));
 }
 
@@ -455,7 +442,6 @@ fn an_issued_registry_publish_unlocks_registry_publishes_but_not_the_tag() {
     let intent = ReleaseIntentV1::new(
         decision,
         ReleaseInputSnapshotV1::new(SourceIdentity::git_commit("a".repeat(40)).unwrap(), vec![]).unwrap(),
-        ExecutionTrustProfileV1::GitCommit,
         crate::commands::release::canonical_operation_order(
             [first.clone(), second.clone(), tag.clone()]
                 .into_iter()

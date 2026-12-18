@@ -5,8 +5,8 @@ use std::path::Path;
 
 use callisto_model::vcs::access::{GitCommitTrustEvidence, GitHeadDisposition};
 use callisto_model::{
-    AbsentProof, ApplyPermit, CommandRunner, ExactEvidence, ExecutionTrustProfileV1, ProviderObservationV1,
-    ReleaseDecisionV1, ReleaseIntentError, ReleaseIntentV1, ReleaseOperationId, SourceIdentity,
+    AbsentProof, ApplyPermit, CommandRunner, ExactEvidence, ProviderObservationV1, ReleaseDecisionV1, ReleaseIntentV1,
+    ReleaseOperationId, SourceIdentity,
 };
 
 use crate::error::ReleasePreconditionRequirement;
@@ -305,20 +305,18 @@ pub fn build_release_intent<L: ProjectLocator, R: CommandRunner>(
     locator: &L,
     runner: &R,
     decision: &ReleaseDecisionV1,
-    trust_profile: ExecutionTrustProfileV1,
     artifact_policy: Option<&ArtifactBuildPolicy>,
 ) -> Result<(ReleaseIntentV1, Vec<callisto_model::Diagnostic>), GraphError> {
     let root = canonical_root(root)?;
     let workspace = Workspace::load(root.clone(), locator, runner)?;
     super::local::refuse_a_crate_crates_io_would_reject(&workspace, decision)?;
-    let source = observe_source(&workspace, trust_profile, ReleaseCheckout::Detached)?;
+    let source = observe_source(&workspace, ReleaseCheckout::Detached)?;
     let mut diagnostics = Vec::new();
     let intent = derive_release_intent_unmoved(
         &workspace,
         decision,
         source,
         Some(ReleaseCheckout::Detached),
-        trust_profile,
         artifact_policy,
         GitRemoteRequirement::Required,
         &mut diagnostics,
@@ -336,7 +334,6 @@ pub(super) fn derive_release_intent_unmoved<R: CommandRunner, D: DependencyResol
     decision: &ReleaseDecisionV1,
     source: SourceIdentity,
     recheck: Option<ReleaseCheckout>,
-    trust_profile: ExecutionTrustProfileV1,
     artifact_policy: Option<&ArtifactBuildPolicy>,
     remote: GitRemoteRequirement,
     diagnostics: &mut Vec<callisto_model::Diagnostic>,
@@ -345,13 +342,12 @@ pub(super) fn derive_release_intent_unmoved<R: CommandRunner, D: DependencyResol
         workspace,
         decision,
         source.clone(),
-        trust_profile,
         artifact_policy,
         remote,
         diagnostics,
     )?;
     if let Some(checkout) = recheck
-        && observe_source(workspace, trust_profile, checkout)? != source
+        && observe_source(workspace, checkout)? != source
     {
         return Err(GraphError::ReleaseIntentStale {
             reason: StaleReason::source_identity_changed(),
@@ -390,7 +386,7 @@ fn validate_intent<'a, L: ProjectLocator, R: CommandRunner>(
 ) -> Result<ValidatedReleaseIntent<'a>, GraphError> {
     let root = canonical_root(root)?;
     let workspace = Workspace::load(root.clone(), locator, runner)?;
-    let trust = observe_git_trust(&workspace, received.trust_profile(), checkout)?;
+    let trust = observe_git_trust(&workspace, checkout)?;
     let source = source_from_trust(&trust);
     let artifact_policy = artifact_policy_from_intent(&received)?;
     // This is an integrity re-derivation, not a fresh plan: any diagnostic it would
@@ -399,11 +395,10 @@ fn validate_intent<'a, L: ProjectLocator, R: CommandRunner>(
         &workspace,
         received.decision(),
         source.clone(),
-        received.trust_profile(),
         artifact_policy.as_ref(),
         &mut Vec::new(),
     )?;
-    let final_trust = observe_git_trust(&workspace, received.trust_profile(), checkout)?;
+    let final_trust = observe_git_trust(&workspace, checkout)?;
     if expected != received || final_trust != trust {
         return Err(GraphError::ReleaseIntentStale {
             reason: StaleReason::intent_differs_from_fresh_derivation(),
@@ -662,24 +657,15 @@ pub(crate) enum ReleaseCheckout {
 
 pub(crate) fn observe_source<R: CommandRunner, D: DependencyResolver>(
     workspace: &Workspace<'_, R, D>,
-    trust_profile: ExecutionTrustProfileV1,
     checkout: ReleaseCheckout,
 ) -> Result<SourceIdentity, GraphError> {
-    Ok(source_from_trust(&observe_git_trust(
-        workspace,
-        trust_profile,
-        checkout,
-    )?))
+    Ok(source_from_trust(&observe_git_trust(workspace, checkout)?))
 }
 
 fn observe_git_trust<R: CommandRunner, D: DependencyResolver>(
     workspace: &Workspace<'_, R, D>,
-    trust_profile: ExecutionTrustProfileV1,
     checkout: ReleaseCheckout,
 ) -> Result<GitCommitTrustEvidence, GraphError> {
-    if !matches!(trust_profile, ExecutionTrustProfileV1::GitCommit) {
-        return Err(ReleaseIntentError::UnsupportedTrustProfile.into());
-    }
     let evidence = workspace.git_access().observe_git_commit_trust()?;
     if evidence.canonical_root() != workspace.root {
         return Err(GraphError::ReleasePreconditionUnmet {

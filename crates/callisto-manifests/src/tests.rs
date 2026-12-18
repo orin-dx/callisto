@@ -96,7 +96,7 @@ mod identity_tests {
 
     #[test]
     fn read_identity_rejects_non_canonical_format() {
-        let err = read_identity(ManifestFormat::GoMod, "module foo\n", Path::new("go.mod")).unwrap_err();
+        let err = read_identity(ManifestFormat::CargoLock, "version = 4\n", Path::new("Cargo.lock")).unwrap_err();
         assert!(matches!(err, ManifestError::ReadOnlyFormat { .. }));
     }
 

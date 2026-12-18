@@ -1,7 +1,6 @@
 use std::time::Duration;
 
 #[derive(Debug, thiserror::Error, Clone, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum RegistryError {
     #[error("Rate limited. Retry after {0:?}")]
     RateLimited(Duration),

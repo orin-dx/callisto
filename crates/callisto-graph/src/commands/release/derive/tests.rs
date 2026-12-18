@@ -6,12 +6,9 @@ fn comments_in_callisto_toml_do_not_change_semantic_release_inputs() {
     let locator = crate::IgnoreWalkLocator::new(dir.path());
     let root = super::super::capability::canonical_root(dir.path()).unwrap();
     let workspace = Workspace::load(root.clone(), &locator, &runner).unwrap();
-    let source = super::super::capability::observe_source(
-        &workspace,
-        ExecutionTrustProfileV1::GitCommit,
-        super::super::capability::ReleaseCheckout::Detached,
-    )
-    .unwrap();
+    let source =
+        super::super::capability::observe_source(&workspace, super::super::capability::ReleaseCheckout::Detached)
+            .unwrap();
     let (before_snapshot, before_operations, _, _, _) = derive_release_inputs(
         &workspace,
         &super::super::tests::decision(),
@@ -41,12 +38,8 @@ fn a_release_section_without_a_forge_destination_cannot_derive() {
     let locator = crate::IgnoreWalkLocator::new(dir.path());
     let root = super::super::capability::canonical_root(dir.path()).unwrap();
     let clean = Workspace::load(root.clone(), &locator, &runner).unwrap();
-    let source = super::super::capability::observe_source(
-        &clean,
-        ExecutionTrustProfileV1::GitCommit,
-        super::super::capability::ReleaseCheckout::Detached,
-    )
-    .unwrap();
+    let source =
+        super::super::capability::observe_source(&clean, super::super::capability::ReleaseCheckout::Detached).unwrap();
     let set_url = callisto_fixtures::git::git_command()
         .args(["remote", "set-url", "origin", "https://example.com/o/not-github.git"])
         .current_dir(&root)
@@ -125,12 +118,9 @@ fn derive(dir: &tempfile::TempDir, decision: &ReleaseDecisionV1) -> Result<Deriv
     let locator = crate::IgnoreWalkLocator::new(dir.path());
     let root = super::super::capability::canonical_root(dir.path()).unwrap();
     let workspace = Workspace::load(root, &locator, &RealGitRunner).unwrap();
-    let source = super::super::capability::observe_source(
-        &workspace,
-        ExecutionTrustProfileV1::GitCommit,
-        super::super::capability::ReleaseCheckout::Detached,
-    )
-    .unwrap();
+    let source =
+        super::super::capability::observe_source(&workspace, super::super::capability::ReleaseCheckout::Detached)
+            .unwrap();
     derive_release_inputs(&workspace, decision, source, None, &mut Vec::new())
 }
 
@@ -384,12 +374,9 @@ fn scoped_npm_package_defaults_to_public_access() {
     let locator = crate::IgnoreWalkLocator::new(dir.path());
     let root = super::super::capability::canonical_root(dir.path()).unwrap();
     let workspace = Workspace::load(root, &locator, &RealGitRunner).unwrap();
-    let source = super::super::capability::observe_source(
-        &workspace,
-        ExecutionTrustProfileV1::GitCommit,
-        super::super::capability::ReleaseCheckout::Detached,
-    )
-    .unwrap();
+    let source =
+        super::super::capability::observe_source(&workspace, super::super::capability::ReleaseCheckout::Detached)
+            .unwrap();
     let (_, _, prepared, _, _) = derive_release_inputs(
         &workspace,
         &release(&[(Ecosystem::Npm, "@s/lib", "1.0.0")]),
@@ -459,12 +446,9 @@ fn forge_release_notes_come_from_the_changelog_and_do_not_affect_the_intent() {
     let locator = crate::IgnoreWalkLocator::new(dir.path());
     let root = super::super::capability::canonical_root(dir.path()).unwrap();
     let workspace = Workspace::load(root, &locator, &RealGitRunner).unwrap();
-    let source = super::super::capability::observe_source(
-        &workspace,
-        ExecutionTrustProfileV1::GitCommit,
-        super::super::capability::ReleaseCheckout::Detached,
-    )
-    .unwrap();
+    let source =
+        super::super::capability::observe_source(&workspace, super::super::capability::ReleaseCheckout::Detached)
+            .unwrap();
     std::fs::write(dir.path().join("CHANGELOG.md"), "# core\n\n## 1.0.0\n\n").unwrap();
     let (after_snapshot, after_operations, after_prepared, _, _) =
         derive_release_inputs(&workspace, &decision, source, None, &mut Vec::new()).unwrap();
@@ -543,16 +527,10 @@ fn derive_with_artifact_policy(
     let locator = crate::IgnoreWalkLocator::new(dir.path());
     let root = super::super::capability::canonical_root(dir.path()).unwrap();
     let workspace = Workspace::load(root, &locator, &RealGitRunner).unwrap();
-    let source = super::super::capability::observe_source(
-        &workspace,
-        ExecutionTrustProfileV1::GitCommit,
-        super::super::capability::ReleaseCheckout::Detached,
-    )
-    .unwrap();
-    let sha = match &source {
-        SourceIdentity::GitCommit { sha } => sha.clone(),
-        SourceIdentity::HermeticContent { .. } => unreachable!("fixture always observes a git commit"),
-    };
+    let source =
+        super::super::capability::observe_source(&workspace, super::super::capability::ReleaseCheckout::Detached)
+            .unwrap();
+    let SourceIdentity::GitCommit { sha } = source.clone();
     let policy = ArtifactBuildPolicy {
         repository: workspace
             .config
@@ -1322,14 +1300,7 @@ fn a_dual_owners_shared_tag_and_release_wait_for_both_registry_publishes() {
     let dir = dual_owner_repo();
     let decision = dual_owner_decision();
     let (snapshot, operations, _, _, slots) = derive(&dir, &decision).unwrap();
-    let intent = ReleaseIntentV1::new(
-        decision,
-        snapshot,
-        ExecutionTrustProfileV1::GitCommit,
-        operations,
-        slots,
-    )
-    .unwrap();
+    let intent = ReleaseIntentV1::new(decision, snapshot, operations, slots).unwrap();
     let publish_of = |ecosystem| {
         intent
             .operations()

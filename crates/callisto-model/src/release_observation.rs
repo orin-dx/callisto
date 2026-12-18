@@ -77,7 +77,6 @@ impl ProviderEvidenceV1 {
 /// Why an existing remote object is not the one this intent authorized.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
-#[non_exhaustive]
 pub enum ProviderConflictReason {
     /// A local tag ref names another commit, or is lightweight.
     LocalTagDiffers,
@@ -104,7 +103,6 @@ pub enum ProviderConflictReason {
 /// transport failure must not be reported as a disagreeing remote object.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", tag = "kind", deny_unknown_fields)]
-#[non_exhaustive]
 pub enum ProviderIndeterminateCause {
     /// No client for this provider can prove a version present or absent.
     UnsupportedProvider,
@@ -332,7 +330,6 @@ impl ReleaseOperationObservationV1 {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
 pub enum ProviderObservationError {
     #[error("provider evidence does not belong to the role of release operation `{id:?}`")]
     EvidenceRoleMismatch { id: Box<ReleaseOperationId> },

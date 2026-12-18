@@ -6,49 +6,31 @@ use crate::{ManifestFormat, NpmAccess, RegistryKey, Version, VersionGrammar};
 /// Ecosystem supported by callisto.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
-#[non_exhaustive]
 pub enum Ecosystem {
     Cargo,
     Npm,
-    // Demand-gated ecosystems:
     Pypi,
-    Go,
-    Maven,
-    NuGet,
-    Deno,
-    Jsr,
 }
 
 impl Ecosystem {
-    /// Precedence when one directory declares several canonical manifests: Cargo, then npm, then PyPI, then the rest.
-    /// Named rather than derived from the variant order so it survives new variants.
+    /// Precedence when one directory declares several canonical manifests: Cargo, then npm, then PyPI.
     pub fn primary_priority(self) -> u8 {
         match self {
             Ecosystem::Cargo => 0,
             Ecosystem::Npm => 1,
             Ecosystem::Pypi => 2,
-            Ecosystem::Go | Ecosystem::Maven | Ecosystem::NuGet | Ecosystem::Deno | Ecosystem::Jsr => u8::MAX,
         }
     }
 
-    /// The three ecosystems package *identity discovery* treats as
-    /// canonical -- each has exactly one manifest format
-    /// ([`Ecosystem::canonical_manifest_format`]) that carries a package's
-    /// name and (usually) version. Deliberately excludes the other,
-    /// demand-gated ecosystems in this enum (Go, Maven, NuGet, ...), which
-    /// either have no canonical-identity manifest wired up yet or aren't
-    /// part of that discovery.
+    /// Every ecosystem, each with one canonical manifest format carrying a package's name and version.
     pub const CANONICAL: [Ecosystem; 3] = [Ecosystem::Cargo, Ecosystem::Npm, Ecosystem::Pypi];
 
-    /// The manifest format that carries this ecosystem's package identity
-    /// (name and version), for the [`Self::CANONICAL`] ecosystems only.
-    /// `None` for every other ecosystem in this enum.
-    pub fn canonical_manifest_format(&self) -> Option<ManifestFormat> {
+    /// The manifest format that carries this ecosystem's package identity (name and version).
+    pub fn canonical_manifest_format(&self) -> ManifestFormat {
         match self {
-            Ecosystem::Cargo => Some(ManifestFormat::CargoToml),
-            Ecosystem::Npm => Some(ManifestFormat::PackageJson),
-            Ecosystem::Pypi => Some(ManifestFormat::PyprojectToml),
-            Ecosystem::Go | Ecosystem::Maven | Ecosystem::NuGet | Ecosystem::Deno | Ecosystem::Jsr => None,
+            Ecosystem::Cargo => ManifestFormat::CargoToml,
+            Ecosystem::Npm => ManifestFormat::PackageJson,
+            Ecosystem::Pypi => ManifestFormat::PyprojectToml,
         }
     }
 
@@ -57,11 +39,6 @@ impl Ecosystem {
             Ecosystem::Cargo => "cargo",
             Ecosystem::Npm => "npm",
             Ecosystem::Pypi => "pypi",
-            Ecosystem::Go => "go",
-            Ecosystem::Maven => "maven",
-            Ecosystem::NuGet => "nuget",
-            Ecosystem::Deno => "deno",
-            Ecosystem::Jsr => "jsr",
         }
     }
 
@@ -70,22 +47,14 @@ impl Ecosystem {
             "cargo" => Some(Ecosystem::Cargo),
             "npm" => Some(Ecosystem::Npm),
             "pypi" => Some(Ecosystem::Pypi),
-            "go" => Some(Ecosystem::Go),
-            "maven" => Some(Ecosystem::Maven),
-            "nuget" => Some(Ecosystem::NuGet),
-            "deno" => Some(Ecosystem::Deno),
-            "jsr" => Some(Ecosystem::Jsr),
             _ => None,
         }
     }
 
     pub fn version_grammar(&self) -> VersionGrammar {
         match self {
-            Ecosystem::Cargo | Ecosystem::Npm | Ecosystem::Deno | Ecosystem::Jsr | Ecosystem::NuGet | Ecosystem::Go => {
-                VersionGrammar::SemVer
-            }
+            Ecosystem::Cargo | Ecosystem::Npm => VersionGrammar::SemVer,
             Ecosystem::Pypi => VersionGrammar::Pep440,
-            Ecosystem::Maven => VersionGrammar::Maven,
         }
     }
 }
@@ -93,7 +62,6 @@ impl Ecosystem {
 /// Target registry or release location.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[non_exhaustive]
 pub enum PublishTarget {
     CratesIo,
     /// A `[registries]` entry of `kind = "cargo"`, named in `publish-to`; cargo resolves its URL.

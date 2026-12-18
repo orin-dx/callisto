@@ -225,9 +225,7 @@ impl ArtifactManifestV1 {
         mut entries: Vec<ArtifactManifestEntryV1>,
         mut distributions: Vec<DistributionSetV1>,
     ) -> Result<Self, ArtifactManifestError> {
-        let SourceIdentity::GitCommit { sha } = intent.snapshot().source() else {
-            return Err(ArtifactManifestError::NonGitSource);
-        };
+        let SourceIdentity::GitCommit { sha } = intent.snapshot().source();
         entries.sort_by(|left, right| left.slot.cmp(&right.slot));
         if entries.windows(2).any(|pair| pair[0].slot == pair[1].slot) {
             return Err(ArtifactManifestError::DuplicateSlot);
@@ -269,10 +267,9 @@ impl ArtifactManifestV1 {
         if self.schema_version != Self::SCHEMA_VERSION || self.intent_digest != *intent.digest() {
             return Err(ArtifactManifestError::MismatchedIntent);
         }
-        match intent.snapshot().source() {
-            SourceIdentity::GitCommit { sha } if sha == &self.source_commit => {}
-            SourceIdentity::GitCommit { .. } => return Err(ArtifactManifestError::MismatchedSourceCommit),
-            SourceIdentity::HermeticContent { .. } => return Err(ArtifactManifestError::NonGitSource),
+        let SourceIdentity::GitCommit { sha } = intent.snapshot().source();
+        if sha != &self.source_commit {
+            return Err(ArtifactManifestError::MismatchedSourceCommit);
         }
         Self::with_distributions(intent, self.entries.clone(), self.distributions.clone()).map(|_| ())
     }
@@ -413,7 +410,6 @@ fn validate_npm_set(set: &DistributionSetV1) -> Result<(), ArtifactManifestError
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
 pub enum ArtifactSlotError {
     #[error("artifact slot platform and asset name must be safe relative identifiers")]
     UnsafeSlotComponent,
@@ -425,10 +421,7 @@ pub enum ArtifactSlotError {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
 pub enum ArtifactManifestError {
-    #[error("artifact manifests require a Git commit source")]
-    NonGitSource,
     #[error("artifact manifest repeats an artifact slot")]
     DuplicateSlot,
     #[error("artifact manifest slot roster differs from the intent")]

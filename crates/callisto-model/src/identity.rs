@@ -283,7 +283,6 @@ impl Ord for NativeName {
 
 /// Errors produced by [`PackageId::parse`].
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
 pub enum PackageIdParseError {
     #[error("package identity is empty")]
     Empty,

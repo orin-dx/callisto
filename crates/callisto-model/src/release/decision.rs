@@ -17,7 +17,6 @@ use crate::{Version, VersionParseError};
     tag = "kind",
     deny_unknown_fields
 )]
-#[non_exhaustive]
 pub enum ReleaseInclusionReason {
     Changeset,
     Inference,
@@ -237,7 +236,6 @@ pub(super) fn decision_digest(entries: &[ReleaseDecisionEntry], consumed: &[Stri
 
 /// Decision construction or validation errors.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
 pub enum ReleaseDecisionError {
     #[error("a durable release decision must contain at least one package")]
     EmptyRoster,

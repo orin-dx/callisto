@@ -10,29 +10,9 @@ use crate::release_observation::{
 use crate::release_transition::OperationEvent;
 use crate::CommitSha;
 
-/// A closed, credential-safe reason why an operation was blocked.
-///
-/// This deliberately carries no endpoint, command output, or arbitrary error
-/// text: durable execution records can safely outlive the process that made
-/// the observation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub enum OperationBlockReason {
-    /// An existing remote or VCS object does not exactly match the intent.
-    ConflictingExistingOperation,
-    /// A completed attempt could not be conclusively observed after restart.
-    IndeterminateAttempt,
-    /// Fresh validation disagrees with the approved intent.
-    StaleValidation,
-    /// An exact prerequisite has not reached a successful terminal outcome.
-    UnmetPrerequisite,
-}
-
 /// A terminal outcome safe to persist in a receipt. No arbitrary error text is durable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", tag = "kind", deny_unknown_fields)]
-#[non_exhaustive]
 pub enum OperationOutcome {
     Published,
     AlreadySatisfied,
@@ -99,10 +79,8 @@ impl ReleaseRunEnvelopeV1 {
         intent: &ReleaseIntentV1,
         artifact_manifest_digest: Option<ArtifactDigest>,
     ) -> Result<Self, ReleaseRunEnvelopeError> {
-        let release_source_revision = match intent.snapshot().source() {
-            SourceIdentity::GitCommit { sha } => sha.clone(),
-            SourceIdentity::HermeticContent { .. } => return Err(ReleaseRunEnvelopeError::NonGitReleaseSource),
-        };
+        let SourceIdentity::GitCommit { sha } = intent.snapshot().source();
+        let release_source_revision = sha.clone();
         let envelope = Self {
             schema_version: Self::SCHEMA_VERSION,
             orchestration_revision,
@@ -141,16 +119,15 @@ impl ReleaseRunEnvelopeV1 {
                 return Err(ReleaseRunEnvelopeError::MismatchedOrchestrationRevision);
             }
         }
-        match intent.snapshot().source() {
-            SourceIdentity::GitCommit { sha } if sha == &self.release_source_revision => Ok(()),
-            SourceIdentity::GitCommit { .. } => Err(ReleaseRunEnvelopeError::MismatchedReleaseSource),
-            SourceIdentity::HermeticContent { .. } => Err(ReleaseRunEnvelopeError::NonGitReleaseSource),
+        let SourceIdentity::GitCommit { sha } = intent.snapshot().source();
+        if sha != &self.release_source_revision {
+            return Err(ReleaseRunEnvelopeError::MismatchedReleaseSource);
         }
+        Ok(())
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
 pub enum ReleaseRunEnvelopeError {
     #[error("unsupported release run envelope schema version {found}")]
     UnsupportedSchema { found: u8 },
@@ -158,8 +135,6 @@ pub enum ReleaseRunEnvelopeError {
     MismatchedIntent,
     #[error("release run envelope source does not match the release intent")]
     MismatchedReleaseSource,
-    #[error("release run envelope requires a Git commit release source")]
-    NonGitReleaseSource,
     #[error("artifact release envelope requires an artifact manifest digest")]
     MissingArtifactManifest,
     #[error("release run envelope carries an artifact manifest digest for an intent with nothing to seal")]
@@ -186,8 +161,6 @@ pub enum OperationState {
     Attempting,
     Published,
     AlreadySatisfied,
-    Failed,
-    Blocked { reason: OperationBlockReason },
 }
 
 impl OperationState {
@@ -307,7 +280,6 @@ fn check_evidence_role(id: &ReleaseOperationId, evidence: &ProviderEvidenceV1) -
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
 pub enum ReleaseStateError {
     #[error("release state is bound to a different intent")]
     MismatchedIntent,
@@ -422,11 +394,6 @@ impl ReleaseReceiptV1 {
             let outcome = match operation_state {
                 OperationState::Published => OperationOutcome::Published,
                 OperationState::AlreadySatisfied => OperationOutcome::AlreadySatisfied,
-                OperationState::Failed | OperationState::Blocked { .. } => {
-                    return Err(ReleaseReceiptError::NonSuccessfulOperation {
-                        id: Box::new(id.clone()),
-                    });
-                }
                 OperationState::Pending | OperationState::Attempting => {
                     return Err(ReleaseReceiptError::NonTerminalOperation {
                         id: Box::new(id.clone()),
@@ -530,7 +497,6 @@ impl ReleaseReceiptV1 {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
 pub enum ReleaseReceiptError {
     #[error("unsupported release receipt schema version {found}")]
     UnsupportedSchema { found: u8 },
@@ -546,8 +512,6 @@ pub enum ReleaseReceiptError {
     InvalidEnvelope(ReleaseRunEnvelopeError),
     #[error("release operation `{id:?}` is not terminal")]
     NonTerminalOperation { id: Box<ReleaseOperationId> },
-    #[error("release operation `{id:?}` did not complete successfully")]
-    NonSuccessfulOperation { id: Box<ReleaseOperationId> },
     #[error("release receipt observation roster differs from the bound intent")]
     MismatchedObservationRoster,
     #[error("release receipt contains duplicate observation for `{id:?}`")]

@@ -439,7 +439,6 @@ impl ReleaseOperation {
 
 /// Errors in exact release-operation construction.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
 pub enum ReleaseOperationError {
     #[error("registry key `{raw}` is malformed")]
     MalformedRegistryKey { raw: String },

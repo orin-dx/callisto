@@ -298,7 +298,7 @@ impl<'a> IdentityAssigner<'a> {
     }
 
     fn assign(&mut self, rel_path: PathBuf, mut list: Vec<(Ecosystem, PackageId)>) -> Result<(), GraphError> {
-        // Explicit precedence Cargo > Npm > Pypi > others via `primary_priority`, not enum discriminant order.
+        // Explicit precedence Cargo > Npm > Pypi via `primary_priority`, not enum discriminant order.
         list.sort_by_key(|a| a.0.primary_priority());
 
         // E100 when any (ecosystem, native name) this path declares is owned by another path; checked before promotion bookkeeping.
@@ -347,9 +347,7 @@ impl<'a> IdentityAssigner<'a> {
 
         let mut decls = Vec::new();
         for (eco, id) in &list {
-            let Some(fmt) = eco.canonical_manifest_format() else {
-                continue;
-            };
+            let fmt = eco.canonical_manifest_format();
             let manifest_rel = rel_path.join(fmt.file_name());
             let canonical_decl = match ManifestDecl::new(manifest_rel.clone(), ManifestRole::Canonical, fmt) {
                 Ok(decl) => {

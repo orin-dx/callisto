@@ -1,10 +1,7 @@
 //! The local `callisto release` route: select every unreleased package and
 //! derive its intent, for both the preview and the run.
 
-use callisto_model::{
-    CommandRunner, ExecutionTrustProfileV1, ManifestFormat, PublishTarget, ReleaseIntentV1, ReleasePackageId,
-    SourceIdentity,
-};
+use callisto_model::{CommandRunner, ManifestFormat, PublishTarget, ReleaseIntentV1, ReleasePackageId, SourceIdentity};
 
 use crate::{DependencyResolver, GraphError, Workspace};
 
@@ -178,19 +175,17 @@ fn incomplete_tagged_releases<R: CommandRunner, D: DependencyResolver>(
     {
         return Ok(tagged);
     }
-    let profile = ExecutionTrustProfileV1::GitCommit;
     // Reuses the HEAD already read above: a second read is one more git process.
     let source = match mode {
         LocalReleaseSource::Preview => SourceIdentity::GitCommit { sha: head },
-        LocalReleaseSource::Trusted => observe_source(workspace, profile, ReleaseCheckout::AnyHead)?,
+        LocalReleaseSource::Trusted => observe_source(workspace, ReleaseCheckout::AnyHead)?,
     };
     // The roster a run would plan with every tagged release still open, so a dependency left untagged by the
     // failed run is part of it and the dependency checks see the same packages as the real derivation.
     let Some(decision) = crate::commands::release_decision::derive_release_roster(workspace, &[], &tagged)? else {
         return Ok(Default::default());
     };
-    let (_, prepared) =
-        derive_release_intent_with_prepared(workspace, &decision, source, profile, None, &mut Vec::new())?;
+    let (_, prepared) = derive_release_intent_with_prepared(workspace, &decision, source, None, &mut Vec::new())?;
     Ok(unsatisfied_packages(
         &workspace.root,
         workspace.runner,
@@ -271,7 +266,6 @@ fn refuse_a_name_another_project_owns<R: CommandRunner, D: DependencyResolver>(
     workspace: &Workspace<'_, R, D>,
     decision: &callisto_model::ReleaseDecisionV1,
     source: &SourceIdentity,
-    profile: ExecutionTrustProfileV1,
     mode: LocalReleaseSource,
 ) -> Result<Vec<UncheckedName>, GraphError> {
     let first_releases = first_release_packages(workspace, decision)?;
@@ -280,7 +274,7 @@ fn refuse_a_name_another_project_owns<R: CommandRunner, D: DependencyResolver>(
         return Ok(Vec::new());
     }
     let (_, prepared) =
-        derive_release_intent_with_prepared(workspace, decision, source.clone(), profile, None, &mut Vec::new())?;
+        derive_release_intent_with_prepared(workspace, decision, source.clone(), None, &mut Vec::new())?;
     let check = names_taken_by_other_projects(&workspace.root, workspace.runner, &prepared, &first_releases)?;
     match check.taken.into_iter().next() {
         Some(taken) => Err(GraphError::ReleaseNameTaken {
@@ -302,7 +296,6 @@ fn refuse_a_published_version_left_behind<R: CommandRunner, D: DependencyResolve
     decision: &callisto_model::ReleaseDecisionV1,
     resumable: &std::collections::BTreeSet<ReleasePackageId>,
     source: &SourceIdentity,
-    profile: ExecutionTrustProfileV1,
     mode: LocalReleaseSource,
     observation: Observation,
 ) -> Result<(), GraphError> {
@@ -315,7 +308,7 @@ fn refuse_a_published_version_left_behind<R: CommandRunner, D: DependencyResolve
         return Ok(());
     }
     let (_, prepared) =
-        derive_release_intent_with_prepared(workspace, decision, source.clone(), profile, None, &mut Vec::new())?;
+        derive_release_intent_with_prepared(workspace, decision, source.clone(), None, &mut Vec::new())?;
     let among = moved.iter().map(|moved| moved.package.clone()).collect();
     let published = published_packages(&workspace.root, workspace.runner, &prepared, &among)?;
     match moved.into_iter().find(|moved| published.contains(&moved.package)) {
@@ -392,14 +385,13 @@ enum Observation {
 
 fn local_source<R: CommandRunner, D: DependencyResolver>(
     workspace: &Workspace<'_, R, D>,
-    profile: ExecutionTrustProfileV1,
     mode: LocalReleaseSource,
 ) -> Result<SourceIdentity, GraphError> {
     match mode {
         LocalReleaseSource::Preview => Ok(SourceIdentity::GitCommit {
             sha: workspace.git_access().head_sha()?,
         }),
-        LocalReleaseSource::Trusted => observe_source(workspace, profile, ReleaseCheckout::AnyHead),
+        LocalReleaseSource::Trusted => observe_source(workspace, ReleaseCheckout::AnyHead),
     }
 }
 
@@ -417,14 +409,13 @@ fn plan_release<R: CommandRunner, D: DependencyResolver>(
     };
     // Offline, so it runs before any check that asks a registry.
     refuse_a_crate_crates_io_would_reject(workspace, &decision)?;
-    let profile = ExecutionTrustProfileV1::GitCommit;
-    let source = local_source(workspace, profile, mode)?;
+    let source = local_source(workspace, mode)?;
     let names_unchecked = if check_taken_names {
-        refuse_a_name_another_project_owns(workspace, &decision, &source, profile, mode)?
+        refuse_a_name_another_project_owns(workspace, &decision, &source, mode)?
     } else {
         Vec::new()
     };
-    refuse_a_published_version_left_behind(workspace, &decision, &resumable, &source, profile, mode, observation)?;
+    refuse_a_published_version_left_behind(workspace, &decision, &resumable, &source, mode, observation)?;
     let remote = match mode {
         LocalReleaseSource::Preview => GitRemoteRequirement::OptionalForPreview,
         LocalReleaseSource::Trusted => GitRemoteRequirement::Required,
@@ -450,7 +441,6 @@ fn plan_release<R: CommandRunner, D: DependencyResolver>(
         &decision,
         source,
         recheck,
-        profile,
         artifact_policy.as_ref(),
         remote,
         &mut diagnostics,

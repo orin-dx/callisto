@@ -4,16 +4,12 @@ use serde::{Deserialize, Serialize, Serializer};
 use crate::identity::string_json_schema;
 use crate::Ecosystem;
 
-/// `SemVer` and `Pep440` are implemented; `Maven` is declared so `Ecosystem::version_grammar` is total.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
-#[non_exhaustive]
 pub enum VersionGrammar {
     SemVer,
     /// PEP 440.
     Pep440,
-    /// Maven's qualifier-ordering comparator — declared, not implemented.
-    Maven,
 }
 
 /// The parsed form, kept alongside `raw` so comparison and component access are cheap.
@@ -69,11 +65,6 @@ impl Version {
                     parsed: ParsedVersion::Pep440(parsed),
                 })
             }
-            VersionGrammar::Maven => Err(VersionParseError {
-                raw: raw.to_string(),
-                grammar,
-                message: format!("{grammar:?} has no versioning implementation yet"),
-            }),
         }
     }
 
@@ -275,11 +266,6 @@ impl VersionReq {
                     raw: canonical,
                 })
             }
-            VersionGrammar::Maven => Err(VersionParseError {
-                raw: raw.to_string(),
-                grammar,
-                message: format!("{grammar:?} version requirements not implemented"),
-            }),
         }
     }
 

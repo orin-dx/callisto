@@ -465,10 +465,7 @@ pub enum GraphError {
     #[error("release intent could not be constructed: {source}")]
     #[diagnostic(
         code(E158),
-        help(
-            "Fix the reported release-intent construction problem (for example, an unsupported \
-             execution trust profile) and rebuild the release intent from a valid decision."
-        )
+        help("Fix the reported release-intent construction problem and rebuild the release intent from a valid decision.")
     )]
     ReleaseIntent {
         #[from]
@@ -916,12 +913,6 @@ pub enum RemoteConflict {
 /// configuration, carried by [`GraphError::UnsupportedRelease`] (E168).
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum UnsupportedReleaseFeature {
-    #[error("ecosystem")]
-    Ecosystem,
-    #[error("source identity")]
-    SourceIdentity,
-    #[error("bump reason")]
-    BumpReason,
     #[error("publish target")]
     PublishTarget,
     #[error("registry `{key}` in `{file}`, which `npm publish <tarball>` does not read")]
@@ -1364,21 +1355,10 @@ impl ConfigError {
 
     /// Requires the canonical `eco/name` form: the colon form is E316 and a name without an ecosystem is E317.
     pub fn require_qualified(raw: &str, context: &str) -> Result<(), Self> {
-        Self::require_prefixed(raw, context, |eco| eco.is_some())
-    }
-
-    /// Like [`Self::require_qualified`], but the ecosystem must be one of cargo, npm or pypi.
-    pub fn require_canonical_ecosystem(raw: &str, context: &str) -> Result<(), Self> {
-        Self::require_prefixed(raw, context, |eco| {
-            eco.is_some_and(|e| Ecosystem::CANONICAL.contains(&e))
-        })
-    }
-
-    fn require_prefixed(raw: &str, context: &str, accepts: impl Fn(Option<Ecosystem>) -> bool) -> Result<(), Self> {
         Self::reject_colon_form(raw, context)?;
         let qualified = raw
             .split_once('/')
-            .is_some_and(|(prefix, rest)| accepts(Ecosystem::from_prefix(prefix)) && !rest.is_empty());
+            .is_some_and(|(prefix, rest)| Ecosystem::from_prefix(prefix).is_some() && !rest.is_empty());
         if qualified {
             return Ok(());
         }
