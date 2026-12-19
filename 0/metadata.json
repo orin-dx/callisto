@@ -1,0 +1,75 @@
+{
+  "cli_version": "0.14.2-nightly.202612170614.f54ca9c53",
+  "checkpoint_id": "01MA89F8Q6K3W1PQNMHR32KQQ8",
+  "session_id": "7201d860-5cbf-4e1f-b2f7-802c063a6ec5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-19T23:16:33.05724Z",
+  "branch": "wp-flit-and-symlink-read-guards",
+  "checkpoints_count": 2,
+  "save_step_count": 7,
+  "files_touched": [],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "08460496aadd",
+  "checkpoint_transcript_start": 402,
+  "transcript_lines_at_start": 402,
+  "token_usage": {
+    "input_tokens": 44006,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 6644858,
+    "output_tokens": 7787,
+    "api_call_count": 15
+  },
+  "session_token_usage": {
+    "input_tokens": 1289336,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 44296262,
+    "output_tokens": 121733,
+    "api_call_count": 152
+  },
+  "redaction": {
+    "replacements": 89,
+    "layers": {
+      "betterleaks": 3,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 1,
+      "entropy": 84,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 14
+  },
+  "summary": {
+    "intent": "Land a series of small-defect fix batches as signed commits and PRs/trails in a Rust-style repo (cargo publish registries, Flit/PEP 621 guards, symlinked manifest rejection), and check on the status of the wp-errors-doc-from-code work.",
+    "outcome": "Trail/PR for wp-cargo-publish-registries (#545 trail, PR #721, signed commit 24407ea7f) was pushed and linked, with lint, MSRV and workflow contracts green while tests run. The wp-flit-and-symlink-read-guards batch passed `just pre-push && just doc-check` and was running `just test`. wp-errors-doc-from-code is not yet open as a PR.",
+    "learnings": {
+      "repo": [
+        "Pre-push validation is run via `just` recipes: `just fmt`, `just pre-push`, `just doc-check`, and `just test` (includes doctests).",
+        "Commits are signed, and each work branch is pushed and linked to an Entire trail (e.g. trail #545 maps to PR #721).",
+        "Work is split into small, non-overlapping batches on named branches such as wp-cargo-publish-registries and wp-flit-and-symlink-read-guards.",
+        "Open PRs at the time: #721 (wp-cargo-publish-registries) and #714 (callisto/version-packages)."
+      ],
+      "code": [],
+      "workflow": [
+        "Run fmt, pre-push and doc-check before the full test suite to catch cheap failures early.",
+        "Check open PR status (lint, MSRV, workflow contracts) after pushing to track CI progress while tests run.",
+        "Keep batches non-overlapping so branches don't conflict."
+      ]
+    },
+    "friction": [
+      "Trail number (#545) and PR number (#721) differ, which can cause confusion when referring to the same work.",
+      "Waiting on signed commit completion before push added a serial delay."
+    ],
+    "open_items": [
+      "wp-errors-doc-from-code has not been opened as a PR yet.",
+      "wp-flit-and-symlink-read-guards still needs `just test` to finish, then commit, push and trail creation.",
+      "PR #721 tests were still running at the end of the session.",
+      "PR #714 (callisto/version-packages) remains open."
+    ]
+  }
+}
