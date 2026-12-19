@@ -1310,6 +1310,13 @@ pub fn render_workflow(
         WorkflowShape::BuildMatrix => MATRIX_WORKFLOW_TEMPLATE,
     };
     let has = |ecosystem| facts.ecosystems.contains(&ecosystem);
+    // Only npm (provenance/trusted publishing) and PyPI (trusted publishing) use OIDC in `execute`.
+    let execute_permissions = match (shape, has(Ecosystem::Npm) || has(Ecosystem::Pypi)) {
+        (WorkflowShape::Simple, true) => "{contents: write, id-token: write}",
+        (WorkflowShape::Simple, false) => "{contents: write}",
+        (WorkflowShape::BuildMatrix, true) => "{contents: write, id-token: write, attestations: read}",
+        (WorkflowShape::BuildMatrix, false) => "{contents: write, attestations: read}",
+    };
     let npm_gate = Some("steps.plan.outputs.has_npm == 'true'");
     let package_npm_steps = format!(
         "{}{PACKAGE_NPM_STEP}",
@@ -1354,6 +1361,7 @@ pub fn render_workflow(
             ),
             ("__BUILD__", WorkflowScalar::trusted(BUILD_REQUIREMENT)),
             ("__TWINE__", WorkflowScalar::trusted(TWINE_REQUIREMENT)),
+            ("__EXECUTE_PERMISSIONS__", WorkflowScalar::trusted(execute_permissions)),
             (
                 "        __RELEASE_ENV__",
                 WorkflowScalar::trusted(format!("        {release_env}")),

@@ -28,7 +28,18 @@ runs:
         CARGO_INCREMENTAL: "0"
         CARGO_REGISTRY_SPARSE: "true"
 
-    - name: Install or Build Callisto Binary
+    # Keep GH_TOKEN out of the local Cargo build so dependency build scripts and proc macros never see it.
+    - name: Build Callisto Binary
+      if: inputs.source == 'local'
+      shell: bash
+      env:
+        INPUT_CALLISTO_SOURCE: ${{ inputs.source }}
+        INPUT_CALLISTO_VERSION: ${{ inputs.version }}
+        GITHUB_ACTION_REF: ${{ github.action_ref }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/install-callisto.sh" # zizmor: ignore[github-env] the PATH entry is a fixed child of the trusted runner temporary directory, not action input or downloaded archive content.
+
+    - name: Install Callisto Binary
+      if: inputs.source != 'local'
       shell: bash
       env:
         INPUT_CALLISTO_SOURCE: ${{ inputs.source }}
