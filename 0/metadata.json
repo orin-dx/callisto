@@ -1,0 +1,171 @@
+{
+  "cli_version": "0.14.2-nightly.202612170614.f54ca9c53",
+  "checkpoint_id": "01MA7ZA4H41G9HK7BRQ4H4WE3E",
+  "session_id": "d58474bb-d86a-4bc1-a0f7-dfd7661b6cbe",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-19T20:19:05.733618Z",
+  "branch": "wp-errors-doc-from-code",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    "crates/callisto-graph/tests/error_registry_architecture.rs"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "83749cfc619a",
+  "checkpoint_transcript_start": 43386,
+  "transcript_lines_at_start": 43386,
+  "compact_transcript_start": 3321,
+  "token_usage": {
+    "input_tokens": 22,
+    "cache_creation_tokens": 346419,
+    "cache_read_tokens": 3355228,
+    "output_tokens": 9316,
+    "api_call_count": 11,
+    "subagent_tokens": {
+      "input_tokens": 164,
+      "cache_creation_tokens": 273215,
+      "cache_read_tokens": 8340196,
+      "output_tokens": 39020,
+      "api_call_count": 82
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 5742,
+    "cache_creation_tokens": 24846085,
+    "cache_read_tokens": 1195310498,
+    "output_tokens": 1579435,
+    "api_call_count": 2600,
+    "subagent_tokens": {
+      "input_tokens": 14582,
+      "cache_creation_tokens": 35651620,
+      "cache_read_tokens": 684130101,
+      "output_tokens": 3897110,
+      "api_call_count": 7490
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 1449,
+    "layers": {
+      "betterleaks": 22,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 39,
+      "credentialed_uri": 14,
+      "entropy": 1384,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "prompt-skill-claude-code-send-to-project-2026-12-01T19:10:17.995915Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "send-to-project"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "ef06b2d0e408",
+      "timestamp": "2026-12-01T19:10:17.995915Z",
+      "native": {
+        "command": "/send-to-project"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/send-to-project",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_013RwkJ5d5DCzi9x94XgANdc",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "workflow-authoring"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "27f89c4611ae",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 27709,
+        "end": 27710,
+        "entry_ids": [
+          "b4448200-86cf-4a93-a5ee-22728fd88efd"
+        ],
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_013RwkJ5d5DCzi9x94XgANdc"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: workflow-authoring",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 602
+  },
+  "summary": {
+    "intent": "Finish Wave 3 batch 2 of the callisto cleanup: delete dead code in the graph/model crates and replace the hand-copied docs/errors.md table with something derived from code (UXDX-11).",
+    "outcome": "The dead-code lane was pushed and opened as PR #718 (net -328 lines, gate passed). The errors-doc lane stopped with no changes, because generating the table from the types is far over budget. The assistant recommended dropping the Fix column and deleting the source-scanning test (option 1) and asked the user to confirm.",
+    "learnings": {
+      "repo": [
+        "AGENTS.md forbids tests that scan source text, so a reduced version of the error-registry test (option 2) would still violate it.",
+        "The pre-push gate is `just pre-push && just doc-check && just test`. `cargo fmt --all` must run before it, since the first gate run failed on a fmt diff only. `just ci` (coverage gate) is separate and was not run.",
+        "The size-keyed lookup cache in IdentityIndex was added in commit 5461052e4 (#333) for workspaces with thousands of packages. It should not be removed. It is now invalidated through native_mut()/platform_mut().",
+        "Retired error codes (e.g. E036) are listed in a sorted 'Retired codes' list in docs/errors.md.",
+        "No changeset is needed for changes that are not user-visible.",
+        "No shipped crate uses strum or EnumIter. strum 0.28 only comes in through jsonschema as a dev-dependency of callisto-cli.",
+        "The schema guard snapshot covers only DiagnosticCode wire names, not miette codes.",
+        "There are 262 error codes across 19 Diagnostic enums in 13 files (callisto-model, callisto-graph, callisto-cli), with 258 help attributes. 43 help strings use field values, which the doc renders as placeholders like `<program>`."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-graph/tests/error_registry_architecture.rs",
+          "finding": "This 194-line test has two tests. It greps crates/*/src for `code(E###)` and checks that codes are numeric, unique and match the `| E###` rows of docs/errors.md. It also hand-parses enum bodies to check that every Diagnostic variant has a code or is transparent. It does not check the Fix column, so the 262 help strings in docs/errors.md are unguarded."
+        },
+        {
+          "path": "crates/callisto-graph/src/identity.rs",
+          "finding": "The native and platform maps are now private and reached through native()/platform() and native_mut()/platform_mut(). The mut accessors drop the size-keyed cache, so writes cannot leave it stale."
+        },
+        {
+          "path": "crates/callisto-model/src/dependency.rs",
+          "finding": "DepSpec::Workspace, WorkspaceKind and WorkspaceSpec.kind were removed, along with all four #[non_exhaustive] attributes. OpenContext.npm_workspace_kind became npm_workspace: bool, and detect_npm_workspace_kind became is_npm_workspace -> Result<bool>."
+        }
+      ],
+      "workflow": [
+        "A parallel workflow agent can correctly stop and report options instead of building something far over budget. Here the preferred design needed about 900-1500 lines against a net-deletion goal.",
+        "A stopped lane can leave an empty worktree (here .claude/worktrees/wp-errors-doc-from-code) that should be cleaned up or reused.",
+        "Check that the PR is based on current main and that the commit signature is valid before reporting it."
+      ]
+    },
+    "friction": [
+      "The first gate run exited 1 because of a fmt diff and passed only after `cargo fmt --all`.",
+      "The errors-doc lane was blocked. Deriving the table from types needs 262 hand-built variant instances with dummy field values, and the typed fields (PathBuf, PackageId, counts) cannot print as `<field>` placeholders.",
+      "Without an exhaustive match over variants, a generated-table test would not fail when a new variant is added and missed.",
+      "About 160 changed lines in PR #718 are mechanical test-fixture renames (`npm_workspace_kind: None` to `npm_workspace: false` in about 80 OpenContext literals), which inflates the diff."
+    ],
+    "open_items": [
+      "The user must decide whether to go with option 1: drop the Fix column from docs/errors.md and delete error_registry_architecture.rs, giving up the unique-code, doc-matches-code and code-or-transparent checks.",
+      "Code uniqueness could later be enforced through the types (a single code enum) as a separate, small change.",
+      "WorkspaceSpec still derives Serialize/JsonSchema, and its JSON no longer has a `kind` key. The derive may be unneeded and could be deleted in a follow-up.",
+      "The empty worktree at /Users/gabe/Projects/callisto/.claude/worktrees/wp-errors-doc-from-code can be removed or reused.",
+      "`just ci` (coverage gate) was not run on PR #718.",
+      "The doc header paragraph in docs/errors.md names the tests and needs rewording if option 1 is chosen."
+    ]
+  }
+}
