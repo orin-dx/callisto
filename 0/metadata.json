@@ -1,0 +1,75 @@
+{
+  "cli_version": "0.14.2-nightly.202612170614.f54ca9c53",
+  "checkpoint_id": "01MA84BV6KY54ZFVMQQ5X7K0C8",
+  "session_id": "7201d860-5cbf-4e1f-b2f7-802c063a6ec5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-19T21:47:19.43651Z",
+  "branch": "wp-actions-and-docs-hardening",
+  "checkpoints_count": 12,
+  "save_step_count": 6,
+  "files_touched": [],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "a8145028f0dc",
+  "checkpoint_transcript_start": 196,
+  "transcript_lines_at_start": 196,
+  "token_usage": {
+    "input_tokens": 375689,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 8371791,
+    "output_tokens": 19009,
+    "api_call_count": 28
+  },
+  "session_token_usage": {
+    "input_tokens": 1040125,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 20431712,
+    "output_tokens": 82311,
+    "api_call_count": 93
+  },
+  "redaction": {
+    "replacements": 87,
+    "layers": {
+      "betterleaks": 1,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 1,
+      "entropy": 84,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 12
+  },
+  "summary": {
+    "intent": "Harden GitHub Actions workflows, install scripts, and release docs (Lane B of a 'wp-actions-and-docs-hardening' work package) in the callisto repo, then validate, commit, push, and create an Entire trail.",
+    "outcome": "Applied fixes across callisto-validate, setup-callisto, install-callisto.sh (+test), init.rs/workflow templates (id-token: write scoping), and release docs/specs. workflow-contracts, zizmor, init tests, pre-push, doc-check, and problem-matcher tests passed, a changeset was added, and the full `just test` suite (2,953 tests + doctests) passed. The signed commit was still finishing, so the push and trail creation were pending.",
+    "learnings": {
+      "repo": [
+        "Work is done in a dedicated worktree named `wp-actions-and-docs-hardening`, split into lanes (this was Lane B).",
+        "`just` is the task runner: `just test`, `just pre-push`, `just doc-check`, `just test-problem-matcher`, `just workflow-contracts`, `just zizmor` are the validation gates.",
+        "Workflow templates are generated from `init.rs` in callisto-graph (`commands::init` has 77 tests), so permission changes like `id-token: write` scoping must be made there and in the actual workflows.",
+        "Release-related changes need to be reflected in docs/releasing.md, docs/architecture/release.md, and docs/specs/cli.json together.",
+        "User-facing changes require a changeset file in `.changeset/` (e.g. mighty-panthers-glide.md).",
+        "Commits are signed, and pushing is followed by creating an Entire trail."
+      ],
+      "code": [],
+      "workflow": [
+        "Run targeted gates (workflow-contracts, zizmor, init tests) first, then pre-push/doc-check, and the full `just test` last.",
+        "Format code after edits before running the broader checks.",
+        "Batching many edit_file calls and then running validation in sequence worked well for multi-file hardening changes."
+      ]
+    },
+    "friction": [
+      "Signed commit takes a while to finish, requiring waiting before push and trail creation.",
+      "Long-running validation commands (workflow-contracts/zizmor, full test suite) had to be waited on repeatedly."
+    ],
+    "open_items": [
+      "Push the branch and create the Entire trail once the signed commit completes.",
+      "A new external-repo problem-matcher test was added; the changeset may need review for accurate wording."
+    ]
+  }
+}
