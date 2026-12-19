@@ -1,0 +1,116 @@
+{
+  "cli_version": "0.14.2-nightly.202612170614.f54ca9c53",
+  "checkpoint_id": "01MA81J6NPSQHEHYYWMXEEJ8QY",
+  "session_id": "7201d860-5cbf-4e1f-b2f7-802c063a6ec5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-19T20:58:29.346529Z",
+  "branch": "wp-strip-named-cargo-tokens",
+  "checkpoints_count": 12,
+  "save_step_count": 6,
+  "files_touched": [],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "43a1cc6be09c",
+  "token_usage": {
+    "input_tokens": 664436,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 12059921,
+    "output_tokens": 63302,
+    "api_call_count": 65
+  },
+  "session_token_usage": {
+    "input_tokens": 664436,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 12059921,
+    "output_tokens": 63302,
+    "api_call_count": 65
+  },
+  "redaction": {
+    "replacements": 85,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 1,
+      "entropy": 84,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 12
+  },
+  "summary": {
+    "intent": "Evaluate the Callisto release-tool repo against its v1 goals and competitors (Changesets v3, Knope, Nx Release, Release Please), then act on the verified defects without conflicting with open PRs and Entire trails.",
+    "outcome": "Produced an audit, reconciled it against origin/main (local main was 111 commits stale), and settled on a two-lane fix plan. Started Lane A in a clean worktree: stripped named CARGO_REGISTRIES_*_TOKEN env vars before cargo package, with red-then-green regression tests; pre-push and doc-check passed and the full test run was being re-run when the session ended.",
+    "learnings": {
+      "repo": [
+        "Local main was 111 commits behind origin/main, so the first audit flagged items that were already fixed (setup-rust gating, python checked_add, 1ms-to-50ms backoff, tags binary search). Fast-forward or check origin/main before auditing.",
+        "Open work to avoid conflicts with: PR #718 (identity index cache and dead bare/prefixed maps) and the unpushed branch wp-errors-doc-from-code (rewrites every row of docs/errors.md). Leave identity.rs and docs/errors.md alone until both merge.",
+        "Policy decisions that need the owner's approval: license change (AGENTS.md and just license-boundary enforce the MIT/FSL split; REQ-DX-V1 lists relicensing as out of scope), error-code pruning (codes are documented as never reused), wave-parallel release execution (reverses the release spec and ADR 3, so it needs a new ADR), and moving the execute build out of the privileged job.",
+        "ADR 4 keeps the CLI synchronous (no tokio/hyper/reqwest); publishing stays on native tools. moka and hyper were rejected as poor fits for a short-lived sync CLI.",
+        "Generated workflows deliberately lack a release_source_sha dispatch (ADR 0003), so docs/releasing.md recovery steps for generated workflows are wrong.",
+        "AGENTS.md forbids tests that scan source text, which provider_flag_contract_tests does.",
+        "Work is done in git worktrees under .claude/worktrees/<branch> off origin/main, with `just pre-push && just doc-check && just test` as the gate and a changeset per change."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-cli/src/runner.rs",
+          "line": 147,
+          "end_line": 149,
+          "finding": "remove_unrelated_cargo_registry_tokens returned early when the program was cargo, so CARGO_REGISTRIES_<NAME>_TOKEN leaked into cargo package --locked. Fixed in the wp-strip-named-cargo-tokens worktree."
+        },
+        {
+          "path": ".github/actions/setup-callisto/scripts/install-callisto.sh",
+          "line": 141,
+          "finding": "Registers the problem matcher from $GITHUB_WORKSPACE instead of $GITHUB_ACTION_PATH, so it is never registered for external repos."
+        },
+        {
+          "path": "crates/callisto-manifests/src/cargo.rs",
+          "line": 447,
+          "end_line": 453,
+          "finding": "publish = [\"my-registry\"] maps to CratesIo, so Callisto plans and checks crates.io while cargo uploads to the named registry."
+        },
+        {
+          "path": "crates/callisto-model/src/vcs/access.rs",
+          "line": 184,
+          "end_line": 203,
+          "finding": "verify_staged_blob spawns one git hash-object per staged file; real but cheap, so deferred until measured."
+        },
+        {
+          "path": "crates/callisto-graph/src/templates/matrix_workflow.tmpl",
+          "line": 318,
+          "end_line": 363,
+          "finding": "The execute job runs --seal-python/--seal-npm and an unhashed pip install twine while holding contents:write and id-token:write."
+        },
+        {
+          "path": "crates/callisto-graph/src/locate/ignore_walk.rs",
+          "line": 163,
+          "finding": "Rejected package names fall back to an unvalidated Bare id; the walk also follows symlinks on read paths."
+        }
+      ],
+      "workflow": [
+        "Cross-checking one agent's audit with another agent's reading of current main cut 28 claims down to 2 real medium defects, and reproduced the color and --since issues with real tools.",
+        "Reproduce each fix with a red-then-green test before committing, including a real-binary test, not only unit tests.",
+        "Check open PRs, unpushed branches and Entire trails before cutting a branch so parallel work doesn't collide."
+      ]
+    },
+    "friction": [
+      "The audit ran against a stale local checkout, which produced several false positives that had to be reconciled.",
+      "The first nextest failure came from `uv` being blocked from its cache or network in python::tests under the sandbox, not from a real regression, and the run had to be repeated.",
+      "pnpm and poetry tests silently skip on macOS CI, hiding coverage gaps.",
+      "The full test run had not finished when the session ended, so the fix was not yet committed or opened as a trail."
+    ],
+    "open_items": [
+      "Finish `just test` for wp-strip-named-cargo-tokens, then commit and open its Entire trail and PR.",
+      "Lane A, second item: read Cargo publish = [\"my-registry\"] as the registry instead of crates.io.",
+      "Lane B: fix callisto-validate color and path, the matcher path, GH_TOKEN at install for source: local, id-token scope for Cargo-only workflows, twine hash pinning, the docs/releasing.md recovery steps, and the release.md macOS cross-compile drift.",
+      "Wait for #718 and the wp-errors-doc-from-code PR to merge before touching identity.rs, docs/errors.md or error codes.",
+      "Owner decisions pending: license change, error-code pruning (about 45 plumbing codes, E178/E234 duplicates), wave-parallel release ADR, execute build isolation, and the unmeasured under-10-minute onboarding rehearsal.",
+      "Design debt: about 16 direct git calls bypass GitAccess, CommandRunner has 7 overlapping methods, an unreachable eager root-write branch in cargo.rs, callisto schema covers 6 of 21 report types with no error-document schema, and provider_flag_contract_tests misses registry_argv.rs.",
+      "Cheap performance items deferred until measured: double manifest parse on load, fallback lookup scan, and about 7 git processes per release operation."
+    ]
+  }
+}
