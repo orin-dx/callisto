@@ -84,7 +84,7 @@ cargo run --bin callisto -- add
 
 ## PR checklist
 
-CI (`.github/workflows/callisto-ci.yml`) ends in one check to require, **`CI passed`**, which fails when any job below fails or is cancelled. A pull request or merge group that changes only `.changeset/` files and Markdown (except `docs/errors.md`) skips every job but `validate` and `release-asset-attestation`. The jobs:
+CI (`.github/workflows/callisto-ci.yml`) ends in one check to require, **`CI passed`**, which fails when any job below fails or is cancelled. A pull request or merge group that changes only `.changeset/` files and Markdown skips every job but `validate` and `release-asset-attestation`. The jobs:
 
 - **`lint`** — `just fmt-check`, `just lint`, `just doc-check`, `just fuzz-check`, `just audit`, `just machete`, `just features-boundary`, and on the release PR `just check-api`
 - **`msrv`** — `cargo hack check --rust-version --workspace --workspace-behavior=cargo --all-targets --locked` against the declared `rust-version`
@@ -97,7 +97,7 @@ CI (`.github/workflows/callisto-ci.yml`) ends in one check to require, **`CI pas
 
 The release artifact preflight (`.github/workflows/callisto-release-preflight.yml`) is separate from PR CI. It runs on pushes to main and by `workflow_dispatch`, and builds the release binary for each configured target (macOS arm64 and x64 in one job, Linux x64 gnu, arm64 gnu and x64 musl). A newer push to main cancels an older preflight.
 
-Tests earn their place by covering a behavior, an edge case or an error state, not a line. A change that adds a diagnostic code also adds its row to [docs/errors.md](docs/errors.md); a test fails without it.
+Tests earn their place by covering a behavior, an edge case or an error state, not a line. A change that adds a diagnostic code also adds its row to [docs/errors.md](docs/errors.md).
 
 Before opening a PR: run `just ci` locally and make sure `just pre-push` is clean. `just ci` covers the format, lint, test, security and workflow-contract checks and the 90% workspace coverage. Only CI runs actionlint, `just machete`, `just features-boundary`, `just check-api`, per-crate coverage, the MSRV check, the macOS test run, the Release-PR action's binary contract test, the problem matcher test, the real-tool tests, changeset validation, the release asset attestation and the artifact preflight. Add a changeset for any user-facing change (see above). Before 1.0, a change that breaks a public Rust item in any crate needs a `minor` changeset, or `just check-api` fails on the release PR. Follow [Conventional Commits](https://www.conventionalcommits.org/) for commit messages.
 
