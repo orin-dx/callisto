@@ -21,7 +21,7 @@ fn open_dispatches_pyproject_toml_to_python_manifest() {
         workspace_root: dir.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
 
     let manifest = open(&decl, &ctx).expect("open() should dispatch PyprojectToml to PyprojectToml::open");

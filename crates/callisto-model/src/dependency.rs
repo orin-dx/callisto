@@ -22,7 +22,6 @@ pub enum DepKind {
 pub enum DepSpec {
     Exact(Version),
     Range(VersionReq, String),
-    Workspace(WorkspaceKind),
     WorkspaceProtocol(WorkspaceSpec),
     Catalog(Option<String>),
     CargoBare(Version),
@@ -34,9 +33,6 @@ impl DepSpec {
         match self {
             DepSpec::Exact(v) => v.render().to_string(),
             DepSpec::Range(_, raw) => raw.clone(),
-            DepSpec::Workspace(kind) => match kind {
-                WorkspaceKind::Pnpm | WorkspaceKind::Yarn | WorkspaceKind::Npm => "workspace:*".to_string(),
-            },
             DepSpec::WorkspaceProtocol(spec) => format!("workspace:{}", spec.suffix),
             DepSpec::Catalog(opt) => match opt {
                 Some(name) => format!("catalog:{name}"),
@@ -48,20 +44,10 @@ impl DepSpec {
     }
 }
 
-/// Ecosystem workspace protocol type.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum WorkspaceKind {
-    Pnpm,
-    Yarn,
-    Npm,
-}
-
 /// Retains the protocol spelling; aliases name a distribution and relative paths name a directory.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceSpec {
-    pub kind: WorkspaceKind,
     pub suffix: String,
 }
 
@@ -137,10 +123,7 @@ impl WorkspaceSpec {
             Some(target) => format!("{target}@{range}"),
             None => range.to_string(),
         };
-        Self {
-            kind: self.kind,
-            suffix,
-        }
+        Self { suffix }
     }
 }
 
@@ -155,7 +138,6 @@ pub enum Coverage {
 
 /// The Python table holding a declaration.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[non_exhaustive]
 pub enum DepContainer {
     /// The `[project].dependencies` array.
     ProjectDependencies,
@@ -167,16 +149,13 @@ pub enum DepContainer {
 
 /// Where one dependency declaration lives; a position is valid for one plan-then-apply run only.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[non_exhaustive]
 pub enum DepLocator {
     /// One site per name and kind: npm, and a Cargo declaration inherited from the workspace.
     #[default]
     Unspecified,
     /// A Cargo declaration in `section`, under `[target.<cfg>.*]` when `target` is set.
-    #[non_exhaustive]
     Cargo { section: DepKind, target: Option<String> },
     /// A Python declaration in `container`, at `position` when that is an array.
-    #[non_exhaustive]
     Python {
         container: DepContainer,
         position: Option<usize>,

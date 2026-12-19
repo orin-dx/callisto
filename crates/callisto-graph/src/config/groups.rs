@@ -154,7 +154,7 @@ impl GroupTable {
                 let mut members = Vec::new();
                 for name in &rg.members {
                     // Platform manifests win: their native name also indexes to the owner, which would drop the platform membership.
-                    if let Some((owner, path, role)) = index.platform.get(name) {
+                    if let Some((owner, path, role)) = index.platform().get(name) {
                         members.push(GroupMember::PlatformManifest {
                             owner: owner.clone(),
                             role: role.clone(),

@@ -613,27 +613,12 @@ where
             };
             agg.add(&canonical_id, entry.severity, source);
             if !is_already_recorded {
-                // In pre-release mode use the pre-cycle entry version as the
-                // changelog "from" baseline so the log covers the full pre
-                // range rather than reflecting live (pre-tagged) versions.
-                let pkg_ver = if is_pre_mode {
-                    pre.and_then(|s| crate::pre_initial_version(s, &canonical_id))
-                        .cloned()
-                        .or_else(|| base_versions.get(&canonical_id).cloned())
-                        .unwrap_or_else(|| Version::semver(0, 0, 0))
-                } else {
-                    tags.last_tag(&canonical_id)
-                        .map(|t| t.version.clone())
-                        .or_else(|| base_versions.get(&canonical_id).cloned())
-                        .unwrap_or_else(|| Version::semver(0, 0, 0))
-                };
                 let cl_input = agg
                     .changelog_inputs
                     .entry(canonical_id.clone())
                     .or_insert_with(|| ChangelogInput {
                         style: Default::default(),
                         package: canonical_id.clone(),
-                        from: pkg_ver,
                         to: None,
                         entries: Vec::new(),
                     });

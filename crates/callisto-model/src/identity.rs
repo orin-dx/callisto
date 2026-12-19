@@ -151,29 +151,6 @@ impl PackageId {
             PackageId::Prefixed { name, .. } => name,
         }
     }
-
-    /// Weak "could be the same package" check, not strict equality.
-    ///
-    /// `Bare(x)` matches any `Prefixed(_, x)` (bare is an ecosystem wildcard);
-    /// `Prefixed(e1, x)` matches `Prefixed(e2, x)` only if `e1 == e2`; exact
-    /// equality always matches.
-    ///
-    /// **Caller contract**: a bare lookup can match packages in two or more ecosystems, so a caller must
-    /// collect all matches and error on 2+, never take the first silently. Resolving a changeset or config
-    /// selector goes through the workspace identity index instead, which also knows each manifest's own name.
-    pub fn matches(&self, other: &Self) -> bool {
-        if self == other {
-            return true;
-        }
-        if self.name() == other.name() {
-            match (self.ecosystem(), other.ecosystem()) {
-                (None, _) | (_, None) => true,
-                (Some(e1), Some(e2)) => e1 == e2,
-            }
-        } else {
-            false
-        }
-    }
 }
 
 impl fmt::Display for PackageId {

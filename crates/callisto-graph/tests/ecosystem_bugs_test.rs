@@ -148,7 +148,7 @@ fn assert_python_normalized_dependency(native_name: &str, declared_name: &str, d
     assert_eq!(ws.identity.native_name(&target, Ecosystem::Pypi), Some(native_name));
     assert!(ws
         .identity
-        .native
+        .native()
         .contains_key(&NativeName::new(Ecosystem::Pypi, native_name)));
     assert!(ws.graph.diagnostics().is_empty());
 
@@ -341,7 +341,9 @@ fn workspace_load_populates_identity_field_from_graph_identity() {
 
     use callisto_model::Ecosystem;
     assert_eq!(
-        ws.identity.native.get(&NativeName::new(Ecosystem::Cargo, "solo-crate")),
+        ws.identity
+            .native()
+            .get(&NativeName::new(Ecosystem::Cargo, "solo-crate")),
         Some(&PackageId::parse("solo-crate").unwrap()),
         "Workspace.identity must be populated from graph.identity() at load time"
     );

@@ -125,7 +125,7 @@ fn platform_packages_are_manifests_of_their_owner_not_packages() {
         for (suffix, ..) in PLATFORMS {
             let (plat_owner, _, _) = ws
                 .identity
-                .platform
+                .platform()
                 .get(&format!("{owner}-{suffix}"))
                 .expect("platform must be indexed by its own name");
             assert_eq!(plat_owner, &PackageId::Bare(owner.clone()));
@@ -175,7 +175,7 @@ fn platform_package_named_by_two_owners_is_not_guessed() {
     );
     let ws = load(root);
 
-    assert!(!ws.identity.platform.contains_key("@s/cli-darwin-arm64"));
+    assert!(!ws.identity.platform().contains_key("@s/cli-darwin-arm64"));
     assert!(!platform_paths(&ws, "@s/cli").contains(&PathBuf::from("packages/cli/npm/darwin-arm64/package.json")));
     let diag = ws
         .graph
@@ -218,7 +218,7 @@ fn unnamed_platform_outside_the_workspace_stays_undiscovered() {
     let ws = load(root);
 
     assert!(!ws.graph.packages().any(|p| p.id.name() == "@s/napi-win32-x64-msvc"));
-    assert!(!ws.identity.platform.contains_key("@s/napi-win32-x64-msvc"));
+    assert!(!ws.identity.platform().contains_key("@s/napi-win32-x64-msvc"));
     assert!(ws.graph.diagnostics().is_empty(), "{:?}", ws.graph.diagnostics());
 }
 

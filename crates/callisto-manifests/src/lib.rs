@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use callisto_model::{
-    ApplyPermit, DepSpec, Ecosystem, ManifestDecl, ManifestError, ManifestFormat, ManifestRole, Version, WorkspaceKind,
+    ApplyPermit, DepSpec, Ecosystem, ManifestDecl, ManifestError, ManifestFormat, ManifestRole, Version,
 };
 
 pub mod cargo;
@@ -22,7 +22,7 @@ pub use cargo::{
     WorkspaceReads,
 };
 pub use npm::{
-    detect_npm_workspace_kind, napi_binary_name, npm_declares_private, npm_package_name, npm_pinned_version,
+    is_npm_workspace, napi_binary_name, npm_declares_private, npm_package_name, npm_pinned_version,
     npm_role_from_source, read_napi_targets, PackageJson,
 };
 pub use python::{python_package_name, PyprojectToml, Requirement};
@@ -199,7 +199,7 @@ pub struct OpenContext<'a> {
     pub cargo_workspace: Option<Arc<WorkspaceInheritance>>,
     /// The other Cargo workspaces met while opening manifests.
     pub cargo_roots: CargoRoots,
-    pub npm_workspace_kind: Option<WorkspaceKind>,
+    pub npm_workspace: bool,
 }
 
 /// Cargo workspaces met while opening manifests, remembered so each is read once however many members inherit from it.
@@ -241,13 +241,13 @@ impl<'a> OpenContext<'a> {
             None
         };
 
-        let npm_workspace_kind = detect_npm_workspace_kind(root)?;
+        let npm_workspace = is_npm_workspace(root)?;
 
         Ok(OpenContext {
             workspace_root: root,
             cargo_workspace,
             cargo_roots: CargoRoots::default(),
-            npm_workspace_kind,
+            npm_workspace,
         })
     }
 

@@ -6,7 +6,6 @@ fn make_input(summary: &str) -> ChangelogInput {
     ChangelogInput {
         package: PackageId::parse("my-pkg").unwrap(),
         style: Default::default(),
-        from: Version::parse("1.0.0", VersionGrammar::SemVer).unwrap(),
         to: Some(Version::parse("1.1.0", VersionGrammar::SemVer).unwrap()),
         entries: vec![ChangelogEntry {
             severity: Severity::Patch,
@@ -23,7 +22,6 @@ fn renders_basic_changelog_section() {
     let input = ChangelogInput {
         package: PackageId::parse("my-pkg").unwrap(),
         style: Default::default(),
-        from: Version::parse("1.0.0", VersionGrammar::SemVer).unwrap(),
         to: Some(Version::parse("1.1.0", VersionGrammar::SemVer).unwrap()),
         entries: vec![ChangelogEntry {
             severity: Severity::Minor,
@@ -47,7 +45,6 @@ fn render_section_flattens_mixed_severities_into_one_list() {
     let input = ChangelogInput {
         package: PackageId::parse("my-pkg").unwrap(),
         style: Default::default(),
-        from: Version::parse("1.0.0", VersionGrammar::SemVer).unwrap(),
         to: Some(Version::parse("1.1.0", VersionGrammar::SemVer).unwrap()),
         entries: vec![
             ChangelogEntry {
@@ -98,7 +95,6 @@ fn render_section_severity_none_entry_is_rejected() {
     let input = ChangelogInput {
         package: PackageId::parse("my-pkg").unwrap(),
         style: Default::default(),
-        from: Version::parse("1.0.0", VersionGrammar::SemVer).unwrap(),
         to: Some(Version::parse("1.1.0", VersionGrammar::SemVer).unwrap()),
         entries: vec![ChangelogEntry {
             severity: Severity::None,
@@ -117,7 +113,6 @@ fn render_section_skips_entry_with_empty_summary() {
     let input = ChangelogInput {
         package: PackageId::parse("my-pkg").unwrap(),
         style: Default::default(),
-        from: Version::parse("1.0.0", VersionGrammar::SemVer).unwrap(),
         to: Some(Version::parse("1.1.0", VersionGrammar::SemVer).unwrap()),
         entries: vec![
             ChangelogEntry {
@@ -153,7 +148,6 @@ fn render_section_renders_commit_source() {
     let input = ChangelogInput {
         package: PackageId::parse("my-pkg").unwrap(),
         style: Default::default(),
-        from: Version::parse("1.0.0", VersionGrammar::SemVer).unwrap(),
         to: Some(Version::parse("1.1.0", VersionGrammar::SemVer).unwrap()),
         entries: vec![ChangelogEntry {
             severity: Severity::Patch,
@@ -176,7 +170,6 @@ fn render_section_renders_peer_escalation_source() {
     let input = ChangelogInput {
         package: PackageId::parse("my-pkg").unwrap(),
         style: Default::default(),
-        from: Version::parse("1.0.0", VersionGrammar::SemVer).unwrap(),
         to: Some(Version::parse("1.1.0", VersionGrammar::SemVer).unwrap()),
         entries: vec![ChangelogEntry {
             severity: Severity::Patch,
@@ -203,7 +196,6 @@ fn render_section_renders_group_union_source_for_both_kinds() {
         let input = ChangelogInput {
             package: PackageId::parse("my-pkg").unwrap(),
             style: Default::default(),
-            from: Version::parse("1.0.0", VersionGrammar::SemVer).unwrap(),
             to: Some(Version::parse("1.1.0", VersionGrammar::SemVer).unwrap()),
             entries: vec![ChangelogEntry {
                 severity: Severity::Patch,
@@ -229,7 +221,6 @@ fn render_section_renders_new_group_member_source() {
     let input = ChangelogInput {
         package: PackageId::parse("my-pkg").unwrap(),
         style: Default::default(),
-        from: Version::parse("1.0.0", VersionGrammar::SemVer).unwrap(),
         to: Some(Version::parse("1.1.0", VersionGrammar::SemVer).unwrap()),
         entries: vec![ChangelogEntry {
             severity: Severity::Patch,
@@ -251,7 +242,6 @@ fn render_section_to_none_renders_unreleased_heading() {
     let input = ChangelogInput {
         package: PackageId::parse("my-pkg").unwrap(),
         style: Default::default(),
-        from: Version::parse("1.0.0", VersionGrammar::SemVer).unwrap(),
         to: None,
         entries: vec![ChangelogEntry {
             severity: Severity::Patch,
@@ -338,7 +328,6 @@ fn styled(
 ) -> ChangelogInput {
     ChangelogInput {
         package: PackageId::parse("my-pkg").unwrap(),
-        from: Version::parse("1.0.0", VersionGrammar::SemVer).unwrap(),
         to: Some(Version::parse("1.2.0", VersionGrammar::SemVer).unwrap()),
         entries,
         style: crate::changelog::ChangelogStyle {

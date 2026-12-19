@@ -1439,7 +1439,7 @@ fn apply_version_plan_cargo_bump_produces_byte_identical_output_to_direct_mutate
         workspace_root: dir_b.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
     let mut handle = open(&decl, &ctx).unwrap();
     handle.write_version(&cargo_version("1.1.0")).unwrap();
@@ -1491,7 +1491,7 @@ fn apply_version_plan_npm_bump_produces_byte_identical_output_to_direct_mutate_t
         workspace_root: dir_b.path(),
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
     let mut handle = open(&decl, &ctx).unwrap();
     handle.write_version(&cargo_version("1.1.0")).unwrap();
@@ -1518,7 +1518,7 @@ fn bumps_loop_write_version_error_leaves_manifest_untouched_and_skips_persist() 
         workspace_root: root,
         cargo_workspace: None,
         cargo_roots: Default::default(),
-        npm_workspace_kind: None,
+        npm_workspace: false,
     };
     let precondition_handle = open(&decl, &ctx).unwrap();
     assert_eq!(
@@ -2171,7 +2171,6 @@ fn snapshot_transient_mode_mutates_manifests_but_suppresses_changelogs_changeset
             input: crate::changelog::ChangelogInput {
                 style: Default::default(),
                 package: pkg,
-                from: cargo_version("1.0.0"),
                 to: Some(cargo_version("0.0.0-snapshot-abc1234")),
                 entries: vec![crate::changelog::ChangelogEntry {
                     severity: Severity::Patch,
