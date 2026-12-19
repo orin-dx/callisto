@@ -652,8 +652,12 @@ fn render_workflow_is_a_cargo_only_package_then_execute_workflow() {
         "{workflow}"
     );
     assert!(
-        job(&workflow, "execute").contains("permissions: {contents: write, id-token: write}"),
+        job(&workflow, "execute").contains("permissions: {contents: write}"),
         "{workflow}"
+    );
+    assert!(
+        !job(&workflow, "execute").contains("id-token"),
+        "a Cargo-only execute job should not request id-token: write:\n{workflow}"
     );
     assert!(
         workflow.contains("CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}"),
@@ -1047,6 +1051,10 @@ fn simple_workflow_builds_python_in_the_package_job_and_uploads_from_execute() {
     let upload = package.find("name: release-handoff").expect("handoff upload");
     assert!(build < seal && seal < upload, "{package}");
     let execute = job(&with, "execute");
+    assert!(
+        execute.contains("permissions: {contents: write, id-token: write}"),
+        "{execute}"
+    );
     let install = execute.find("pip install --quiet twine==").expect("twine install");
     let action = execute.find("callisto-action@").expect("release action");
     assert!(!execute.contains("build=="), "{execute}");
@@ -1059,6 +1067,22 @@ fn simple_workflow_packs_npm_in_the_package_job() {
     let mut facts = cargo_only_facts();
     facts.ecosystems = BTreeSet::from([Ecosystem::Cargo, Ecosystem::Npm]);
     let workflow = render_workflow_0_8_0(&facts, "main");
+    assert!(
+        job(&workflow, "execute").contains("permissions: {contents: write, id-token: write}"),
+        "{workflow}"
+    );
+    let cargo_matrix = render_workflow(
+        &cargo_only_facts(),
+        WorkflowShape::BuildMatrix,
+        &BranchName::fallback(),
+        &CommitSha::try_from(FAKE_COMMIT.to_owned()).unwrap(),
+        &semver::Version::new(0, 8, 0),
+    );
+    assert!(
+        job(&cargo_matrix, "execute").contains("permissions: {contents: write, attestations: read}"),
+        "{cargo_matrix}"
+    );
+    assert!(!job(&cargo_matrix, "execute").contains("id-token"), "{cargo_matrix}");
     let package = job(&workflow, "package");
     let pack = package.find("callisto release pack-npm").expect("pack-npm");
     let seal = package.find("--seal-npm").expect("seal");

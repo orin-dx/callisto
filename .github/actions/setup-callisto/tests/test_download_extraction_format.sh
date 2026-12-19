@@ -122,4 +122,10 @@ out=$(INPUT_CALLISTO_VERIFICATION=skip run_case Linux x86_64 0 fail); code=$?
 [[ $code -ne 0 && "$out" == *"gh attestation verify"* && "$out" != *"tar -xzf"* ]]
 check test_verification_input_cannot_skip_verification $? "code=$code out=$out"
 
+# An external repo has no `.github/callisto-problem-matcher.json` in GITHUB_WORKSPACE; the action registers its own.
+expected_matcher="$(cd "$ACTION_DIR/../.." && pwd)/callisto-problem-matcher.json"
+out=$(GITHUB_ACTION_PATH="$ACTION_DIR" run_case Linux x86_64 0 ok); code=$?
+[[ $code -eq 0 && "$out" == *"::add-matcher::$expected_matcher"* ]]
+check test_registers_action_problem_matcher_outside_callisto_workspace $? "code=$code out=$out"
+
 exit $fail

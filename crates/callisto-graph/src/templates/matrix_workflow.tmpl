@@ -315,7 +315,7 @@ jobs:
       (needs.package-cargo.result == 'success' || (needs.package-cargo.result == 'skipped' && needs.plan.outputs.has_cargo != 'true')) &&
       (needs.pack-npm.result == 'success' || (needs.pack-npm.result == 'skipped' && needs.plan.outputs.has_npm != 'true'))
     runs-on: ubuntu-latest
-    permissions: {contents: write, id-token: write, attestations: read}
+    permissions: __EXECUTE_PERMISSIONS__
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: "${{ needs.plan.outputs.source }}", fetch-depth: 0} # zizmor: ignore[artipacked] tag push needs persisted credentials

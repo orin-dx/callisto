@@ -120,7 +120,8 @@ fn apply_git_environment(command: &mut std::process::Command, program: &str) {
 }
 
 /// Every child process Callisto starts for a user-configured or external program: release credentials the tool does not
-/// use, `remove`, and named registry tokens (for anything but Cargo) are taken out, after `set` is applied.
+/// use, `remove`, and named Cargo registry tokens (for non-Cargo tools, or for Cargo when `CARGO_REGISTRY_TOKEN` is
+/// removed) are taken out, after `set` is applied.
 pub(crate) fn child_command(program: &str, remove: &[&str], set: &[(&str, &str)]) -> std::process::Command {
     let mut command = std::process::Command::new(program);
     apply_git_environment(&mut command, program);
@@ -128,13 +129,17 @@ pub(crate) fn child_command(program: &str, remove: &[&str], set: &[(&str, &str)]
         command.env_remove(name);
     }
     command.envs(set.iter().copied());
-    remove_unrelated_cargo_registry_tokens(&mut command, program);
+    remove_unrelated_cargo_registry_tokens(&mut command, program, remove);
     command
 }
 
-/// Drops named registry tokens from a non-Cargo child, inherited or explicitly set; call after the child's variables.
-fn remove_unrelated_cargo_registry_tokens(command: &mut std::process::Command, program: &str) {
-    if tool_name(program) == "cargo" {
+/// Drops named registry tokens from non-Cargo children and from Cargo children whose caller withholds
+/// `CARGO_REGISTRY_TOKEN`; call after the child's variables.
+fn remove_unrelated_cargo_registry_tokens(command: &mut std::process::Command, program: &str, remove: &[&str]) {
+    let cargo_credentials_withheld = remove
+        .iter()
+        .any(|name| name.eq_ignore_ascii_case("CARGO_REGISTRY_TOKEN"));
+    if tool_name(program) == "cargo" && !cargo_credentials_withheld {
         return;
     }
     let names: Vec<std::ffi::OsString> = std::env::vars_os()

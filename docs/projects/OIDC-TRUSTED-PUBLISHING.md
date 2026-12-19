@@ -18,7 +18,7 @@ A mismatch in owner, repository, workflow file or environment fails, and npm rep
 
 ## Where Callisto stands
 
-- Generated workflows already give `execute` `id-token: write` (for npm provenance), so the permission itself is not new there. Callisto's own release workflow does not: its policy check allows `id-token: write` only on `attest`, a job with no checkout and no run step.
+- Generated workflows already give `execute` `id-token: write` for npm and PyPI workspaces (for npm provenance and trusted publishing), so the permission itself is not new there. Callisto's own release workflow does not: its policy check allows `id-token: write` only on `attest`, a job with no checkout and no run step.
 - Callisto passes the environment through to the tool and never strips `ACTIONS_ID_TOKEN_REQUEST_URL` or `ACTIONS_ID_TOKEN_REQUEST_TOKEN`, so npm can see them. ADR 4 keeps authentication with the ecosystem tool, which fits: Callisto does not need to mint tokens.
 - An unset or empty `NPM_TOKEN` or `PYPI_TOKEN` configures nothing, so npm and twine are left to fall back to OIDC themselves. Twine is installed in generated workflows and runs without credentials in that case.
 - Hosted OIDC success against the real registries is not yet verified; local registries cannot exercise it.
