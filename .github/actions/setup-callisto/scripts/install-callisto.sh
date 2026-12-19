@@ -138,6 +138,16 @@ else
 fi
 
 echo "$CALLISTO_BIN_DIR" >> $GITHUB_PATH
-if [[ -f "$GITHUB_WORKSPACE/.github/callisto-problem-matcher.json" ]]; then
-  echo "::add-matcher::$GITHUB_WORKSPACE/.github/callisto-problem-matcher.json"
+# Resolve the matcher from this action's own `.github/` tree so external repos register it too.
+SCRIPT_DIR="${BASH_SOURCE[0]%/*}"
+MATCHER_PATH=""
+if [[ -f "$SCRIPT_DIR/../../../callisto-problem-matcher.json" ]]; then
+  MATCHER_PATH="$(cd "$SCRIPT_DIR/../../.." && pwd)/callisto-problem-matcher.json"
+elif [[ -n "${GITHUB_ACTION_PATH:-}" && -f "$GITHUB_ACTION_PATH/../../callisto-problem-matcher.json" ]]; then
+  MATCHER_PATH="$(cd "$GITHUB_ACTION_PATH/../.." && pwd)/callisto-problem-matcher.json"
+elif [[ -f "$GITHUB_WORKSPACE/.github/callisto-problem-matcher.json" ]]; then
+  MATCHER_PATH="$GITHUB_WORKSPACE/.github/callisto-problem-matcher.json"
+fi
+if [[ -n "$MATCHER_PATH" ]]; then
+  echo "::add-matcher::$MATCHER_PATH"
 fi

@@ -98,9 +98,9 @@ Every release run records two different revisions:
 
 A recovery is a new run using current orchestration and the merged release PR's full source SHA. It does not rerun historical workflow code or invent a newer version. Callisto's own workflow asks [`callisto release pending`](#finding-releases-that-did-not-finish) for the oldest unfinished release on each main push. It verifies that SHA against the merged managed PR and the current main history before planning. After a release executes, the workflow dispatches the next unfinished one, or refreshes the release PR for newer changesets when none remains.
 
-To retry a failed run for the same source, use "Re-run failed jobs" or dispatch the workflow on main with `release_source_sha=<merged PR merge SHA>`. Matching completed effects are adopted; conflicting or uncertain results stop the run. A receipt is written only after every selected operation succeeds. The merge SHA is available in the PR's merge commit and does not depend on a proposed version tag. Release runs execute one at a time: a push during a release waits, then finds nothing pending. A dispatch with an explicit SHA queued behind a push can be replaced by it, so dispatch it again if it did not start.
+To retry a failed run for the same source on a generated workflow, use "Re-run failed jobs" in GitHub Actions or push another commit to the default branch so `callisto release pending` picks up the oldest unfinished release. On Callisto's own workflow (which also enables `workflow_dispatch`), you can instead dispatch the workflow on `main` with `release_source_sha=<merged PR merge SHA>`. Matching completed effects are adopted; conflicting or uncertain results stop the run. A receipt is written only after every selected operation succeeds. The merge SHA is available in the PR's merge commit and does not depend on a proposed version tag. Release runs execute one at a time: a push during a release waits, then finds nothing pending. A dispatch with an explicit SHA queued behind a push can be replaced by it, so dispatch it again if it did not start.
 
-A failed release is selected again on every main push until it finishes, which also holds back the release PR refresh. To get past one you finished by hand, push its missing tags, or run `callisto release pending --from <newer release sha>`. To abandon one that cannot finish, revert its release payload, including `.callisto/release-decision.json`: a commit that removes the decision withdraws every release before it. Otherwise recover it with a dispatch of its SHA (see [recovering an older release](#recovering-an-older-release)). Finish an older unpublished release before merging a newer release PR: the newer one publishes without any warning that the older version was never tagged.
+A failed release is selected again on every push to the default branch until it finishes, which also holds back the release PR refresh. To get past one you finished by hand, push its missing tags, or run `callisto release pending --from <newer release sha>`. To abandon one that cannot finish, revert its release payload, including `.callisto/release-decision.json`: a commit that removes the decision withdraws every release before it. Otherwise recover it with "Re-run failed jobs" or a new push on generated workflows, or a manual `release_source_sha` dispatch on workflows that expose `workflow_dispatch` (see [recovering an older release](#recovering-an-older-release)). Finish an older unpublished release before merging a newer release PR: the newer one publishes without any warning that the older version was never tagged.
 
 Callisto waits for a published version to appear before it announces anything: up to 6 minutes for npm and PyPI, 2 for Cargo. npm packages are published back to back and waited for together, so a release of many npm packages waits once, not once per package; Cargo and PyPI publishes are waited for as they are published. If the registry is slower it stops with E157; re-run the failed job once the version shows, or set `confirm-timeout` on the registry in `callisto.toml` (see [configuration](config.md#registries)) and keep the job's `timeout-minutes` above the total wait.
 
@@ -114,7 +114,7 @@ callisto --format json release pending      # for a workflow
 callisto release pending --from <sha>       # skip an older release that cannot finish
 ```
 
-Recover each one with the dispatch below, oldest first.
+Recover each one oldest first (with "Re-run failed jobs" or a push to the default branch on generated workflows, or with a `release_source_sha` dispatch on a workflow that defines `workflow_dispatch`).
 
 ## A stale release PR
 
@@ -126,19 +126,21 @@ If a stale release PR whose changesets were already consumed on `main` was merge
 
 Recovering a commit that is no longer a branch tip may require these manual actions:
 
-**E180: the workflow can't push tags.** GitHub rejects a `GITHUB_TOKEN` tag push when the tagged commit's workflows differ from every branch tip. Push every tag of the release yourself (PAT or deploy key), then dispatch the release for that SHA:
+**E180: the workflow can't push tags.** GitHub rejects a `GITHUB_TOKEN` tag push when the tagged commit's workflows differ from every branch tip. Push every tag of the release yourself (PAT or deploy key), then re-run the failed workflow (or dispatch it with `release_source_sha` if your workflow defines `workflow_dispatch`, as Callisto's own does):
 
 ```sh
 SHA=<release-source sha>
 git tag -a "<tag>" -m "Release <tag>" "$SHA"   # each tag of the release
 git push origin "<tag>"
+# Only on workflows that define `workflow_dispatch` (such as Callisto's own):
 gh workflow run callisto-release.yml --ref main -f release_source_sha="$SHA"
 ```
 
-**`ArtifactAssetDiffers`: rebuilt assets don't match.** Rebuilt tarballs aren't byte-identical. Delete the mismatched assets and dispatch again:
+**`ArtifactAssetDiffers`: rebuilt assets don't match.** Rebuilt tarballs aren't byte-identical. Delete the mismatched assets and re-run the failed workflow (or dispatch it again if your workflow defines `workflow_dispatch`):
 
 ```sh
 gh release delete-asset "<release tag>" "<asset>" --yes   # each mismatched asset
+# Only on workflows that define `workflow_dispatch` (such as Callisto's own):
 gh workflow run callisto-release.yml --ref main -f release_source_sha="$SHA"
 ```
 
