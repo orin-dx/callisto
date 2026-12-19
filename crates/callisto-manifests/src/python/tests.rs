@@ -1851,6 +1851,19 @@ fn flit_version_is_read_and_written_in_tool_flit_metadata() {
 
     assert_eq!(manifest.current_version().unwrap().render(), "1.1.0");
     assert!(manifest.document.get("project").is_none());
+    assert!(manifest.is_publishable());
+    assert_eq!(manifest.publish_targets(), vec![PublishTarget::Pypi { index: None }]);
+}
+
+#[test]
+fn write_version_refuses_pep621_dynamic_version_without_static_fallback() {
+    let dir = tempdir().unwrap();
+    let mut manifest = open_pyproject(dir.path(), "[project]\nname = \"dyn-pkg\"\ndynamic = [\"version\"]\n");
+    let new_v = Version::parse("0.2.0", VersionGrammar::Pep440).unwrap();
+    assert!(matches!(
+        manifest.write_version(&new_v),
+        Err(ManifestError::MissingField { .. })
+    ));
 }
 
 #[test]

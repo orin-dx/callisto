@@ -80,6 +80,14 @@ pub fn python_package_name(doc: &toml_edit::DocumentMut) -> Option<&str> {
         })
 }
 
+/// Whether `[project].dynamic` declares `"version"`.
+fn project_has_dynamic_version(doc: &toml_edit::DocumentMut) -> bool {
+    doc.get("project")
+        .and_then(|p| p.get("dynamic"))
+        .and_then(|d| d.as_array())
+        .is_some_and(|arr| arr.iter().any(|item| item.as_str() == Some("version")))
+}
+
 /// The static version string of a parsed `pyproject.toml`: PEP 621 `[project].version`, then Poetry
 /// `[tool.poetry].version`, then Flit `[tool.flit.metadata].version`.
 fn python_version(doc: &toml_edit::DocumentMut) -> Option<&str> {
@@ -442,7 +450,9 @@ impl Manifest for PyprojectToml {
             .and_then(|m| m.as_table_like_mut())
         {
             crate::common::set_scalar_preserving_decor(flit, "version", new_ver);
-        } else if self.document.get("project").is_some_and(|p| !p.is_table_like()) {
+        } else if self.document.get("project").is_some_and(|p| !p.is_table_like())
+            || project_has_dynamic_version(&self.document)
+        {
             return Err(ManifestError::MissingField {
                 path: self.path.clone(),
                 field: "project.version / tool.poetry.version",
@@ -618,22 +628,9 @@ impl Manifest for PyprojectToml {
     }
 
     fn is_publishable(&self) -> bool {
-        // A pyproject.toml without [project].name or [tool.poetry].name is a
-        // workspace root or build-system-only file — not a publishable package.
-        let has_pep621_name = self
-            .document
-            .get("project")
-            .and_then(|p| p.get("name"))
-            .and_then(|n| n.as_str())
-            .is_some();
-        let has_poetry_name = self
-            .document
-            .get("tool")
-            .and_then(|t| t.get("poetry"))
-            .and_then(|p| p.get("name"))
-            .and_then(|n| n.as_str())
-            .is_some();
-        has_pep621_name || has_poetry_name
+        // A pyproject.toml without a package name ([project].name, [tool.poetry].name, or [tool.flit.metadata].module)
+        // is a workspace root or build-system-only file — not a publishable package.
+        python_package_name(&self.document).is_some()
     }
 
     fn publish_targets(&self) -> Vec<PublishTarget> {
