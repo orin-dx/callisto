@@ -731,8 +731,7 @@ fn a_workspace_version_is_read_with_or_without_a_byte_order_mark_and_bad_input_i
     );
 }
 
-/// `CargoToml` has no `publish_targets()` override: the `Manifest` trait default dispatches on
-/// `ecosystem()` (`Ecosystem::Cargo` -> `CratesIo`, or `None` when not publishable).
+/// `CargoToml::publish_targets` maps `package.publish` (`true`, `false`, empty, or named registries) to targets.
 #[test]
 fn publish_targets_uses_trait_default_dispatch_for_cargo() {
     let dir = tempdir().unwrap();
@@ -773,6 +772,94 @@ fn publish_targets_uses_trait_default_dispatch_for_cargo() {
     .unwrap();
     let manifest = CargoToml::open(&decl, &ctx).unwrap();
     assert_eq!(manifest.publish_targets(), vec![callisto_model::PublishTarget::None]);
+}
+
+#[test]
+fn publish_targets_reads_named_registries_and_workspace_inheritance() {
+    use callisto_model::{PublishTarget, RegistryKey};
+
+    let dir = tempdir().unwrap();
+    let open = |rel: &str, body: &str| {
+        let path = dir.path().join(rel);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, body).unwrap();
+        let decl = ManifestDecl::new(rel, ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
+        let ctx = OpenContext {
+            workspace_root: dir.path(),
+            cargo_workspace: None,
+            cargo_roots: Default::default(),
+            npm_workspace: false,
+        };
+        CargoToml::open(&decl, &ctx).unwrap()
+    };
+
+    let named = open(
+        "named/Cargo.toml",
+        "[package]\nname = \"named\"\nversion = \"0.1.0\"\npublish = [\"my-registry\"]\n",
+    );
+    assert!(named.is_publishable());
+    assert_eq!(
+        named.publish_targets(),
+        vec![PublishTarget::CargoRegistry {
+            name: RegistryKey("my-registry".to_owned())
+        }]
+    );
+
+    let multi = open(
+        "multi/Cargo.toml",
+        "[package]\nname = \"multi\"\nversion = \"0.1.0\"\npublish = [\"reg-a\", \"crates-io\", \"reg-b\", \"reg-a\"]\n",
+    );
+    assert_eq!(
+        multi.publish_targets(),
+        vec![
+            PublishTarget::CargoRegistry {
+                name: RegistryKey("reg-a".to_owned())
+            },
+            PublishTarget::CratesIo,
+            PublishTarget::CargoRegistry {
+                name: RegistryKey("reg-b".to_owned())
+            },
+        ]
+    );
+
+    let empty = open(
+        "empty/Cargo.toml",
+        "[package]\nname = \"empty\"\nversion = \"0.1.0\"\npublish = []\n",
+    );
+    assert!(!empty.is_publishable());
+    assert_eq!(empty.publish_targets(), vec![PublishTarget::None]);
+
+    let ws_root = dir.path().join("ws");
+    fs::create_dir_all(ws_root.join("crates/inherited")).unwrap();
+    fs::write(
+        ws_root.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"crates/*\"]\n\n[workspace.package]\npublish = [\"corp-crates\"]\n",
+    )
+    .unwrap();
+    fs::write(
+        ws_root.join("crates/inherited/Cargo.toml"),
+        "[package]\nname = \"inherited\"\nversion = \"0.1.0\"\npublish.workspace = true\n",
+    )
+    .unwrap();
+    let decl = ManifestDecl::new(
+        "crates/inherited/Cargo.toml",
+        ManifestRole::Canonical,
+        ManifestFormat::CargoToml,
+    )
+    .unwrap();
+    let ctx = OpenContext {
+        workspace_root: &ws_root,
+        cargo_workspace: None,
+        cargo_roots: Default::default(),
+        npm_workspace: false,
+    };
+    let inherited = CargoToml::open(&decl, &ctx).unwrap();
+    assert_eq!(
+        inherited.publish_targets(),
+        vec![PublishTarget::CargoRegistry {
+            name: RegistryKey("corp-crates".to_owned())
+        }]
+    );
 }
 
 #[test]

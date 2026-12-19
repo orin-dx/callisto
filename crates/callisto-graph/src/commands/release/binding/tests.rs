@@ -398,3 +398,63 @@ fn non_https_npm_override_is_unsafe_before_host_matching() {
         Err(GraphError::UnsafeRegistryBinding { .. })
     ));
 }
+
+/// A crate with `publish = ["my-reg"]` binds `my-reg` when `[registries.my-reg]` is `kind = "cargo"`, and fails with
+/// E330 when `[registries.my-reg]` is missing or declared for another ecosystem.
+#[test]
+fn cargo_manifest_named_registry_requires_configured_cargo_registry() {
+    let (dir, runner) = super::super::tests::fixture();
+    let manifest = dir.path().join("Cargo.toml");
+    let body = std::fs::read_to_string(&manifest).unwrap();
+    let updated = body.replacen("[package]\n", "[package]\npublish = [\"my-reg\"]\n", 1);
+    assert_ne!(updated, body, "fixture Cargo.toml must have a [package] header");
+    std::fs::write(&manifest, updated).unwrap();
+    let package = PackageId::parse("release-fixture").unwrap();
+    let target = PublishTarget::CargoRegistry {
+        name: RegistryKey("my-reg".to_owned()),
+    };
+
+    // Unconfigured: fails with E330 naming Cargo.toml and package.publish.
+    std::fs::write(dir.path().join("callisto.toml"), "").unwrap();
+    let locator = crate::IgnoreWalkLocator::new(dir.path());
+    let workspace = Workspace::load(dir.path().to_path_buf(), &locator, &runner).unwrap();
+    let loaded = workspace.graph.packages().find(|pkg| pkg.id == package).unwrap();
+    assert_eq!(loaded.publish_to, vec![target.clone()]);
+    let missing = prepared_registry_binding(&workspace, &target, &package).unwrap_err();
+    assert!(
+        matches!(
+            &missing,
+            GraphError::Config(crate::error::ConfigError::InvalidPublishTarget { location, value, .. })
+                if location == "package.publish" && value == "my-reg"
+        ),
+        "{missing:?}"
+    );
+
+    // Wrong ecosystem kind: still fails with E330.
+    std::fs::write(
+        dir.path().join("callisto.toml"),
+        "[registries.my-reg]\nkind = \"npm\"\nurl = \"https://npm.example/\"\n",
+    )
+    .unwrap();
+    let workspace = Workspace::load(dir.path().to_path_buf(), &locator, &runner).unwrap();
+    let wrong_kind = prepared_registry_binding(&workspace, &target, &package).unwrap_err();
+    assert!(
+        matches!(
+            &wrong_kind,
+            GraphError::Config(crate::error::ConfigError::InvalidPublishTarget { location, value, .. })
+                if location == "package.publish" && value == "my-reg"
+        ),
+        "{wrong_kind:?}"
+    );
+
+    // Declared as `kind = "cargo"`: binds cleanly.
+    std::fs::write(
+        dir.path().join("callisto.toml"),
+        "[registries.my-reg]\nkind = \"cargo\"\n",
+    )
+    .unwrap();
+    let workspace = Workspace::load(dir.path().to_path_buf(), &locator, &runner).unwrap();
+    let binding = prepared_registry_binding(&workspace, &target, &package).unwrap();
+    assert_eq!(binding.key.as_str(), "my-reg");
+    assert_eq!(binding.endpoint, None);
+}

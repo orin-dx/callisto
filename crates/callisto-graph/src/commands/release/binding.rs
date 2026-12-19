@@ -218,8 +218,26 @@ pub(crate) fn prepared_registry_binding<R: CommandRunner, D: DependencyResolver>
         .config
         .registries
         .get(&key)
-        .ok_or_else(|| GraphError::ReleaseInvariant {
-            detail: format!("unknown registry `{}`", key.as_str()),
+        .filter(|reg| target.ecosystem().is_none_or(|eco| reg.kind == eco))
+        .ok_or_else(|| {
+            if matches!(target, PublishTarget::CargoRegistry { .. }) {
+                let path = workspace
+                    .graph
+                    .packages()
+                    .find(|pkg| &pkg.id == package)
+                    .and_then(|pkg| pkg.canonical_manifests().find(|m| m.ecosystem() == Ecosystem::Cargo))
+                    .map(|m| m.path.clone())
+                    .unwrap_or_else(|| std::path::PathBuf::from("Cargo.toml"));
+                GraphError::Config(crate::error::ConfigError::InvalidPublishTarget {
+                    path,
+                    location: "package.publish".to_owned(),
+                    value: key.as_str().to_owned(),
+                })
+            } else {
+                GraphError::ReleaseInvariant {
+                    detail: format!("unknown registry `{}`", key.as_str()),
+                }
+            }
         })?;
     let explicit = target.registry_override();
     // An explicit per-package index names both routes, so the registry entry's upload route does not apply.

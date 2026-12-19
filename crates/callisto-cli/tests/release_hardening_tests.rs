@@ -1186,3 +1186,116 @@ fn package_cargo_withholds_named_cargo_registry_tokens() {
         "lowercase named Cargo registry token leaked into cargo package"
     );
 }
+
+/// A crate declaring `publish = ["my-reg"]` in `Cargo.toml` routes observation and publication to `my-reg` without
+/// needing a duplicate `[[package]] publish-to` entry, and never touches crates.io.
+#[test]
+fn cargo_manifest_publish_array_routes_to_named_registry_without_package_override() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path();
+    callisto_fixtures::git::init_repo(repo);
+    git(
+        repo,
+        &["remote", "add", "origin", "https://github.com/example/core-crate.git"],
+    );
+    fs::write(
+        repo.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"crates/core\"]\nresolver = \"2\"\n",
+    )
+    .unwrap();
+    fs::create_dir_all(repo.join("crates/core/src")).unwrap();
+    fs::write(
+        repo.join("crates/core/Cargo.toml"),
+        format!(
+            "[package]\nname = \"core-crate\"\nversion = \"0.1.0\"\nedition = \"2021\"\ndescription = \"t\"\nlicense = \"MIT\"\npublish = [\"{CARGO_REGISTRY}\"]\n"
+        ),
+    )
+    .unwrap();
+    fs::write(repo.join("crates/core/src/lib.rs"), "pub fn core() {}\n").unwrap();
+    fs::create_dir_all(repo.join(".changeset")).unwrap();
+    fs::write(
+        repo.join("callisto.toml"),
+        format!("[registries.{CARGO_REGISTRY}]\nkind = \"cargo\"\n"),
+    )
+    .unwrap();
+    git(repo, &["add", "."]);
+    git(repo, &["commit", "-m", "initial workspace"]);
+    git(repo, &["tag", "-a", "core-crate@0.1.0", "-m", "Release 0.1.0"]);
+
+    let add = callisto(
+        repo,
+        &["add", "--package", "cargo/core-crate:minor", "--summary", "bump"],
+    );
+    assert!(add.status.success(), "{}", stderr(&add));
+    git(repo, &["add", "."]);
+    git(repo, &["commit", "-m", "add changeset"]);
+
+    let version = callisto(
+        repo,
+        &[
+            "version",
+            "--no-refresh-lockfiles",
+            "--emit-decision",
+            ".callisto/release-decision.json",
+        ],
+    );
+    assert!(version.status.success(), "{}", stderr(&version));
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-m", "chore(release): version packages"]);
+    git(repo, &["checkout", "--detach", "HEAD"]);
+    let sha = String::from_utf8(
+        std::process::Command::new("git")
+            .args(["rev-parse", "HEAD"])
+            .current_dir(repo)
+            .output()
+            .unwrap()
+            .stdout,
+    )
+    .unwrap()
+    .trim()
+    .to_owned();
+
+    let e = RigEnv::from_fixture(
+        dir,
+        sha,
+        |root, external, sha| {
+            let intent = external.join("release-intent.json");
+            let planned = callisto(
+                root,
+                &[
+                    "release",
+                    "plan",
+                    "--decision",
+                    ".callisto/release-decision.json",
+                    "--from-release-commit",
+                    sha,
+                    "--out",
+                    intent.to_str().unwrap(),
+                ],
+            );
+            assert!(planned.status.success(), "release plan failed: {}", stderr(&planned));
+            intent
+        },
+        "core-crate@0.2.0",
+    );
+    let out = e.run(&[]);
+    assert!(out.status.success(), "{}", stderr(&out));
+
+    let calls = e.rig.cargo_calls();
+    let registry_flag = format!("--registry {CARGO_REGISTRY}");
+    let publish: Vec<_> = calls.iter().filter(|(_, argv)| argv.starts_with("publish ")).collect();
+    let info: Vec<_> = calls
+        .iter()
+        .filter(|(_, argv)| argv.split_whitespace().any(|word| word == "info"))
+        .collect();
+    assert_eq!(publish.len(), 1, "one publish expected, got {calls:?}");
+    assert!(!info.is_empty(), "the registry must be observed, got {calls:?}");
+    for (_, argv) in publish.iter().chain(info.iter()) {
+        assert!(
+            argv.ends_with(&registry_flag),
+            "`cargo {argv}` must target {CARGO_REGISTRY}"
+        );
+        assert!(!argv.contains("crates-io"), "`cargo {argv}` must not name crates.io");
+    }
+    assert!(e.receipt_path().exists());
+}
