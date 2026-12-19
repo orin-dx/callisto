@@ -1133,3 +1133,56 @@ fn publish_to_must_name_a_cargo_registry() {
         );
     }
 }
+
+/// `release package-cargo` runs build scripts and proc macros, so it withholds named Cargo registry tokens alongside
+/// `CARGO_REGISTRY_TOKEN`.
+#[test]
+fn package_cargo_withholds_named_cargo_registry_tokens() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let e = cargo_registry_env();
+    let bin_dir = e.external.path().join("fake-cargo-bin");
+    let env_dump = e.external.path().join("cargo-package-env.txt");
+    let args_dump = e.external.path().join("cargo-package-args.txt");
+    fs::create_dir_all(&bin_dir).unwrap();
+    let fake_cargo = bin_dir.join("cargo");
+    fs::write(
+        &fake_cargo,
+        format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$*\" > \"{}\"\n/usr/bin/env > \"{}\"\n",
+            args_dump.display(),
+            env_dump.display(),
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&fake_cargo, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let path = format!("{}:{}", bin_dir.display(), std::env::var("PATH").unwrap_or_default());
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_callisto"))
+        .current_dir(e.root())
+        .args(["release", "package-cargo", "--intent"])
+        .arg(&e.intent)
+        .env("PATH", path)
+        .env("CARGO_REGISTRY_TOKEN", "secret-default-token")
+        .env("CARGO_REGISTRIES_MY_REG_TOKEN", "secret-named-token")
+        .env("cargo_registries_other_token", "secret-lower-token")
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", stderr(&out));
+
+    let args = fs::read_to_string(&args_dump).unwrap();
+    assert!(args.starts_with("package --locked"), "unexpected cargo args: {args}");
+    let captured_env = fs::read_to_string(&env_dump).unwrap();
+    assert!(
+        !captured_env.contains("secret-default-token"),
+        "CARGO_REGISTRY_TOKEN leaked into cargo package"
+    );
+    assert!(
+        !captured_env.contains("secret-named-token"),
+        "CARGO_REGISTRIES_MY_REG_TOKEN leaked into cargo package"
+    );
+    assert!(
+        !captured_env.contains("secret-lower-token"),
+        "lowercase named Cargo registry token leaked into cargo package"
+    );
+}

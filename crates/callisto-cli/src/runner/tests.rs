@@ -166,6 +166,18 @@ fn named_cargo_registry_token_reaches_only_cargo_children() {
             output.stdout.contains(TOKEN),
             "Cargo must retain its named registry token"
         );
+        let filtered = runner
+            .run_with_timeout_env_filtered(cargo.to_str().unwrap(), &[], cwd, timeout, &["CARGO_REGISTRY_TOKEN"])
+            .unwrap();
+        assert!(filtered.success());
+        assert!(
+            !filtered.stdout.contains(TOKEN),
+            "Cargo must not inherit a named registry token when CARGO_REGISTRY_TOKEN is withheld"
+        );
+        assert!(
+            !filtered.stdout.contains(LOWER_TOKEN),
+            "Cargo must not inherit a lowercase named registry token when CARGO_REGISTRY_TOKEN is withheld"
+        );
         return;
     }
 
