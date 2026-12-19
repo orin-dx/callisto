@@ -28,9 +28,9 @@
     "api_call_count": 93
   },
   "redaction": {
-    "replacements": 87,
+    "replacements": 88,
     "layers": {
-      "betterleaks": 1,
+      "betterleaks": 2,
       "connection_string": 0,
       "credential_key": 0,
       "credential_value": 1,
