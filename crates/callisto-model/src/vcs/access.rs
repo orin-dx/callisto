@@ -9,6 +9,7 @@ use crate::{
     ApplyPermit, CommandError, CommandOutput, CommandRunner, CommitSha, StagedChangeKindV1, StagedChangeV1, TagName,
 };
 
+use crate::vcs::batch::{parse_batch_blobs, BatchBlob, BatchBlobError};
 use crate::vcs::{check_ignore_arg, GitCommit, GitStdout, LogEntry, Pathspec, TagSignPolicy, VcsError};
 
 /// Every Git read and write callisto performs, each one `git` subprocess
@@ -485,16 +486,41 @@ impl GitAccess<'_> {
             .collect())
     }
 
+    /// The text of `path` (relative to this root) in `rev`'s tree, decoded lossily; fails if absent.
+    pub fn show_at(&self, rev: &str, path: &Path) -> Result<String, VcsError> {
+        let spec = format!("{rev}:./{}", path.display());
+        let args = ["show", &spec];
+        let output = GitStdout::of(
+            self.runner
+                .run_with_timeout("git", &args, &self.root, crate::LOCAL_GIT_TIMEOUT)?,
+        )
+        .map_err(|output| probe_failed(&args, &self.root, &output))?;
+        Ok(output.into_text())
+    }
+
     /// The text of `path` (relative to this root) in `rev`'s tree, decoded lossily; `None` when it is absent.
     pub fn read_at(&self, rev: &str, path: &Path) -> Result<Option<String>, VcsError> {
         if !self.path_exists_at(rev, path)? {
             return Ok(None);
         }
-        let spec = format!("{rev}:./{}", path.display());
-        let args = ["show", &spec];
+        self.show_at(rev, path).map(Some)
+    }
+
+    /// The text of `path` (relative to this root) staged in the index; `None` when it is absent.
+    pub fn read_index(&self, path: &Path) -> Result<Option<String>, VcsError> {
+        self.read_at("", path)
+    }
+
+    /// Direct entry names inside `dir` (relative to this root) in `rev`'s tree; empty when `dir` is absent.
+    pub fn tree_entry_names(&self, rev: &str, dir: &Path) -> Result<Vec<String>, VcsError> {
+        if !self.path_exists_at(rev, dir)? {
+            return Ok(Vec::new());
+        }
+        let spec = format!("{rev}:./{}", dir.display());
+        let args = ["ls-tree", "-z", "--name-only", &spec];
         let output = GitStdout::of(self.runner.run("git", &args, &self.root)?)
             .map_err(|output| probe_failed(&args, &self.root, &output))?;
-        Ok(Some(output.into_text()))
+        Ok(output.fields().map(str::to_owned).collect())
     }
 
     /// Writes `rev`'s tree into the empty directory `dest` through a temporary index, with the committed attributes'
@@ -681,17 +707,6 @@ impl GitAccess<'_> {
         Ok(output.exit_code == Some(0))
     }
 
-    /// Whether `HEAD` currently resolves to a commit.
-    pub fn has_head_commit(&self) -> Result<bool, CommandError> {
-        let output = self.runner.run_with_timeout(
-            "git",
-            &["rev-parse", "--verify", "--quiet", "HEAD"],
-            &self.root,
-            crate::LOCAL_GIT_TIMEOUT,
-        )?;
-        Ok(output.exit_code == Some(0))
-    }
-
     /// Resolves a symbolic ref (such as `HEAD` or `refs/remotes/origin/HEAD`), returning `None` when absent.
     pub fn symbolic_ref(&self, refname: &str) -> Option<String> {
         let output = self
@@ -701,29 +716,115 @@ impl GitAccess<'_> {
         (output.exit_code == Some(0)).then_some(output.stdout)
     }
 
-    /// Runs `git ls-remote <args...>` quietly with the given timeout.
-    pub fn ls_remote(&self, args: &[&str], timeout: Duration) -> Result<CommandOutput, CommandError> {
-        let mut full_args = Vec::with_capacity(args.len() + 1);
-        full_args.push("ls-remote");
-        full_args.extend_from_slice(args);
-        self.runner.run_quiet("git", &full_args, &self.root, timeout)
+    /// The full ref `HEAD` points to on `remote` (e.g. `refs/heads/main`), via `git ls-remote --symref`.
+    pub fn remote_head_ref(&self, remote: &str, timeout: Duration) -> Option<String> {
+        let output = self
+            .runner
+            .run_quiet("git", &["ls-remote", "--symref", remote, "HEAD"], &self.root, timeout)
+            .ok()?;
+        if output.exit_code != Some(0) {
+            return None;
+        }
+        // Output line shape: "ref: refs/heads/<branch>\tHEAD".
+        output.stdout.lines().find_map(|line| {
+            let (target, name) = line.strip_prefix("ref: ")?.split_once('\t')?;
+            (name.trim() == "HEAD").then(|| target.to_owned())
+        })
     }
 
-    /// Runs a local `git` subcommand under [`crate::LOCAL_GIT_TIMEOUT`].
-    pub fn run_local(&self, args: &[&str]) -> Result<CommandOutput, CommandError> {
-        self.runner
-            .run_with_timeout("git", args, &self.root, crate::LOCAL_GIT_TIMEOUT)
+    /// Resolves `refs/tags/<tag>` on `endpoint` to its peeled commit (or tag target commit for lightweight tags).
+    pub fn resolve_remote_tag(
+        &self,
+        endpoint: &str,
+        tag: &str,
+        timeout: Duration,
+    ) -> Result<Option<CommitSha>, CommandError> {
+        let reference = format!("refs/tags/{tag}");
+        let peeled = format!("{reference}^{{}}");
+        let output = self.runner.run_quiet(
+            "git",
+            &["ls-remote", endpoint, &reference, &peeled],
+            &self.root,
+            timeout,
+        )?;
+        if output.exit_code != Some(0) {
+            return Ok(None);
+        }
+        let mut tag_object = None;
+        let mut commit = None;
+        for line in output.stdout.lines() {
+            let Some((sha, found)) = line.split_once('\t') else {
+                continue;
+            };
+            match found.trim() {
+                found if found == peeled => commit = Some(sha.trim().to_owned()),
+                found if found == reference => tag_object = Some(sha.trim().to_owned()),
+                _ => {}
+            }
+        }
+        Ok(commit.or(tag_object).and_then(|sha| CommitSha::parse(&sha).ok()))
     }
 
-    /// Runs `git cat-file --batch` with one requested object per line on stdin.
-    pub fn cat_file_batch_raw(&self, objects: &[String]) -> Result<CommandOutput, CommandError> {
+    /// The first parent commit of `commit`.
+    pub fn parent_commit(&self, commit: &CommitSha) -> Result<CommitSha, VcsError> {
+        let parent_ref = format!("{}^", commit.as_str());
+        let args = ["rev-parse", parent_ref.as_str()];
+        let output = self
+            .runner
+            .run_with_timeout("git", &args, &self.root, crate::LOCAL_GIT_TIMEOUT)?;
+        let output = GitStdout::of(output).map_err(|output| probe_failed(&args, &self.root, &output))?;
+        CommitSha::parse(output.line()).map_err(|error| VcsError::InvalidCommitSha {
+            context: format!("in `git rev-parse {parent_ref}`"),
+            message: error.to_string(),
+        })
+    }
+
+    /// The repository-relative path prefix of `self.root` (empty at the repository toplevel, trailing `/` in a subdir).
+    pub fn relative_prefix(&self) -> Result<String, VcsError> {
+        let args = ["rev-parse", "--show-prefix"];
+        let output = self
+            .runner
+            .run_with_timeout("git", &args, &self.root, crate::LOCAL_GIT_TIMEOUT)?;
+        let output = GitStdout::of(output).map_err(|output| probe_failed(&args, &self.root, &output))?;
+        Ok(output.line().to_owned())
+    }
+
+    /// Repository-top-relative `(status, path)` changes between `from` and `to` (`A`, `M`, or `D`; no renames).
+    pub fn diff_tree_name_status(&self, from: &CommitSha, to: &CommitSha) -> Result<Vec<(String, String)>, VcsError> {
+        let args = [
+            "diff-tree",
+            "--no-commit-id",
+            "--name-status",
+            "-r",
+            "--no-renames",
+            "-z",
+            from.as_str(),
+            to.as_str(),
+        ];
+        let output = self
+            .runner
+            .run_with_timeout("git", &args, &self.root, crate::LOCAL_GIT_TIMEOUT)?;
+        let output = GitStdout::of(output).map_err(|output| probe_failed(&args, &self.root, &output))?;
+        parse_name_status(&output)
+    }
+
+    /// Reads many `<rev>:<path>` blobs in one `git cat-file --batch`, returning each in request order.
+    pub fn read_blobs_batch(&self, objects: &[String]) -> Result<Vec<BatchBlob>, BatchBlobError> {
+        if objects.is_empty() {
+            return Ok(Vec::new());
+        }
         let mut stdin = String::new();
         for object in objects {
             stdin.push_str(object);
             stdin.push('\n');
         }
-        self.runner
-            .run_with_stdin("git", &["cat-file", "--batch"], &self.root, stdin.as_bytes())
+        let output = self
+            .runner
+            .run_with_stdin("git", &["cat-file", "--batch"], &self.root, stdin.as_bytes())?;
+        if !output.success() {
+            return Err(BatchBlobError::NonZeroExit { output });
+        }
+        parse_batch_blobs(&output.stdout, objects)
     }
 
     /// Stages `paths` in the index, matching each path literally. Mutates the index, so it requires an [`ApplyPermit`].
@@ -822,90 +923,6 @@ impl GitAccess<'_> {
                 files: entry.files.into_iter().map(PathBuf::from).collect(),
             })
             .collect())
-    }
-
-    /// `HEAD`'s commit SHA, or `Ok(None)` when the repository has no commits yet.
-    pub fn head_sha_if_born(&self) -> Result<Option<CommitSha>, VcsError> {
-        match self.head_sha() {
-            Ok(head) => Ok(Some(head)),
-            Err(error) => {
-                let output = self
-                    .runner
-                    .run("git", &["rev-parse", "--verify", "--quiet", "HEAD"], &self.root)?;
-                match output.exit_code {
-                    Some(1) => Ok(None),
-                    Some(0) => Err(error),
-                    _ => Err(VcsError::Command(CommandError::Failed {
-                        program: "git".to_string(),
-                        output,
-                    })),
-                }
-            }
-        }
-    }
-
-    /// Whether a Git object spec (such as `<rev>:./<path>` or `:./<path>`) resolves.
-    pub fn object_exists(&self, spec: &str) -> Result<bool, CommandError> {
-        let output = self
-            .runner
-            .run("git", &["rev-parse", "--verify", "--quiet", spec], &self.root)?;
-        match output.exit_code {
-            Some(0) => Ok(true),
-            Some(1) => Ok(false),
-            _ => Err(CommandError::Failed {
-                program: "git".to_string(),
-                output,
-            }),
-        }
-    }
-
-    /// Entry names directly inside the tree named by `spec` (e.g. `<rev>:./<dir>`).
-    pub fn tree_entry_names(&self, spec: &str) -> Result<Vec<String>, CommandError> {
-        let output = self
-            .runner
-            .run("git", &["ls-tree", "-z", "--name-only", spec], &self.root)?;
-        let names = GitStdout::of(output).map_err(|output| CommandError::Failed {
-            program: "git".to_string(),
-            output,
-        })?;
-        Ok(names.fields().map(str::to_owned).collect())
-    }
-
-    /// The text of `spec` (such as `<rev>:./<path>` or `:./<path>`), or `Ok(None)` when absent.
-    pub fn read_object(&self, spec: &str) -> Result<Option<String>, CommandError> {
-        if !self.object_exists(spec)? {
-            return Ok(None);
-        }
-        let output = self.runner.run("git", &["show", spec], &self.root)?;
-        let blob = GitStdout::of(output).map_err(|output| CommandError::Failed {
-            program: "git".to_string(),
-            output,
-        })?;
-        Ok(Some(blob.into_text()))
-    }
-
-    /// Paths relative to `self.root` differing from `since_ref` in the working tree (`cached = false`) or index
-    /// (`cached = true`).
-    pub fn diff_names_relative(&self, since_ref: &str, cached: bool) -> Result<Vec<String>, CommandError> {
-        let args: &[&str] = if cached {
-            &[
-                "diff",
-                "--cached",
-                "--no-renames",
-                "--name-only",
-                "-z",
-                "--relative",
-                since_ref,
-            ]
-        } else {
-            &["diff", "--no-renames", "--name-only", "-z", "--relative", since_ref]
-        };
-        let output = self.runner.run("git", args, &self.root)?;
-        let names = GitStdout::of(output).map_err(|output| CommandError::Failed {
-            program: "git".to_string(),
-            output,
-        })?;
-        Ok(names.fields().map(str::to_owned).collect())
     }
 
     /// Resolves `refname` (tag, branch, or partial/full SHA) to the commit
@@ -1010,16 +1027,26 @@ impl GitAccess<'_> {
     /// Tracked paths, relative to the root and limited to it and to `pathspecs` (empty is everything), whose worktree
     /// contents differ from `since_ref`.
     pub fn paths_differing_from(&self, since_ref: &str, pathspecs: &[PathBuf]) -> Result<Vec<PathBuf>, VcsError> {
+        self.diff_paths(false, since_ref, pathspecs)
+    }
+
+    /// Staged (index) paths, relative to the root and limited to it and to `pathspecs` (empty is everything), differing
+    /// from `since_ref`.
+    pub fn staged_paths_differing_from(
+        &self,
+        since_ref: &str,
+        pathspecs: &[PathBuf],
+    ) -> Result<Vec<PathBuf>, VcsError> {
+        self.diff_paths(true, since_ref, pathspecs)
+    }
+
+    fn diff_paths(&self, cached: bool, since_ref: &str, pathspecs: &[PathBuf]) -> Result<Vec<PathBuf>, VcsError> {
         let pathspecs: Vec<Pathspec> = pathspecs.iter().map(|path| Pathspec::literal(path)).collect();
-        let mut args = vec![
-            "diff",
-            "--no-renames",
-            "--relative",
-            "--name-only",
-            "-z",
-            since_ref,
-            "--",
-        ];
+        let mut args = vec!["diff"];
+        if cached {
+            args.push("--cached");
+        }
+        args.extend(["--no-renames", "--relative", "--name-only", "-z", since_ref, "--"]);
         args.extend(pathspecs.iter().map(Pathspec::as_str));
         self.name_only(&args)
     }
@@ -1151,6 +1178,22 @@ impl GitAccess<'_> {
             ))),
         }
     }
+}
+
+/// Reads `--name-status -z` output: NUL-terminated status (`A`, `M`, or `D`) and unquoted path fields.
+fn parse_name_status(output: &GitStdout) -> Result<Vec<(String, String)>, VcsError> {
+    let mut fields = output.fields();
+    let mut changed = Vec::new();
+    while let Some(status) = fields.next().filter(|status| !status.is_empty()) {
+        let path = fields.next().unwrap_or_default();
+        if !matches!(status, "A" | "M" | "D") || path.is_empty() {
+            return Err(VcsError::MalformedDiffOutput {
+                detail: format!("name-status reported an unexpected status/path: `{status}` `{path}`"),
+            });
+        }
+        changed.push((status.to_string(), path.to_string()));
+    }
+    Ok(changed)
 }
 
 /// Reads one `%H%n%B` commit header, splitting the raw message on its first blank line into `summary`/`body`.

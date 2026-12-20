@@ -4,10 +4,12 @@ use crate::{CommandError, CommitRecord, CommitWalkError, CommitWalker};
 use thiserror::Error;
 
 pub mod access;
+pub mod batch;
 mod boundary;
 pub mod checkpoint;
 
 pub use access::{FirstParentAddition, FirstParentTouches, GitAccess};
+pub use batch::{BatchBlob, BatchBlobError};
 pub use boundary::{check_ignore_arg, GitStdout, LogEntry, Pathspec};
 pub use checkpoint::{Checkpoint, CheckpointFacts, VERSION_CHECKPOINT};
 

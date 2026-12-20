@@ -1102,3 +1102,86 @@ fn commit_adding_ignores_show_root_config() {
     real_git(&root, &["config", "log.showRoot", "false"]);
     assert_eq!(git.commit_adding(Path::new("a.txt")).unwrap(), expected);
 }
+
+#[test]
+fn parse_name_status_accepts_only_unambiguous_statuses() {
+    assert_eq!(
+        parse_name_status(&stdout("M\0Cargo.toml\0D\0.changeset/release.md\0A\0p\u{fc}ber/a\tb\0")).unwrap(),
+        vec![
+            ("M".to_string(), "Cargo.toml".to_string()),
+            ("D".to_string(), ".changeset/release.md".to_string()),
+            ("A".to_string(), "p\u{fc}ber/a\tb".to_string()),
+        ]
+    );
+    assert!(matches!(
+        parse_name_status(&stdout("R100\0old\0new\0")),
+        Err(VcsError::MalformedDiffOutput { .. })
+    ));
+    assert!(matches!(
+        parse_name_status(&stdout("M\0")),
+        Err(VcsError::MalformedDiffOutput { .. })
+    ));
+}
+
+#[test]
+fn parent_commit_diff_tree_and_relative_prefix_work_against_real_git() {
+    let (_dir, root) = merge_history();
+    let git = GitAccess::new(&root, &RealGit);
+    let head = git.head_sha().unwrap();
+    let parent = git.parent_commit(&head).unwrap();
+    assert_ne!(head, parent);
+    assert_eq!(git.relative_prefix().unwrap(), "");
+
+    let diff = git.diff_tree_name_status(&parent, &head).unwrap();
+    assert_eq!(diff, vec![("A".to_string(), "b.txt".to_string())]);
+}
+
+#[test]
+fn remote_head_ref_and_resolve_remote_tag_parse_ls_remote_output() {
+    let tag_sha = "1".repeat(40);
+    let commit_sha = "2".repeat(40);
+    let commit_sha_resp = commit_sha.clone();
+    let runner = FakeRunner {
+        calls: Mutex::new(Vec::new()),
+        response: Box::new(move |args| match args {
+            ["ls-remote", "--symref", "origin", "HEAD"] => {
+                Ok(ok(format!("ref: refs/heads/main\tHEAD\n{commit_sha_resp}\tHEAD\n")))
+            }
+            ["ls-remote", "https://example.invalid/repo.git", "refs/tags/v1.0.0", "refs/tags/v1.0.0^{}"] => Ok(ok(
+                format!("{tag_sha}\trefs/tags/v1.0.0\n{commit_sha_resp}\trefs/tags/v1.0.0^{{}}\n"),
+            )),
+            other => panic!("unexpected args: {other:?}"),
+        }),
+    };
+    let git = GitAccess::new(PathBuf::from("."), &runner);
+    assert_eq!(
+        git.remote_head_ref("origin", Duration::from_secs(5)).as_deref(),
+        Some("refs/heads/main")
+    );
+    let resolved = git
+        .resolve_remote_tag("https://example.invalid/repo.git", "v1.0.0", Duration::from_secs(5))
+        .unwrap()
+        .unwrap();
+    assert_eq!(resolved.as_str(), commit_sha);
+}
+
+#[test]
+fn read_index_tree_entry_names_and_staged_paths_work_against_real_git() {
+    let (_dir, root) = merge_history();
+    let git = GitAccess::new(&root, &RealGit);
+    assert_eq!(
+        git.tree_entry_names("HEAD", Path::new("missing")).unwrap(),
+        Vec::<String>::new()
+    );
+    let entries = git.tree_entry_names("HEAD", Path::new(".")).unwrap();
+    assert!(entries.contains(&"a.txt".to_string()), "{entries:?}");
+    assert!(entries.contains(&"b.txt".to_string()), "{entries:?}");
+
+    std::fs::write(root.join("a.txt"), "staged\n").unwrap();
+    git.stage_paths(&[Path::new("a.txt")], &permit()).unwrap();
+    assert_eq!(git.read_index(Path::new("a.txt")).unwrap().as_deref(), Some("staged\n"));
+    assert_eq!(
+        git.staged_paths_differing_from("HEAD", &[]).unwrap(),
+        vec![PathBuf::from("a.txt")]
+    );
+}

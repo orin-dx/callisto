@@ -527,7 +527,7 @@ pub fn resume_input_changes<R: CommandRunner, D: DependencyResolver>(
 
 /// Refuses when a canonical manifest version differs from `HEAD` while release inputs remain or the change is staged.
 pub fn check_partial_run<R: CommandRunner, D: DependencyResolver>(ws: &Workspace<'_, R, D>) -> Result<(), GraphError> {
-    let Some(head) = ws.git_access().head_sha_if_born()? else {
+    let Some(head) = ws.git_access().resolve_commit("HEAD")? else {
         return Ok(());
     };
     let head = head.as_str();
@@ -683,14 +683,6 @@ fn canonical_manifest_staged_paths<R: CommandRunner, D: DependencyResolver>(
     Ok(paths.into_iter().filter(|path| changed.staged.contains(path)).collect())
 }
 
-/// Whether `<rev>:<path>` names an object; `--quiet` keeps a missing path from printing to stderr.
-fn head_object_exists<R: CommandRunner, D: DependencyResolver>(
-    ws: &Workspace<'_, R, D>,
-    spec: &str,
-) -> Result<bool, GraphError> {
-    ws.git_access().object_exists(spec).map_err(GraphError::Command)
-}
-
 /// True when `HEAD`'s tree still has an unconsumed changeset file, read from the commit, not the working tree.
 fn head_has_pending_changeset<R: CommandRunner, D: DependencyResolver>(
     ws: &Workspace<'_, R, D>,
@@ -706,12 +698,7 @@ fn head_dir_has_changeset<R: CommandRunner, D: DependencyResolver>(
     dir: &std::path::Path,
 ) -> Result<bool, GraphError> {
     let dir = super::release_decision::normalized_git_path(dir)?;
-    let spec = super::release_decision::object_at(head, &dir);
-    if !head_object_exists(ws, &spec)? {
-        // The changesets directory didn't exist at HEAD (e.g. the first `version` run); nothing left pending.
-        return Ok(false);
-    }
-    let names = ws.git_access().tree_entry_names(&spec).map_err(GraphError::Command)?;
+    let names = ws.git_access().tree_entry_names(head, std::path::Path::new(&dir))?;
     Ok(names.iter().any(|name| name.ends_with(".md") && name != "README.md"))
 }
 
@@ -720,16 +707,14 @@ fn manifest_blob_at<R: CommandRunner, D: DependencyResolver>(
     head: &str,
     path: &str,
 ) -> Result<Option<String>, GraphError> {
-    let spec = super::release_decision::object_at(head, path);
-    ws.git_access().read_object(&spec).map_err(GraphError::Command)
+    Ok(ws.git_access().read_at(head, std::path::Path::new(path))?)
 }
 
 fn manifest_blob_in_index<R: CommandRunner, D: DependencyResolver>(
     ws: &Workspace<'_, R, D>,
     path: &str,
 ) -> Result<Option<String>, GraphError> {
-    let spec = format!(":./{path}");
-    ws.git_access().read_object(&spec).map_err(GraphError::Command)
+    Ok(ws.git_access().read_index(std::path::Path::new(path))?)
 }
 
 /// The paths that differ from `HEAD` in the working tree or the index, and those that differ in the index alone.
@@ -745,14 +730,14 @@ impl SourceChanges {
     ) -> Result<Self, GraphError> {
         let git = ws.git_access();
         let mut changed: BTreeSet<String> = git
-            .diff_names_relative(head, false)
-            .map_err(GraphError::Command)?
+            .paths_differing_from(head, &[])?
             .into_iter()
+            .map(|path| path.to_string_lossy().into_owned())
             .collect();
         let staged: BTreeSet<String> = git
-            .diff_names_relative(head, true)
-            .map_err(GraphError::Command)?
+            .staged_paths_differing_from(head, &[])?
             .into_iter()
+            .map(|path| path.to_string_lossy().into_owned())
             .collect();
         changed.extend(staged.iter().cloned());
         Ok(SourceChanges { changed, staged })
