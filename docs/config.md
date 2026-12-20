@@ -116,7 +116,7 @@ kind = "npm"
 url = "https://npm.internal.example.com"
 ```
 
-A private Cargo registry is named in `publish-to`, and its URL is defined in `.cargo/config.toml` under `[registries.internal-crates]`:
+A private Cargo registry is declared under `[registries]` in `callisto.toml` and its URL is defined in `.cargo/config.toml` under `[registries.internal-crates]`. A crate targets it either through `publish = ["internal-crates"]` in `Cargo.toml` or through `publish-to` in `[[package]]`:
 ```toml
 [registries.internal-crates]
 kind = "cargo"

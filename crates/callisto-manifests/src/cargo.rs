@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use callisto_model::{
     workspace_relative, ApplyPermit, DepKind, DepLocator, DepSpec, DependencyEntry, Ecosystem, ManifestDecl,
-    ManifestError, ManifestFormat, ManifestRole, Version, VersionGrammar, VersionReq,
+    ManifestError, ManifestFormat, ManifestRole, PublishTarget, RegistryKey, Version, VersionGrammar, VersionReq,
 };
 
 use crate::{Manifest, OpenContext};
@@ -50,12 +50,17 @@ impl CargoToml {
             .and_then(|w| w.as_bool())
             == Some(true);
 
+        let inherited_publish = doc
+            .get("package")
+            .and_then(|p| p.get("publish"))
+            .is_some_and(is_inherited_item);
+
         let inherits_dependencies = dependency_locations(&doc).into_iter().any(|(section, _, target)| {
             dependency_table(&doc, section, target.as_deref())
                 .is_some_and(|table| table.iter().any(|(_, item)| is_inherited_item(item)))
         });
 
-        let inheritance = if inherited_version || inherits_dependencies {
+        let inheritance = if inherited_version || inherited_publish || inherits_dependencies {
             Some(ctx.cargo_inheritance(&rel_path, &doc)?)
         } else {
             None
@@ -429,27 +434,26 @@ impl Manifest for CargoToml {
     }
 
     fn is_publishable(&self) -> bool {
-        let p = match self.document.get("package") {
-            Some(p) => p,
-            None => return false,
-        };
-        if let Some(pub_val) = p.get("publish") {
-            if let Some(b) = pub_val.as_bool() {
-                return b;
-            }
-            if let Some(arr) = pub_val.as_array() {
-                return !arr.is_empty();
-            }
-        }
-        true
+        self.publish_targets()
+            .iter()
+            .any(|target| !matches!(target, PublishTarget::None))
     }
 
-    fn publish_targets(&self) -> Vec<callisto_model::PublishTarget> {
-        if self.is_publishable() {
-            vec![callisto_model::PublishTarget::CratesIo]
-        } else {
-            vec![callisto_model::PublishTarget::None]
+    fn publish_targets(&self) -> Vec<PublishTarget> {
+        let Some(pkg) = self.document.get("package") else {
+            return vec![PublishTarget::None];
+        };
+        let Some(pub_val) = pkg.get("publish") else {
+            return vec![PublishTarget::CratesIo];
+        };
+        if is_inherited_item(pub_val) {
+            return self
+                .inheritance
+                .as_ref()
+                .and_then(|inh| inh.publish.clone())
+                .unwrap_or_else(|| vec![PublishTarget::CratesIo]);
         }
+        parse_cargo_publish_item(pub_val).unwrap_or_else(|| vec![PublishTarget::CratesIo])
     }
 
     fn role(&self) -> ManifestRole {
@@ -917,10 +921,41 @@ fn render_at_precision(target: &Version, original_clause: &str) -> String {
     }
 }
 
+/// Parses a Cargo `publish` field (`true`, `false`, or an array of registry names) into publish targets.
+fn parse_cargo_publish_item(item: &toml_edit::Item) -> Option<Vec<PublishTarget>> {
+    if let Some(allowed) = item.as_bool() {
+        return Some(if allowed {
+            vec![PublishTarget::CratesIo]
+        } else {
+            vec![PublishTarget::None]
+        });
+    }
+    let arr = item.as_array()?;
+    let mut targets = Vec::new();
+    for name in arr.iter().filter_map(|v| v.as_str()).filter(|s| !s.is_empty()) {
+        let target = if name == RegistryKey::CRATES_IO {
+            PublishTarget::CratesIo
+        } else {
+            PublishTarget::CargoRegistry {
+                name: RegistryKey(name.to_owned()),
+            }
+        };
+        if !targets.contains(&target) {
+            targets.push(target);
+        }
+    }
+    Some(if targets.is_empty() {
+        vec![PublishTarget::None]
+    } else {
+        targets
+    })
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct WorkspaceInheritance {
     pub root_manifest: PathBuf,
     pub version: Option<Version>,
+    pub publish: Option<Vec<PublishTarget>>,
     pub dependencies: BTreeMap<String, DependencyEntry>,
 }
 
@@ -981,6 +1016,12 @@ impl WorkspaceCargoResolver {
 
     pub fn inheritance(&self) -> Result<WorkspaceInheritance, ManifestError> {
         let version = workspace_package_version(&self.document, &self.root_path)?;
+        let publish = self
+            .document
+            .get("workspace")
+            .and_then(|w| w.get("package"))
+            .and_then(|p| p.get("publish"))
+            .and_then(parse_cargo_publish_item);
 
         let mut dependencies = BTreeMap::new();
         if let Some(table) = self
@@ -1009,6 +1050,7 @@ impl WorkspaceCargoResolver {
         Ok(WorkspaceInheritance {
             root_manifest: self.root_path.clone(),
             version,
+            publish,
             dependencies,
         })
     }
