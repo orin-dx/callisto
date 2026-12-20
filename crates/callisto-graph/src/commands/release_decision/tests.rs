@@ -1,15 +1,6 @@
-use callisto_model::{CommandOutput, Ecosystem, Version};
+use callisto_model::{Ecosystem, Version};
 
 use super::*;
-
-fn stdout(text: &str) -> GitStdout {
-    GitStdout::of(CommandOutput {
-        exit_code: Some(0),
-        stdout: text.to_owned(),
-        stderr: String::new(),
-    })
-    .unwrap()
-}
 
 #[test]
 fn decision_is_canonical_and_ecosystem_qualified() {
@@ -33,25 +24,6 @@ fn decision_is_canonical_and_ecosystem_qualified() {
 }
 
 #[test]
-fn release_commit_delta_parser_accepts_only_unambiguous_path_statuses() {
-    let args = ["diff-tree", "--name-status"];
-    assert_eq!(
-        parse_name_status(
-            &stdout("M\0Cargo.toml\0D\0.changeset/release.md\0A\0p\u{fc}ber/a\tb\0"),
-            &args
-        )
-        .unwrap(),
-        vec![
-            ("M".to_string(), "Cargo.toml".to_string()),
-            ("D".to_string(), ".changeset/release.md".to_string()),
-            ("A".to_string(), "p\u{fc}ber/a\tb".to_string()),
-        ]
-    );
-    assert!(parse_name_status(&stdout("R100\0old\0new\0"), &args).is_err());
-    assert!(parse_name_status(&stdout("M\0"), &args).is_err());
-}
-
-#[test]
 fn changeset_path_matches_only_direct_child_and_v3_archive_markdown_files() {
     assert!(is_changeset_path(".changeset/release.md", ".changeset"));
     assert!(is_changeset_path(".changeset/pre/release.md", ".changeset"));
@@ -67,22 +39,6 @@ fn root_changeset_dir_matches_only_root_level_markdown_files() {
     assert!(!is_changeset_path("README.md", ""));
     assert!(!is_changeset_path("docs/notes.md", ""));
     assert!(!is_changeset_path("nested/release.md", ""));
-}
-
-/// Both malformed name-status lines surface as `GraphError::ReleaseCommand` (E164) with a
-/// `CommandFailure::MalformedOutput` cause naming the real `git` program and args.
-#[test]
-fn release_commit_delta_parser_reports_malformed_output_not_stale_intent() {
-    let args = ["diff-tree", "--name-status"];
-    let err = parse_name_status(&stdout("R100\0old\0new\0"), &args).unwrap_err();
-    match err {
-        GraphError::ReleaseCommand {
-            program,
-            failure: CommandFailure::MalformedOutput { .. },
-            ..
-        } => assert_eq!(program, "git"),
-        other => panic!("expected ReleaseCommand{{failure: MalformedOutput}}, got {other:?}"),
-    }
 }
 
 struct FixedBlobRunner(&'static str);
@@ -125,7 +81,7 @@ fn manifest_version_at<R: CommandRunner>(
     path: &str,
     ecosystem: Ecosystem,
 ) -> Result<Version, GraphError> {
-    let source = git_file(runner, root, commit, path)?;
+    let source = GitAccess::new(root, runner).show_at(commit, std::path::Path::new(path))?;
     parse_manifest_version(&source, path, ecosystem)
 }
 

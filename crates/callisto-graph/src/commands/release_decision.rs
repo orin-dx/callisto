@@ -3,7 +3,7 @@
 //! It records the exact package/version authority that later intent construction consumes, without
 //! exposing a mutation route.
 
-use callisto_model::vcs::{GitAccess, GitStdout};
+use callisto_model::vcs::GitAccess;
 use callisto_model::{
     BumpReason, CommandRunner, CommitSha, Ecosystem, Package, ReleaseDecisionEntry, ReleaseDecisionV1,
     ReleaseInclusionReason, ReleasePackageId, Version,
@@ -407,7 +407,7 @@ pub fn derive_release_commit_decision<R: CommandRunner, D: DependencyResolver>(
     require_version_commit_shape(workspace, release_commit, &changed, &decision_path_str)?;
     let decision = read_committed_decision(workspace, release_commit, decision_path, &decision_path_str)?;
     require_recorded_changesets_consumed(workspace, release_commit, &changed, &decision)?;
-    require_manifests_match_decision(workspace, release_commit, &parent, &changed, &decision)?;
+    require_manifests_match_decision(workspace, release_commit, parent.as_str(), &changed, &decision)?;
     Ok(decision)
 }
 
@@ -416,45 +416,24 @@ pub fn derive_release_commit_decision<R: CommandRunner, D: DependencyResolver>(
 fn commit_delta<R: CommandRunner, D: DependencyResolver>(
     workspace: &Workspace<'_, R, D>,
     release_commit: &CommitSha,
-) -> Result<(String, Vec<(String, String)>), GraphError> {
-    let head_args = ["rev-parse", "HEAD"];
-    let head = git_stdout(workspace.runner, &workspace.root, &head_args)?;
-    let head = CommitSha::parse(head.line())
-        .map_err(|source| command_malformed_output("git", &head_args, source.to_string()))?;
+) -> Result<(CommitSha, Vec<(String, String)>), GraphError> {
+    let git = workspace.git_access();
+    let head = git.head_sha()?;
     if &head != release_commit {
         return Err(GraphError::ReleaseCommitVerificationFailed {
             commit: release_commit.clone(),
             reason: CommitVerificationFailure::HeadMismatch,
         });
     }
-
-    let parent_ref = format!("{}^", release_commit.as_str());
-    let parent_args = ["rev-parse", parent_ref.as_str()];
-    let parent = git_stdout(workspace.runner, &workspace.root, &parent_args)?
-        .line()
-        .to_owned();
-    CommitSha::parse(&parent).map_err(|source| command_malformed_output("git", &parent_args, source.to_string()))?;
-
-    let diff_tree_args = [
-        "diff-tree",
-        "--no-commit-id",
-        "--name-status",
-        "-r",
-        "--no-renames",
-        "-z",
-        parent.as_str(),
-        release_commit.as_str(),
-    ];
-    let changed = git_stdout(workspace.runner, &workspace.root, &diff_tree_args)?;
-    let mut changed = parse_name_status(&changed, &diff_tree_args)?;
+    let parent = git.parent_commit(release_commit)?;
+    let mut changed = git.diff_tree_name_status(&parent, release_commit)?;
 
     // `diff-tree` paths are repository-top-relative. Rewrite them workspace-relative; an edit outside the workspace
     // becomes `../..` so it never matches a workspace path and is still refused as unexpected.
-    let prefix = git_stdout(workspace.runner, &workspace.root, &["rev-parse", "--show-prefix"])?;
-    let prefix = prefix.line();
+    let prefix = git.relative_prefix()?;
     let up = "../".repeat(prefix.matches('/').count());
     for (_, path) in &mut changed {
-        *path = match path.strip_prefix(prefix) {
+        *path = match path.strip_prefix(&prefix) {
             Some(inside) => inside.to_owned(),
             None => format!("{up}{path}"),
         };
@@ -537,12 +516,9 @@ fn read_committed_decision<R: CommandRunner, D: DependencyResolver>(
     decision_path: &std::path::Path,
     decision_path_str: &str,
 ) -> Result<ReleaseDecisionV1, GraphError> {
-    let decision_source = git_file(
-        workspace.runner,
-        &workspace.root,
-        release_commit.as_str(),
-        decision_path_str,
-    )?;
+    let decision_source = workspace
+        .git_access()
+        .show_at(release_commit.as_str(), std::path::Path::new(decision_path_str))?;
     serde_json::from_str(&decision_source).map_err(|error| GraphError::ReleaseDecisionDecode {
         path: decision_path.to_path_buf(),
         message: error.to_string(),
@@ -747,39 +723,6 @@ pub(super) fn command_malformed_output(program: &str, args: &[&str], detail: imp
         args: args.iter().map(|s| s.to_string()).collect(),
         failure: CommandFailure::MalformedOutput { detail: detail.into() },
     }
-}
-
-fn git_stdout<R: CommandRunner>(runner: &R, root: &std::path::Path, args: &[&str]) -> Result<GitStdout, GraphError> {
-    let output = GitAccess::new(root, runner).run_local(args)?;
-    GitStdout::of(output).map_err(|output| command_non_zero_exit("git", args, &output))
-}
-
-/// Reads `--name-status -z` output: NUL-terminated status and path fields, the path unquoted.
-fn parse_name_status(output: &GitStdout, args: &[&str]) -> Result<Vec<(String, String)>, GraphError> {
-    let mut fields = output.fields();
-    let mut changed = Vec::new();
-    while let Some(status) = fields.next().filter(|status| !status.is_empty()) {
-        let path = fields.next().unwrap_or_default();
-        if !matches!(status, "A" | "M" | "D") || path.is_empty() {
-            return Err(command_malformed_output(
-                "git",
-                args,
-                format!("name-status reported an unexpected status/path: `{status}` `{path}`"),
-            ));
-        }
-        changed.push((status.to_string(), path.to_string()));
-    }
-    Ok(changed)
-}
-
-fn git_file<R: CommandRunner>(
-    runner: &R,
-    root: &std::path::Path,
-    commit: &str,
-    path: &str,
-) -> Result<String, GraphError> {
-    let object = object_at(commit, path);
-    git_stdout(runner, root, &["show", &object]).map(GitStdout::into_text)
 }
 
 /// `rev:./path`: git resolves a bare `rev:path` from the repository top, not the workspace directory.
