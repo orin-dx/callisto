@@ -163,7 +163,6 @@ pub trait Manifest: Send + Sync {
         kind: callisto_model::DepKind,
         at: &callisto_model::DepLocator,
         new: DepSpec,
-        permit: &ApplyPermit,
     ) -> Result<(), ManifestError>;
     fn is_publishable(&self) -> bool;
     fn publish_targets(&self) -> Vec<callisto_model::PublishTarget>;

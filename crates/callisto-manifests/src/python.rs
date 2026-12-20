@@ -560,7 +560,6 @@ impl Manifest for PyprojectToml {
         kind: DepKind,
         at: &DepLocator,
         new: DepSpec,
-        _permit: &ApplyPermit,
     ) -> Result<(), ManifestError> {
         let new_spec_str = match new {
             DepSpec::Range(req, _) => req.render().to_string(),

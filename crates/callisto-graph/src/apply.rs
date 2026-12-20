@@ -453,7 +453,7 @@ fn apply_write_step(
                 mutated = write_version_guarded(handle.as_mut(), path, &bump.from, target_version)?;
             }
             for rewrite_idx in &group.rewrite_indices {
-                rewrite_dependency(handle.as_mut(), &plan.rewrites[*rewrite_idx], permit)?;
+                rewrite_dependency(handle.as_mut(), &plan.rewrites[*rewrite_idx])?;
                 mutated = true;
             }
             if mutated {
@@ -493,7 +493,7 @@ fn apply_write_step(
         }
         WriteStep::MixedManifestRewrite { path, rewrite } => {
             let mut handle = open_canonical(path, ctx)?;
-            rewrite_dependency(handle.as_mut(), rewrite, permit)?;
+            rewrite_dependency(handle.as_mut(), rewrite)?;
             handle.persist(permit)?;
             Ok((*path).clone())
         }
@@ -549,17 +549,12 @@ fn write_version_guarded(
     Ok(true)
 }
 
-fn rewrite_dependency(
-    handle: &mut dyn Manifest,
-    rewrite: &SpecRewrite,
-    permit: &ApplyPermit,
-) -> Result<(), GraphError> {
+fn rewrite_dependency(handle: &mut dyn Manifest, rewrite: &SpecRewrite) -> Result<(), GraphError> {
     handle.update_dependency_spec(
         &rewrite.key.name,
         rewrite.key.kind.unwrap_or(DepKind::Runtime),
         &rewrite.key.locator,
         rewrite.to.clone(),
-        permit,
     )?;
     Ok(())
 }
