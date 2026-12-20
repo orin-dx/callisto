@@ -1,0 +1,100 @@
+{
+  "cli_version": "0.14.2-nightly.202612170614.f54ca9c53",
+  "checkpoint_id": "01MA8JKGJ64NE5HKF56VH738XM",
+  "session_id": "7201d860-5cbf-4e1f-b2f7-802c063a6ec5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-20T01:56:15.90521Z",
+  "branch": "wp-git-access-simplify",
+  "checkpoints_count": 4,
+  "save_step_count": 11,
+  "files_touched": [],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "fedab40053d9",
+  "checkpoint_transcript_start": 722,
+  "transcript_lines_at_start": 722,
+  "token_usage": {
+    "input_tokens": 516585,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 22653939,
+    "output_tokens": 58855,
+    "api_call_count": 80
+  },
+  "session_token_usage": {
+    "input_tokens": 2611217,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 84393149,
+    "output_tokens": 241338,
+    "api_call_count": 323
+  },
+  "redaction": {
+    "replacements": 100,
+    "layers": {
+      "betterleaks": 13,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 5,
+      "entropy": 85,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 22
+  },
+  "summary": {
+    "intent": "Land Trail #550 work (manifest pure writes, git access boundary) and respond to review feedback that fixes were spot patches rather than systemic: rework the git access boundary to a single minimal typed API and split remaining work with another agent (Claude) to avoid overlap.",
+    "outcome": "Dropped the paused wp-locate-and-contract-guards worktree and cleaned up merged worktrees. Created wp-git-access-simplify off origin/main, removed duplicate GitAccess methods and raw run_local/ls_remote pass-throughs, moved cat-file --batch framing into callisto-model::vcs::batch, added GitAccess::show_at, and fixed a GIT_CEILING_DIRECTORIES subdir test. fmt, pre-push and doc-check passed; the final just test run was still pending, so nothing is committed, pushed or linked to the trail yet.",
+    "learnings": {
+      "repo": [
+        "AGENTS.md defines an invariant ladder: fix the shared source of an invariant (type, trait, policy enum, shared action or template) before patching the call site where the symptom appeared.",
+        "AGENTS.md asks for one changeset per user-facing topic.",
+        "Credential policy for Cargo registries lives in four hand-maintained lists (two in runner.rs, one in callisto-graph registry.rs, one in callisto-model registry.rs) plus a string check on CARGO_REGISTRY_TOKEN from #719; the intended fix is one typed CredentialPolicy in callisto-model.",
+        "The validation gate is `just fmt && just pre-push && just doc-check`, followed by `just test`; CI also runs Linux, lint, MSRV, real-tools and macOS checks.",
+        "GitAccess had per-caller duplicate methods (object_exists vs path_exists_at, read_object vs read_at, diff_names_relative vs paths_differing_from, has_head_commit vs resolve_commit); one canonical minimal API is the goal.",
+        "Patching a single site like ignore_walk.rs:163 leaves PackageId::Bare(String) constructible unvalidated elsewhere; the fix belongs at the type level.",
+        "Replacing provider_flag_contract_tests.rs's source scan with only registry_argv would drop flag coverage for release/provider/*.rs (gh, git, cargo info, npm view).",
+        "docs/stability.md puts hidden workflow-only commands outside the 1.0 promise, so their error codes are not frozen."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-model/src/vcs/batch.rs",
+          "finding": "cat-file --batch framing now lives in callisto-model::vcs::batch rather than being duplicated in callers (exact line range not given in transcript)."
+        },
+        {
+          "path": "ignore_walk.rs",
+          "line": 163,
+          "end_line": 163,
+          "finding": "Patching this line alone would be a spot fix; PackageId::Bare(String) remains constructible unvalidated elsewhere."
+        }
+      ],
+      "workflow": [
+        "Branch and audit from freshly fetched origin/main, not local main; agy's audit used a main 111 commits behind, making about a quarter of its claims stale.",
+        "Review other agents' PRs for overlap and verify their claims against current main before acting.",
+        "Split work between agents by file area (.github/actions/, runner.rs) to avoid collisions.",
+        "Real-tool tests, for example cargo package against an auth-required local registry, are needed to settle behavior that can't be proven by reading code.",
+        "Group related PRs under one semantic Entire trail.",
+        "The user prefers a prompt, agentic workflow without ceremony or bureaucracy."
+      ]
+    },
+    "friction": [
+      "The user's first feedback message was truncated after 'From Claude:', so the assistant had to ask for the content.",
+      "Full `just test` runs are slow and needed repeated waiting, with a failing test requiring a re-run with failure output.",
+      "The extra rev-parse process in read_committed_decision and a GIT_CEILING_DIRECTORIES subdir test failed and needed fixes.",
+      "Earlier work on #725 and the locate-and-contract-guards branch repeated the spot-patch anti-pattern, requiring rework or abandonment."
+    ],
+    "open_items": [
+      "Finish `just test` on wp-git-access-simplify, then commit, sign, push, and link it to Trail #550.",
+      "Typed CredentialPolicy unification in callisto-model, deferred until the #719 private-registry real-tool test settles whether cargo package needs read tokens.",
+      "Real-tool test of #719 against an auth-required private registry, with rollback of the rule if packaging breaks (assigned to Claude).",
+      "#720 cleanup: callisto-validate should reuse setup-callisto inputs and pin the version, collapse the problem-matcher lookup to one path, and split the bundled changeset (assigned to Claude).",
+      "Merge the duplicate error codes E178 and E234.",
+      "Revisit PackageId construction (make unvalidated ids unrepresentable) and provider argv contracts at the shared type level, replacing the dropped wp-locate-and-contract-guards worktree.",
+      "Onboarding rehearsal (under 10 minutes) needs a scratch GitHub repo and the user's go-ahead.",
+      "Twine hash pinning deferred to the post-1.0 OIDC trusted-publishing project; the license change is the user's decision; the wave-parallel execution ADR is recommended for decline.",
+      "Run /learn to persist the check-the-shared-source-first practice, if desired."
+    ]
+  }
+}
