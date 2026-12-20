@@ -227,7 +227,7 @@ impl<'g, 'r> RevReads<'g, 'r> {
             .iter()
             .map(|(rev, path)| format!("{rev}:./{}", path.display()))
             .collect();
-        let blobs = batch_blobs(self.git.runner(), self.git.root(), &objects)?;
+        let blobs = batch_blobs(self.git, &objects)?;
         let mut held = self.entries();
         for ((rev, path), blob) in missing.into_iter().zip(blobs) {
             let text = match blob {

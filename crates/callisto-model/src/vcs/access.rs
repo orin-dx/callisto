@@ -2,17 +2,27 @@
 //! [`crate::CommandRunner`].
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use crate::release_pr::REGULAR_FILE_MODE;
-use crate::{ApplyPermit, CommandOutput, CommandRunner, CommitSha, StagedChangeKindV1, StagedChangeV1, TagName};
+use crate::{
+    ApplyPermit, CommandError, CommandOutput, CommandRunner, CommitSha, StagedChangeKindV1, StagedChangeV1, TagName,
+};
 
-use crate::vcs::{GitCommit, GitStdout, LogEntry, Pathspec, TagSignPolicy, VcsError};
+use crate::vcs::{check_ignore_arg, GitCommit, GitStdout, LogEntry, Pathspec, TagSignPolicy, VcsError};
 
 /// Every Git read and write callisto performs, each one `git` subprocess
 /// run in `root` through a [`CommandRunner`].
 pub struct GitAccess<'r> {
     runner: &'r dyn CommandRunner,
     root: PathBuf,
+}
+
+/// A first-parent commit subject and the paths it added.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FirstParentAddition {
+    pub subject: String,
+    pub files: Vec<PathBuf>,
 }
 
 /// The first-parent commits that changed each of a set of paths, from one `git log`.
@@ -652,8 +662,250 @@ impl GitAccess<'_> {
     }
 
     /// The runner every git command goes through.
-    pub fn runner(&self) -> &dyn CommandRunner {
+    pub(crate) fn runner(&self) -> &dyn CommandRunner {
         self.runner
+    }
+
+    /// Rejects an unsupported `git` binary before any Git-dependent operation runs.
+    pub fn require_supported_version(&self) -> Result<(), CommandError> {
+        let output = self.runner.run("git", &["--version"], &self.root)?;
+        crate::check_git_version(&output.stdout)?;
+        Ok(())
+    }
+
+    /// Whether `self.root` is inside a Git repository.
+    pub fn is_repository(&self) -> Result<bool, CommandError> {
+        let output =
+            self.runner
+                .run_with_timeout("git", &["rev-parse", "--git-dir"], &self.root, crate::LOCAL_GIT_TIMEOUT)?;
+        Ok(output.exit_code == Some(0))
+    }
+
+    /// Whether `HEAD` currently resolves to a commit.
+    pub fn has_head_commit(&self) -> Result<bool, CommandError> {
+        let output = self.runner.run_with_timeout(
+            "git",
+            &["rev-parse", "--verify", "--quiet", "HEAD"],
+            &self.root,
+            crate::LOCAL_GIT_TIMEOUT,
+        )?;
+        Ok(output.exit_code == Some(0))
+    }
+
+    /// Resolves a symbolic ref (such as `HEAD` or `refs/remotes/origin/HEAD`), returning `None` when absent.
+    pub fn symbolic_ref(&self, refname: &str) -> Option<String> {
+        let output = self
+            .runner
+            .run_quiet("git", &["symbolic-ref", refname], &self.root, crate::LOCAL_GIT_TIMEOUT)
+            .ok()?;
+        (output.exit_code == Some(0)).then_some(output.stdout)
+    }
+
+    /// Runs `git ls-remote <args...>` quietly with the given timeout.
+    pub fn ls_remote(&self, args: &[&str], timeout: Duration) -> Result<CommandOutput, CommandError> {
+        let mut full_args = Vec::with_capacity(args.len() + 1);
+        full_args.push("ls-remote");
+        full_args.extend_from_slice(args);
+        self.runner.run_quiet("git", &full_args, &self.root, timeout)
+    }
+
+    /// Runs a local `git` subcommand under [`crate::LOCAL_GIT_TIMEOUT`].
+    pub fn run_local(&self, args: &[&str]) -> Result<CommandOutput, CommandError> {
+        self.runner
+            .run_with_timeout("git", args, &self.root, crate::LOCAL_GIT_TIMEOUT)
+    }
+
+    /// Runs `git cat-file --batch` with one requested object per line on stdin.
+    pub fn cat_file_batch_raw(&self, objects: &[String]) -> Result<CommandOutput, CommandError> {
+        let mut stdin = String::new();
+        for object in objects {
+            stdin.push_str(object);
+            stdin.push('\n');
+        }
+        self.runner
+            .run_with_stdin("git", &["cat-file", "--batch"], &self.root, stdin.as_bytes())
+    }
+
+    /// Stages `paths` in the index, matching each path literally. Mutates the index, so it requires an [`ApplyPermit`].
+    pub fn stage_paths(&self, paths: &[impl AsRef<Path>], _permit: &ApplyPermit) -> Result<(), CommandError> {
+        self.run_on_literal_paths(&["add", "--"], paths)
+    }
+
+    /// Removes deleted `paths` from the index without touching the working tree. Mutates the index, so it requires an
+    /// [`ApplyPermit`].
+    pub fn unstage_removed_paths(&self, paths: &[impl AsRef<Path>], _permit: &ApplyPermit) -> Result<(), CommandError> {
+        self.run_on_literal_paths(&["rm", "--cached", "--ignore-unmatch", "--"], paths)
+    }
+
+    fn run_on_literal_paths(&self, prefix: &[&str], paths: &[impl AsRef<Path>]) -> Result<(), CommandError> {
+        let rendered: Vec<Pathspec> = paths.iter().map(|path| Pathspec::literal(path.as_ref())).collect();
+        let mut args: Vec<&str> = prefix.to_vec();
+        args.extend(rendered.iter().map(Pathspec::as_str));
+        let output = self.runner.run("git", &args, &self.root)?;
+        if !output.success() {
+            return Err(CommandError::Failed {
+                program: "git".to_string(),
+                output,
+            });
+        }
+        Ok(())
+    }
+
+    /// Whether `git check-ignore` matches at least one path in `paths`.
+    pub fn any_ignored(&self, paths: &[PathBuf]) -> Result<bool, CommandError> {
+        let rendered: Vec<String> = paths.iter().map(|path| check_ignore_arg(path)).collect();
+        let mut args = vec!["check-ignore", "--"];
+        args.extend(rendered.iter().map(String::as_str));
+        let output = self.runner.run("git", &args, &self.root)?;
+        match output.exit_code {
+            Some(0) => Ok(!output.stdout.trim().is_empty()),
+            Some(1) => Ok(false),
+            _ => Err(CommandError::Failed {
+                program: "git".to_string(),
+                output,
+            }),
+        }
+    }
+
+    /// The merge-base commit between `rev_a` and `rev_b`, or `None` when either ref cannot be resolved.
+    pub fn merge_base(&self, rev_a: &str, rev_b: &str) -> Result<Option<String>, VcsError> {
+        let output = self.runner.run("git", &["merge-base", rev_a, rev_b], &self.root)?;
+        Ok(GitStdout::of(output).ok().map(|out| out.line().to_owned()))
+    }
+
+    /// First-parent commit subjects and the paths they added under `include` (excluding `exclude` when given).
+    pub fn first_parent_additions(
+        &self,
+        include: &Path,
+        exclude: Option<&Path>,
+    ) -> Result<Vec<FirstParentAddition>, VcsError> {
+        let dir = Pathspec::literal(include);
+        let excluded = exclude.map(Pathspec::excluded);
+        let format = LogEntry::format("%s");
+        // Pinned so `log.diffMerges`, `log.showRoot`, and `diff.renames` cannot hide additions.
+        let mut args = vec![
+            "-c",
+            "log.diffMerges=first-parent",
+            "log",
+            "--no-show-signature",
+            "--first-parent",
+            "--root",
+            "-m",
+            "--no-renames",
+            "--diff-filter=A",
+            "-z",
+            "--name-only",
+            format.as_str(),
+            "--",
+            dir.as_str(),
+        ];
+        if let Some(excluded) = excluded.as_ref() {
+            args.push(excluded.as_str());
+        }
+        let output = self.runner.run("git", &args, &self.root)?;
+        // A repository with no commits has no history to read; every other failure stays an error.
+        if !output.success() && output.stderr.contains("does not have any commits yet") {
+            return Ok(Vec::new());
+        }
+        let log = GitStdout::of(output).map_err(|output| {
+            VcsError::Git(format!(
+                "`git log` failed in `{}`: {}",
+                self.root.display(),
+                output.redacted_stderr()
+            ))
+        })?;
+        Ok(log
+            .log_entries()?
+            .into_iter()
+            .map(|entry| FirstParentAddition {
+                subject: entry.header.to_owned(),
+                files: entry.files.into_iter().map(PathBuf::from).collect(),
+            })
+            .collect())
+    }
+
+    /// `HEAD`'s commit SHA, or `Ok(None)` when the repository has no commits yet.
+    pub fn head_sha_if_born(&self) -> Result<Option<CommitSha>, VcsError> {
+        match self.head_sha() {
+            Ok(head) => Ok(Some(head)),
+            Err(error) => {
+                let output = self
+                    .runner
+                    .run("git", &["rev-parse", "--verify", "--quiet", "HEAD"], &self.root)?;
+                match output.exit_code {
+                    Some(1) => Ok(None),
+                    Some(0) => Err(error),
+                    _ => Err(VcsError::Command(CommandError::Failed {
+                        program: "git".to_string(),
+                        output,
+                    })),
+                }
+            }
+        }
+    }
+
+    /// Whether a Git object spec (such as `<rev>:./<path>` or `:./<path>`) resolves.
+    pub fn object_exists(&self, spec: &str) -> Result<bool, CommandError> {
+        let output = self
+            .runner
+            .run("git", &["rev-parse", "--verify", "--quiet", spec], &self.root)?;
+        match output.exit_code {
+            Some(0) => Ok(true),
+            Some(1) => Ok(false),
+            _ => Err(CommandError::Failed {
+                program: "git".to_string(),
+                output,
+            }),
+        }
+    }
+
+    /// Entry names directly inside the tree named by `spec` (e.g. `<rev>:./<dir>`).
+    pub fn tree_entry_names(&self, spec: &str) -> Result<Vec<String>, CommandError> {
+        let output = self
+            .runner
+            .run("git", &["ls-tree", "-z", "--name-only", spec], &self.root)?;
+        let names = GitStdout::of(output).map_err(|output| CommandError::Failed {
+            program: "git".to_string(),
+            output,
+        })?;
+        Ok(names.fields().map(str::to_owned).collect())
+    }
+
+    /// The text of `spec` (such as `<rev>:./<path>` or `:./<path>`), or `Ok(None)` when absent.
+    pub fn read_object(&self, spec: &str) -> Result<Option<String>, CommandError> {
+        if !self.object_exists(spec)? {
+            return Ok(None);
+        }
+        let output = self.runner.run("git", &["show", spec], &self.root)?;
+        let blob = GitStdout::of(output).map_err(|output| CommandError::Failed {
+            program: "git".to_string(),
+            output,
+        })?;
+        Ok(Some(blob.into_text()))
+    }
+
+    /// Paths relative to `self.root` differing from `since_ref` in the working tree (`cached = false`) or index
+    /// (`cached = true`).
+    pub fn diff_names_relative(&self, since_ref: &str, cached: bool) -> Result<Vec<String>, CommandError> {
+        let args: &[&str] = if cached {
+            &[
+                "diff",
+                "--cached",
+                "--no-renames",
+                "--name-only",
+                "-z",
+                "--relative",
+                since_ref,
+            ]
+        } else {
+            &["diff", "--no-renames", "--name-only", "-z", "--relative", since_ref]
+        };
+        let output = self.runner.run("git", args, &self.root)?;
+        let names = GitStdout::of(output).map_err(|output| CommandError::Failed {
+            program: "git".to_string(),
+            output,
+        })?;
+        Ok(names.fields().map(str::to_owned).collect())
     }
 
     /// Resolves `refname` (tag, branch, or partial/full SHA) to the commit

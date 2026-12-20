@@ -23,7 +23,10 @@ fn staging_a_written_path_named_with_a_glob_stages_only_that_path() {
     std::fs::write(root.join("p/odd-other/a"), "2\n").unwrap();
 
     let written = PathBuf::from("p/odd*/a");
-    run_git_on_paths(&callisto_fixtures::git::GitRunner, root, &["add", "--"], &[&written]).unwrap();
+    let permit = ApplyPermit::granted_unless_dry_run(false).expect("real run permit");
+    GitAccess::new(root, &callisto_fixtures::git::GitRunner)
+        .stage_paths(&[&written], &permit)
+        .unwrap();
 
     let staged = callisto_fixtures::git::GitRunner
         .run("git", &["diff", "--cached", "--name-only"], root)

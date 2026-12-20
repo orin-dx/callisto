@@ -3,7 +3,7 @@
 //! It records the exact package/version authority that later intent construction consumes, without
 //! exposing a mutation route.
 
-use callisto_model::vcs::GitStdout;
+use callisto_model::vcs::{GitAccess, GitStdout};
 use callisto_model::{
     BumpReason, CommandRunner, CommitSha, Ecosystem, Package, ReleaseDecisionEntry, ReleaseDecisionV1,
     ReleaseInclusionReason, ReleasePackageId, Version,
@@ -750,7 +750,7 @@ pub(super) fn command_malformed_output(program: &str, args: &[&str], detail: imp
 }
 
 fn git_stdout<R: CommandRunner>(runner: &R, root: &std::path::Path, args: &[&str]) -> Result<GitStdout, GraphError> {
-    let output = runner.run_with_timeout("git", args, root, super::release::timeouts::LOCAL_GIT)?;
+    let output = GitAccess::new(root, runner).run_local(args)?;
     GitStdout::of(output).map_err(|output| command_non_zero_exit("git", args, &output))
 }
 
@@ -836,7 +836,7 @@ fn batch_manifest_blobs_at<R: CommandRunner>(
     paths: &[&str],
 ) -> Result<Vec<BatchBlob>, GraphError> {
     let objects: Vec<String> = paths.iter().map(|path| object_at(commit, path)).collect();
-    batch_blobs(runner, root, &objects)
+    batch_blobs(&GitAccess::new(root, runner), &objects)
 }
 
 /// The manifests of one commit: those fetched up front in one batch, and any other fetched on first ask. A package that

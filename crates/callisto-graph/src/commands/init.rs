@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use callisto_model::vcs::GitAccess;
 use callisto_model::{
     ApplyPermit, BranchName, CommandRunner, CommitSha, Ecosystem, GitHubRepository, InitReport, NpmAccess,
     PublishTarget, TagName, TagTemplate, Version, SCHEMA_VERSION,
@@ -10,8 +11,7 @@ use callisto_model::{
 
 use crate::commands::registry_argv::{detect_npm_package_manager, npm_default_access, NpmPackageManager};
 use crate::commands::release::{
-    canonical_root, is_platform_package, plan_workspace_release, programs, timeouts, LocalReleasePlan,
-    LocalReleaseSource, Origin,
+    canonical_root, is_platform_package, plan_workspace_release, timeouts, LocalReleasePlan, LocalReleaseSource, Origin,
 };
 use crate::error::GraphError;
 use crate::{DependencyResolver, ProjectLocator, ResolvedConfig, Workspace};
@@ -344,8 +344,8 @@ fn detect_facts<L: ProjectLocator, R: CommandRunner>(
     runner: &R,
     initialized: bool,
 ) -> Result<InitFacts, GraphError> {
-    let git_dir = runner.run_with_timeout(programs::GIT, &["rev-parse", "--git-dir"], &root, timeouts::LOCAL_GIT)?;
-    if git_dir.exit_code != Some(0) {
+    let git = GitAccess::new(&root, runner);
+    if !git.is_repository()? {
         return Err(GraphError::InitNotGitRepository { root });
     }
     let (origin, origin_not_hosted) = match Origin::read(&root, runner)? {
@@ -353,12 +353,7 @@ fn detect_facts<L: ProjectLocator, R: CommandRunner>(
         Origin::Missing => (None, None),
         Origin::NotHosted(reason) => (None, Some(reason)),
     };
-    let head = runner.run_with_timeout(
-        programs::GIT,
-        &["rev-parse", "--verify", "--quiet", "HEAD"],
-        &root,
-        timeouts::LOCAL_GIT,
-    )?;
+    let has_commit = git.has_head_commit()?;
 
     let discovered = Workspace::load(root.clone(), locator, runner)?;
     // An existing config already decides tag conventions; synthesizing one would second-guess it.
@@ -375,7 +370,7 @@ fn detect_facts<L: ProjectLocator, R: CommandRunner>(
         origin_not_hosted,
         origin_repository: origin.as_ref().and_then(|remote| remote.github_repository.clone()),
         tag_templates,
-        has_commit: head.exit_code == Some(0),
+        has_commit,
         has_platform_packages: false,
         has_napi_targets: false,
         has_maturin_targets: false,
@@ -896,30 +891,15 @@ pub fn default_branch<R: CommandRunner>(runner: &R, root: &Path) -> DefaultBranc
 // A repository with no `origin/HEAD` (a fresh clone, or one built by hand, as in tests)
 // fails this on the common path, not just exceptionally.
 fn local_origin_head<R: CommandRunner>(runner: &R, root: &Path) -> Option<BranchName> {
-    let output = runner
-        .run_quiet(
-            programs::GIT,
-            &["symbolic-ref", "refs/remotes/origin/HEAD"],
-            root,
-            timeouts::LOCAL_GIT,
-        )
-        .ok()?;
-    if output.exit_code != Some(0) {
-        return None;
-    }
-    BranchName::from_remote_ref(&output.stdout, "origin")
+    let stdout = GitAccess::new(root, runner).symbolic_ref("refs/remotes/origin/HEAD")?;
+    BranchName::from_remote_ref(&stdout, "origin")
 }
 
 // A shallow or hand-built clone (or one `remote set-head` never ran on) has no local
 // `origin/HEAD`; asking the remote directly still resolves it without a fetch.
 fn remote_origin_head<R: CommandRunner>(runner: &R, root: &Path) -> Option<BranchName> {
-    let output = runner
-        .run_quiet(
-            programs::GIT,
-            &["ls-remote", "--symref", "origin", "HEAD"],
-            root,
-            timeouts::GIT_LS_REMOTE,
-        )
+    let output = GitAccess::new(root, runner)
+        .ls_remote(&["--symref", "origin", "HEAD"], timeouts::GIT_LS_REMOTE)
         .ok()?;
     if output.exit_code != Some(0) {
         return None;
@@ -934,13 +914,8 @@ fn remote_origin_head<R: CommandRunner>(runner: &R, root: &Path) -> Option<Branc
 // No remote at all (e.g. `init` in a repo built by hand with no `origin`): the branch
 // actually checked out is a better guess than a hardcoded `main`.
 fn current_branch<R: CommandRunner>(runner: &R, root: &Path) -> Option<BranchName> {
-    let output = runner
-        .run_quiet(programs::GIT, &["symbolic-ref", "HEAD"], root, timeouts::LOCAL_GIT)
-        .ok()?;
-    if output.exit_code != Some(0) {
-        return None;
-    }
-    BranchName::from_full_ref(&output.stdout)
+    let stdout = GitAccess::new(root, runner).symbolic_ref("HEAD")?;
+    BranchName::from_full_ref(&stdout)
 }
 
 // Rendered with `replace`, not `format!`, so `${{ ... }}` needs no escaping; `.tmpl` so it never reads as a workflow.
@@ -1186,12 +1161,7 @@ pub fn resolve_release_commit<R: CommandRunner>(
     // A transport-level failure (git not found, timed out, ...) keeps its
     // real cause via `GraphError::Command`; only a clean run that still
     // can't find the tag becomes `InitWorkflowVersionUnresolved`.
-    let output = runner.run_quiet(
-        programs::GIT,
-        &["ls-remote", ENDPOINT, &reference, &peeled],
-        root,
-        timeouts::GIT_LS_REMOTE,
-    )?;
+    let output = GitAccess::new(root, runner).ls_remote(&[ENDPOINT, &reference, &peeled], timeouts::GIT_LS_REMOTE)?;
     let unresolved = || GraphError::InitWorkflowVersionUnresolved {
         version: version.to_string(),
     };

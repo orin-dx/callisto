@@ -7,7 +7,7 @@ pub mod access;
 mod boundary;
 pub mod checkpoint;
 
-pub use access::{FirstParentTouches, GitAccess};
+pub use access::{FirstParentAddition, FirstParentTouches, GitAccess};
 pub use boundary::{check_ignore_arg, GitStdout, LogEntry, Pathspec};
 pub use checkpoint::{Checkpoint, CheckpointFacts, VERSION_CHECKPOINT};
 

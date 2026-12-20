@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 use callisto_graph::locate::{find_workspace_root, IgnoreWalkLocator};
 use callisto_graph::resolver::ManifestWalkResolver;
 use callisto_graph::Workspace;
-use callisto_model::{check_git_version, CommandRunner};
+use callisto_model::vcs::GitAccess;
+use callisto_model::CommandRunner;
 
 use crate::cli::GlobalArgs;
 use crate::error::CliError;
@@ -11,8 +12,7 @@ use crate::runner::CliCommandRunner;
 
 /// Rejects an unsupported `git` version before any git-dependent operation runs.
 fn ensure_git_supported(runner: &dyn CommandRunner, cwd: &Path) -> Result<(), CliError> {
-    let output = runner.run("git", &["--version"], cwd)?;
-    check_git_version(&output.stdout)?;
+    GitAccess::new(cwd, runner).require_supported_version()?;
     Ok(())
 }
 

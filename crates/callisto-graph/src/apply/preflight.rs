@@ -4,7 +4,8 @@
 use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
 
-use callisto_model::{ApplyPermit, CommandError, CommandRunner};
+use callisto_model::vcs::GitAccess;
+use callisto_model::{ApplyPermit, CommandRunner};
 
 use super::ApplyOptions;
 use crate::cascade::DepWriteTarget;
@@ -151,21 +152,7 @@ pub(super) fn ignored_paths<R: CommandRunner>(
 
 /// Whether `git check-ignore` names at least one of `paths` as ignored (it prints what it matched, `-q` taking one path only).
 fn any_ignored<R: CommandRunner>(runner: &R, root: &Path, paths: &[PathBuf]) -> Result<bool, GraphError> {
-    let rendered: Vec<String> = paths
-        .iter()
-        .map(|path| callisto_model::vcs::check_ignore_arg(path))
-        .collect();
-    let mut args = vec!["check-ignore", "--"];
-    args.extend(rendered.iter().map(String::as_str));
-    let output = runner.run("git", &args, root)?;
-    match output.exit_code {
-        Some(0) => Ok(!output.stdout.trim().is_empty()),
-        Some(1) => Ok(false),
-        _ => Err(GraphError::Command(CommandError::Failed {
-            program: "git".to_string(),
-            output,
-        })),
-    }
+    Ok(GitAccess::new(root, runner).any_ignored(paths)?)
 }
 
 fn problem(root: &Path, relative: &Path, target: Target, permit: &ApplyPermit) -> Option<String> {

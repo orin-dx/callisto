@@ -58,7 +58,7 @@ impl Rosters {
             .map(|(rev, path)| format!("{rev}:./{}", path.display()))
             .collect();
         // One non-UTF-8 or non-blob object fails the whole batch; reporting it per object needs raw-byte stdout.
-        let Ok(blobs) = batch_blobs(git.runner(), git.root(), &objects) else {
+        let Ok(blobs) = batch_blobs(git, &objects) else {
             self.unbatched.extend(missing.into_iter().map(|(rev, _)| rev.clone()));
             return;
         };

@@ -92,10 +92,10 @@ fn a_repository_with_no_commit_has_no_pull_requests() {
 
 /// Versioning deletes a released changeset and `callisto add` can reuse its name, so the file that exists now is
 /// the newest addition, not the oldest.
-fn entry<'a>(subject: &'a str, files: &[&'a str]) -> LogEntry<'a> {
-    LogEntry {
-        header: subject,
-        files: files.to_vec(),
+fn entry(subject: &str, files: &[&str]) -> FirstParentAddition {
+    FirstParentAddition {
+        subject: subject.to_owned(),
+        files: files.iter().map(std::path::PathBuf::from).collect(),
     }
 }
 
