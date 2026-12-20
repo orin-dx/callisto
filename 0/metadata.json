@@ -1,0 +1,98 @@
+{
+  "cli_version": "0.14.2-nightly.202612170614.f54ca9c53",
+  "checkpoint_id": "01MA8DH12SQM96TAPW0AYHZTXG",
+  "session_id": "7201d860-5cbf-4e1f-b2f7-802c063a6ec5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-20T00:27:29.409442Z",
+  "branch": "wp-manifest-pure-writes",
+  "checkpoints_count": 4,
+  "save_step_count": 9,
+  "files_touched": [],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "530e22d906d3",
+  "checkpoint_transcript_start": 447,
+  "transcript_lines_at_start": 447,
+  "token_usage": {
+    "input_tokens": 575467,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 9418952,
+    "output_tokens": 18601,
+    "api_call_count": 28
+  },
+  "session_token_usage": {
+    "input_tokens": 1864803,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 53715214,
+    "output_tokens": 140334,
+    "api_call_count": 180
+  },
+  "redaction": {
+    "replacements": 91,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 1,
+      "entropy": 85,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 18
+  },
+  "summary": {
+    "intent": "Ship the remaining audit-derived defect fixes for the callisto repo via Entire trails/PRs, then continue with the design-debt cleanup, grouping related work under semantic-theme trails rather than one trail per PR.",
+    "outcome": "Merged PRs #719, #720 and #721; #722 and #723 had green CI and were ready to merge. Started the design-debt series: Change 1 (wp-manifest-pure-writes) removed the unreachable eager Cargo root-write and dropped &ApplyPermit from Manifest::update_dependency_spec. pre-push and doc-check passed, and the full test suite was still running when the transcript ended.",
+    "learnings": {
+      "repo": [
+        "Work ships through Entire trails, each linked to a GitHub PR, with branches named wp-*. Use `entire trail create` for the first branch of a theme and `entire trail link` for follow-up branches.",
+        "Local verification gate before opening a PR is `just pre-push`, `just doc-check` and `just test`; `just fmt` runs first when editing.",
+        "CI checks include Linux Test & Coverage, Real Tool Tests, MSRV, Lint, Workflow Contracts and macOS.",
+        "Manifest mutations are meant to be compile-time pure until `persist(&ApplyPermit)`, so ApplyPermit shouldn't appear on in-memory mutators.",
+        "Roadmap and policy items live in docs/projects/ROAD-TO-V1.md and OIDC-TRUSTED-PUBLISHING.md; error codes are being documented from code in PR #722.",
+        "Several design-debt items are pending: ~16 direct git calls bypass GitAccess (and so LOCAL_GIT_TIMEOUT and GIT_ENVIRONMENT), and CommandRunner has 7 overlapping methods to collapse into execute(&CommandRequest)."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-manifests/src/cargo.rs",
+          "finding": "CargoToml::update_dependency_spec had an unreachable eager workspace-root write branch, now removed; Manifest::update_dependency_spec no longer takes &ApplyPermit."
+        },
+        {
+          "path": "crates/callisto-model/src/exec.rs",
+          "finding": "CommandRunner has 7 overlapping methods that are candidates to collapse into a single execute(&CommandRequest) API."
+        },
+        {
+          "path": "ignore_walk.rs",
+          "line": 163,
+          "finding": "Falls back to an unvalidated PackageId::Bare when PackageId::parse rejects a name."
+        }
+      ],
+      "workflow": [
+        "Trails should be semantic themes grouping related PRs, not one trail per PR (user correction). Open one trail per theme and link follow-up branches to it.",
+        "Keep PRs file-disjoint so several can run CI in parallel without merge conflicts."
+      ]
+    },
+    "friction": [
+      "The assistant initially created one trail per PR, which the user had to correct toward thematic trails.",
+      "The user's root checkout (still at #687) is stale relative to origin/main and merged worktrees under .claude/worktrees/ have accumulated.",
+      "native_resolution_e2e_tests.rs silently returns when pnpm/uv are absent in CI, so macOS CI can pass without exercising those tests."
+    ],
+    "open_items": [
+      "Finish Change 1: confirm `just test` passes, open the thematic trail ('Keep manifest edits pure and Git access behind one boundary') and a PR.",
+      "Build Change 2 (wp-git-access-boundary): consolidate direct git calls onto GitAccess, linked to the same trail.",
+      "Collapse CommandRunner's methods into a single CommandRequest API.",
+      "Fix the ignore_walk.rs:163 unvalidated PackageId::Bare fallback.",
+      "Expand `callisto schema` to cover the command/dryRun envelope, remaining report types and the JSON error envelope.",
+      "Fix test hygiene: native_resolution_e2e_tests.rs silent skips, and the source-scanning provider_flag_contract_tests.rs, which misses provider/registry/*.rs and registry_argv.rs.",
+      "Hash-pin twine and its transitive deps in generated workflows; the shape (bundled requirements file, uv, or inline hashes) is undecided.",
+      "Merge #722 and #723, then prune internal error codes (~45) and merge duplicates E178/E234.",
+      "Owner decisions pending: license simplification (MIT vs FSL-1.1-MIT), v1 policy items, wave-parallel release ADR, and the <10 min onboarding rehearsal.",
+      "Record real-registry native fixture evidence for Cargo and napi-rs platform packages.",
+      "Fast-forward the root checkout and prune merged worktrees."
+    ]
+  }
+}
