@@ -468,7 +468,6 @@ impl Manifest for PackageJson {
         kind: DepKind,
         _at: &DepLocator,
         new: DepSpec,
-        _permit: &ApplyPermit,
     ) -> Result<(), ManifestError> {
         if kind == DepKind::Build {
             return Err(ManifestError::DependencyNotFound {

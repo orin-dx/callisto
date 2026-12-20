@@ -206,7 +206,7 @@ fn workspace_rewrite_preserves_catalogs_and_manifest_format() {
     let original = parse_npm_spec_str("workspace:@scope/lib@^0.2.3", true);
     let rewritten = round_trip(&original, &Version::parse("0.3.0", VersionGrammar::SemVer).unwrap()).unwrap();
     manifest
-        .update_dependency_spec("alias", DepKind::Runtime, &Default::default(), rewritten, &permit())
+        .update_dependency_spec("alias", DepKind::Runtime, &Default::default(), rewritten)
         .unwrap();
     manifest.persist(&permit()).unwrap();
     assert_eq!(
@@ -230,7 +230,7 @@ fn workspace_rewrite_leaves_override_and_resolution_sources_unchanged() {
     let original = parse_npm_spec_str("workspace:@scope/lib@^0.2.3", true);
     let rewritten = round_trip(&original, &Version::parse("0.3.0", VersionGrammar::SemVer).unwrap()).unwrap();
     manifest
-        .update_dependency_spec("alias", DepKind::Runtime, &Default::default(), rewritten, &permit())
+        .update_dependency_spec("alias", DepKind::Runtime, &Default::default(), rewritten)
         .unwrap();
     manifest.persist(&permit()).unwrap();
     let doc: Value = serde_json::from_slice(&fs::read(dir.path().join("package.json")).unwrap()).unwrap();
@@ -313,7 +313,6 @@ fn a_rewritten_dependency_range_is_replaced_where_it_stands() {
                 callisto_model::DepKind::Runtime,
                 &locator,
                 make_npm_spec("^2.0.0"),
-                &permit(),
             )
             .unwrap();
     });
@@ -502,7 +501,6 @@ fn update_dependency_spec_does_not_touch_disk_until_persist_called() {
             DepKind::Runtime,
             &Default::default(),
             DepSpec::Opaque("^5.0.0".to_string()),
-            &permit(),
         )
         .unwrap();
 
@@ -614,7 +612,6 @@ fn update_dependency_spec_does_not_mutate_overrides_when_primary_section_missing
         DepKind::Runtime,
         &Default::default(),
         DepSpec::Opaque("^5.0.0".to_string()),
-        &permit(),
     );
 
     assert!(result.is_err());
@@ -654,7 +651,6 @@ fn update_dependency_spec_co_mutates_overrides() {
             DepKind::Runtime,
             &Default::default(),
             DepSpec::Opaque("^5.0.0".to_string()),
-            &permit(),
         )
         .unwrap();
 
@@ -692,7 +688,6 @@ fn update_dependency_spec_moves_a_pnpm_override_and_skips_one_that_points_elsewh
                 DepKind::Runtime,
                 &Default::default(),
                 DepSpec::Opaque("^5.0.0".to_string()),
-                &permit(),
             )
             .unwrap();
     }
@@ -725,7 +720,6 @@ fn update_dependency_spec_co_mutates_resolutions() {
             DepKind::Runtime,
             &Default::default(),
             DepSpec::Opaque("^5.0.0".to_string()),
-            &permit(),
         )
         .unwrap();
 
@@ -769,7 +763,6 @@ fn update_dependency_spec_co_mutates_overrides_and_resolutions() {
             DepKind::Runtime,
             &Default::default(),
             DepSpec::Opaque("^5.0.0".to_string()),
-            &permit(),
         )
         .unwrap();
 
@@ -819,7 +812,6 @@ fn update_dependency_spec_co_mutation_is_name_scoped() {
             DepKind::Runtime,
             &Default::default(),
             DepSpec::Opaque("^5.0.0".to_string()),
-            &permit(),
         )
         .unwrap();
 
@@ -863,7 +855,6 @@ fn update_dependency_spec_does_not_mutate_resolutions_when_primary_section_missi
         DepKind::Runtime,
         &Default::default(),
         DepSpec::Opaque("^5.0.0".to_string()),
-        &permit(),
     );
 
     assert!(
@@ -907,7 +898,6 @@ fn update_dependency_spec_does_not_mutate_overrides_or_resolutions_when_primary_
         DepKind::Runtime,
         &Default::default(),
         DepSpec::Opaque("^5.0.0".to_string()),
-        &permit(),
     );
 
     assert!(
@@ -958,7 +948,6 @@ fn update_dependency_spec_does_not_overwrite_nested_overrides_object() {
             DepKind::Runtime,
             &Default::default(),
             DepSpec::Opaque("^2.0.0".to_string()),
-            &permit(),
         )
         .unwrap();
 
@@ -1000,7 +989,6 @@ fn update_dependency_spec_does_not_mutate_overrides_when_dev_dep_missing() {
         DepKind::Dev,
         &Default::default(),
         DepSpec::Opaque("^5.0.0".to_string()),
-        &permit(),
     );
 
     assert!(
@@ -1486,7 +1474,6 @@ fn update_dependency_spec_leaves_reference_and_protocol_overrides_alone() {
                 DepKind::Runtime,
                 &Default::default(),
                 DepSpec::Opaque("^5.0.0".to_string()),
-                &permit(),
             )
             .unwrap();
     }

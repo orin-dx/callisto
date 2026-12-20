@@ -866,7 +866,6 @@ dependencies = [
             DepKind::Runtime,
             &at,
             DepSpec::Range(req, ">=0.3.2".to_string()),
-            &permit(),
         )
         .unwrap();
 
@@ -903,7 +902,6 @@ fn update_dependency_spec_does_not_touch_disk_until_persist_called() {
             DepKind::Runtime,
             &at,
             DepSpec::Range(req, ">=0.3.2".to_string()),
-            &permit(),
         )
         .unwrap();
 
@@ -943,7 +941,6 @@ fn update_dependency_spec_non_range_variant_is_ok_and_persist_is_a_no_op() {
         DepKind::Runtime,
         &Default::default(),
         DepSpec::Opaque("path-dep".to_string()),
-        &permit(),
     );
     assert!(
         result.is_ok(),
@@ -1064,7 +1061,7 @@ fn poetry_rewrite(source: &str, dependency: &str, new: &str) -> String {
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     let at = locator_of(&manifest, dependency);
     manifest
-        .update_dependency_spec(dependency, DepKind::Runtime, &at, make_pypi_spec(new), &permit())
+        .update_dependency_spec(dependency, DepKind::Runtime, &at, make_pypi_spec(new))
         .unwrap();
     manifest.persist(&permit()).unwrap();
     fs::read_to_string(dir.path().join("pyproject.toml")).unwrap()
@@ -1435,7 +1432,6 @@ dependencies = [
         DepKind::Runtime,
         &Default::default(),
         DepSpec::Range(req, ">=1.0.0".to_string()),
-        &permit(),
     );
     assert!(
         matches!(result, Err(ManifestError::DependencyNotFound { .. })),
@@ -1478,7 +1474,6 @@ fn update_dependency_spec_matches_pep503_equivalent_separator_spelling() {
         DepKind::Runtime,
         &at,
         DepSpec::Range(req, ">=0.3.2".to_string()),
-        &permit(),
     );
     assert!(result.is_ok(), "expected Ok, got: {result:?}");
 
@@ -2024,7 +2019,7 @@ fn rewrite_at(manifest: &mut PyprojectToml, name: &str, at: &DepLocator, raw: &s
     } else {
         DepKind::Runtime
     };
-    manifest.update_dependency_spec(name, kind, at, range(raw), &permit())
+    manifest.update_dependency_spec(name, kind, at, range(raw))
 }
 
 fn rendered(manifest: &PyprojectToml) -> String {

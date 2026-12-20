@@ -13,7 +13,6 @@ use crate::{Manifest, OpenContext};
 pub struct CargoToml {
     path: PathBuf,
     absolute: PathBuf,
-    workspace_root: PathBuf,
     role: ManifestRole,
     document: toml_edit::DocumentMut,
     inherited_version: bool,
@@ -69,7 +68,6 @@ impl CargoToml {
         Ok(CargoToml {
             path: rel_path,
             absolute: abs_path,
-            workspace_root: ctx.workspace_root.to_path_buf(),
             role: decl.role.clone(),
             document: doc,
             inherited_version,
@@ -692,7 +690,6 @@ impl Manifest for CargoToml {
         kind: DepKind,
         at: &DepLocator,
         new: DepSpec,
-        permit: &ApplyPermit,
     ) -> Result<(), ManifestError> {
         let not_found = || ManifestError::DependencyNotFound {
             path: self.path.clone(),
@@ -713,20 +710,12 @@ impl Manifest for CargoToml {
             .ok_or_else(not_found)?;
 
         if is_inherited_item(item) {
-            let root_manifest = self.inheritance.as_ref().ok_or_else(not_found)?.root_manifest.clone();
-            let root_cargo = self.workspace_root.join(&root_manifest);
-            if self.absolute == root_cargo {
-                return Err(ManifestError::InvariantViolation {
-                    path: self.path.clone(),
-                    message: format!(
-                        "dependency `{name}` is workspace-inherited but this manifest IS the workspace root (`{}`); refusing to delegate to avoid overwriting the just-written root manifest with a stale in-memory document",
-                        root_cargo.display()
-                    ),
-                });
-            }
-            let mut ws_res = WorkspaceCargoResolver::load_at(&self.workspace_root, &root_manifest)?;
-            ws_res.write_dependency(name, new)?;
-            return ws_res.persist(permit);
+            return Err(ManifestError::InvariantViolation {
+                path: self.path.clone(),
+                message: format!(
+                    "dependency `{name}` is workspace-inherited; update it through WorkspaceCargoResolver"
+                ),
+            });
         }
 
         let item = dependency_table_mut(&mut self.document, section, target)

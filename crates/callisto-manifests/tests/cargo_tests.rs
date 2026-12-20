@@ -71,7 +71,6 @@ version = "~1.0" # build
                 entry.kind,
                 &Default::default(),
                 DepSpec::CargoBare(Version::semver(2, 0, 0)),
-                &permit,
             )
             .unwrap();
     }
@@ -159,16 +158,27 @@ workspace = true
 
     let permit = ApplyPermit::force_for_tests();
     for entry in &entries {
-        manifest
+        let err = manifest
             .update_dependency_spec(
                 &entry.name,
                 entry.kind,
                 &Default::default(),
                 DepSpec::CargoBare(Version::semver(2, 0, 0)),
-                &permit,
             )
+            .unwrap_err();
+        assert!(
+            matches!(err, callisto_model::ManifestError::InvariantViolation { .. }),
+            "expected InvariantViolation for inherited dep, got {err:?}"
+        );
+    }
+    let mut resolver =
+        WorkspaceCargoResolver::load_at(root.parent().unwrap(), std::path::Path::new("Cargo.toml")).unwrap();
+    for alias in ["inline_alias", "table_alias"] {
+        resolver
+            .write_dependency(alias, DepSpec::CargoBare(Version::semver(2, 0, 0)))
             .unwrap();
     }
+    resolver.persist(&permit).unwrap();
     assert_eq!(std::fs::read_to_string(member_path).unwrap(), member_source);
     assert_eq!(
         std::fs::read_to_string(root).unwrap(),

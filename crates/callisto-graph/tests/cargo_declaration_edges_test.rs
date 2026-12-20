@@ -312,13 +312,7 @@ fn a_target_table_that_names_no_such_dependency_is_an_error_not_a_silent_skip() 
     };
     let mut cargo = CargoToml::open(&decl, &ctx).unwrap();
     let at = DepLocator::cargo(DepKind::Runtime, Some("cfg(unix)".to_string()));
-    let result = cargo.update_dependency_spec(
-        "b",
-        DepKind::Runtime,
-        &at,
-        DepSpec::CargoBare(Version::semver(1, 1, 0)),
-        &ApplyPermit::force_for_tests(),
-    );
+    let result = cargo.update_dependency_spec("b", DepKind::Runtime, &at, DepSpec::CargoBare(Version::semver(1, 1, 0)));
     assert!(
         matches!(result, Err(ManifestError::DependencyNotFound { .. })),
         "{result:?}"

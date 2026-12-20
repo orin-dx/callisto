@@ -909,7 +909,6 @@ helper = { version = "1.0.0", path = "../helper" }
             callisto_model::DepKind::Runtime,
             &Default::default(),
             new_spec,
-            &permit(),
         )
         .unwrap();
     manifest.persist(&permit()).unwrap();
@@ -949,7 +948,6 @@ fn update_dependency_spec_errors_on_unrecognized_value_shape_instead_of_silently
         callisto_model::DepKind::Runtime,
         &Default::default(),
         new_spec,
-        &permit(),
     );
 
     assert!(
@@ -990,7 +988,6 @@ fn update_dependency_spec_errors_on_array_of_tables_dependency_shape() {
         callisto_model::DepKind::Runtime,
         &Default::default(),
         new_spec,
-        &permit(),
     );
 
     assert!(
@@ -1025,7 +1022,6 @@ fn update_dependency_spec_does_not_touch_disk_until_persist_called() {
             callisto_model::DepKind::Runtime,
             &Default::default(),
             new_spec,
-            &permit(),
         )
         .unwrap();
 
@@ -1102,7 +1098,6 @@ path = "../helper"
             callisto_model::DepKind::Runtime,
             &Default::default(),
             new_spec,
-            &permit(),
         )
         .unwrap();
     manifest.persist(&permit()).unwrap();
@@ -1143,7 +1138,6 @@ helper = { version = "1.0.0", path = "../helper" } # dep comment
             callisto_model::DepKind::Runtime,
             &Default::default(),
             new_spec,
-            &permit(),
         )
         .unwrap();
     manifest.persist(&permit()).unwrap();
@@ -1347,30 +1341,23 @@ fn iter_dependencies_resolves_inherited_deps_and_flags_unresolved_ones() {
         );
 }
 
-/// `update_dependency_spec`'s successful delegation path for an
-/// inherited dependency: the write actually lands in the workspace
-/// root's `[workspace.dependencies]` table, not the member's own file.
+/// `CargoToml::update_dependency_spec` stays pure in memory: it refuses workspace-inherited dependencies with
+/// `InvariantViolation` without touching disk, leaving `[workspace.dependencies]` writes to `WorkspaceCargoResolver`.
 #[test]
-fn update_dependency_spec_delegates_inherited_dependency_write_to_workspace_root() {
+fn update_dependency_spec_refuses_inherited_dependency_without_writing_disk() {
     use std::sync::Arc;
 
     let dir = tempdir().unwrap();
 
     let root_cargo_path = dir.path().join("Cargo.toml");
-    fs::write(
-        &root_cargo_path,
-        "[workspace]\nmembers = [\"member\"]\n\n[workspace.dependencies]\nserde = \"1.0\"\n",
-    )
-    .unwrap();
+    let root_source = "[workspace]\nmembers = [\"member\"]\n\n[workspace.dependencies]\nserde = \"1.0\"\n";
+    fs::write(&root_cargo_path, root_source).unwrap();
 
     let member_dir = dir.path().join("member");
     fs::create_dir_all(&member_dir).unwrap();
     let member_cargo_path = member_dir.join("Cargo.toml");
-    fs::write(
-            &member_cargo_path,
-            "[package]\nname = \"member-crate\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nserde = { workspace = true }\n",
-        )
-        .unwrap();
+    let member_source = "[package]\nname = \"member-crate\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nserde = { workspace = true }\n";
+    fs::write(&member_cargo_path, member_source).unwrap();
 
     let ws_resolver =
         WorkspaceCargoResolver::load_at(root_cargo_path.parent().unwrap(), std::path::Path::new("Cargo.toml")).unwrap();
@@ -1386,21 +1373,15 @@ fn update_dependency_spec_delegates_inherited_dependency_write_to_workspace_root
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
 
     let new_spec = DepSpec::Range(VersionReq::parse("2.0", Ecosystem::Cargo).unwrap(), "2.0".to_string());
-    manifest
-        .update_dependency_spec("serde", DepKind::Runtime, &Default::default(), new_spec, &permit())
-        .unwrap();
-
-    let root_updated = fs::read_to_string(&root_cargo_path).unwrap();
+    let err = manifest
+        .update_dependency_spec("serde", DepKind::Runtime, &Default::default(), new_spec)
+        .unwrap_err();
     assert!(
-        root_updated.contains("serde = \"2.0\""),
-        "workspace root's [workspace.dependencies] must be updated, got:\n{root_updated}"
+        matches!(err, ManifestError::InvariantViolation { .. }),
+        "expected InvariantViolation, got: {err:?}"
     );
-
-    let member_unchanged = fs::read_to_string(&member_cargo_path).unwrap();
-    assert!(
-        member_unchanged.contains("workspace = true"),
-        "member's own file must be untouched -- the write goes to the workspace root, got:\n{member_unchanged}"
-    );
+    assert_eq!(fs::read_to_string(&root_cargo_path).unwrap(), root_source);
+    assert_eq!(fs::read_to_string(&member_cargo_path).unwrap(), member_source);
 }
 
 /// `update_dependency_spec` rejects `DepKind::Peer` outright: Cargo has
@@ -1428,7 +1409,7 @@ fn update_dependency_spec_rejects_peer_dep_kind() {
 
     let new_spec = DepSpec::Range(VersionReq::parse("2.0", Ecosystem::Cargo).unwrap(), "2.0".to_string());
     let err = manifest
-        .update_dependency_spec("serde", DepKind::Peer, &Default::default(), new_spec, &permit())
+        .update_dependency_spec("serde", DepKind::Peer, &Default::default(), new_spec)
         .unwrap_err();
 
     assert!(
@@ -1723,13 +1704,8 @@ fn update_dependency_spec_self_referential_workspace_delegation_returns_invarian
         VersionReq::parse("^1.1.0", Ecosystem::Cargo).unwrap(),
         "^1.1.0".to_string(),
     );
-    let result = manifest.update_dependency_spec(
-        "serde",
-        callisto_model::DepKind::Runtime,
-        &Default::default(),
-        new_spec,
-        &permit(),
-    );
+    let result =
+        manifest.update_dependency_spec("serde", callisto_model::DepKind::Runtime, &Default::default(), new_spec);
 
     assert!(
         matches!(result, Err(ManifestError::InvariantViolation { .. })),
@@ -1776,7 +1752,7 @@ fn update_dependency_spec_refuses_a_python_locator() {
         "^1.1.0".to_string(),
     );
     let at = callisto_model::DepLocator::python(callisto_model::DepContainer::ProjectDependencies, Some(0));
-    let result = manifest.update_dependency_spec("helper", callisto_model::DepKind::Runtime, &at, spec, &permit());
+    let result = manifest.update_dependency_spec("helper", callisto_model::DepKind::Runtime, &at, spec);
     assert!(
         matches!(result, Err(ManifestError::DependencyNotFound { .. })),
         "{result:?}"
