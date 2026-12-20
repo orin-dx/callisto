@@ -1,0 +1,65 @@
+{
+  "cli_version": "0.14.2-nightly.202612170614.f54ca9c53",
+  "checkpoint_id": "01MA8E9RPWHCMQGXSDF8VJ38NJ",
+  "session_id": "7201d860-5cbf-4e1f-b2f7-802c063a6ec5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-20T00:40:54.864351Z",
+  "branch": "wp-git-access-boundary",
+  "checkpoints_count": 4,
+  "save_step_count": 9,
+  "files_touched": [],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "530e22d906d3",
+  "checkpoint_transcript_start": 532,
+  "transcript_lines_at_start": 532,
+  "token_usage": {
+    "input_tokens": 229829,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 8023996,
+    "output_tokens": 42149,
+    "api_call_count": 63
+  },
+  "session_token_usage": {
+    "input_tokens": 2094632,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 61739210,
+    "output_tokens": 182483,
+    "api_call_count": 243
+  },
+  "redaction": {
+    "replacements": 99,
+    "layers": {
+      "betterleaks": 12,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 5,
+      "entropy": 85,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 18
+  },
+  "summary": {
+    "intent": "Unknown from the transcript: only tool call names were provided, with no arguments, file paths, outputs, or user messages. It appears to be a development session involving code exploration and edits.",
+    "outcome": "Cannot be determined from the transcript. It shows many file reads, shell commands, and a series of edits across several files, plus one step-tracking update, but no results, test outcomes, or final state.",
+    "learnings": {
+      "repo": [],
+      "code": [],
+      "workflow": [
+        "The session followed a read-heavy pattern: extensive file reading and command runs first, then a batch of edits, then more reads and commands, which likely were verification (tests/builds) after the changes.",
+        "A step-tracking update (update_steps) was used partway through, after initial exploration and before the main edits."
+      ]
+    },
+    "friction": [
+      "The transcript contains only tool names without arguments or outputs, so no specific blockers or annoyances can be identified."
+    ],
+    "open_items": [
+      "Cannot be determined: no content was provided to show deferred work or tech debt. A fuller transcript with tool inputs and outputs is needed for a meaningful summary."
+    ]
+  }
+}
