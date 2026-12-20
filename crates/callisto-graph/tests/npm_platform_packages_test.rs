@@ -128,7 +128,7 @@ fn platform_packages_are_manifests_of_their_owner_not_packages() {
                 .platform()
                 .get(&format!("{owner}-{suffix}"))
                 .expect("platform must be indexed by its own name");
-            assert_eq!(plat_owner, &PackageId::Bare(owner.clone()));
+            assert_eq!(plat_owner, &PackageId::bare(&owner).unwrap());
         }
     }
     assert!(

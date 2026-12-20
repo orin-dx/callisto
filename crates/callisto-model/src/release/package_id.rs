@@ -37,12 +37,9 @@ impl ReleasePackageId {
         }
         let raw = format!("{}/{}", ecosystem.prefix(), name);
         match PackageId::parse(&raw) {
-            Ok(PackageId::Prefixed {
-                ecosystem: parsed_ecosystem,
-                name: parsed_name,
-            }) if parsed_ecosystem == ecosystem && parsed_name == name => Ok(Self {
+            Ok(parsed) if parsed.ecosystem() == Some(ecosystem) && parsed.name() == name => Ok(Self {
                 ecosystem,
-                name: parsed_name,
+                name: parsed.name().to_string(),
             }),
             _ => Err(ReleasePackageIdParseError::Malformed { raw }),
         }
@@ -93,6 +90,13 @@ impl ReleasePackageId {
             });
         }
         Ok(())
+    }
+}
+
+impl From<&ReleasePackageId> for PackageId {
+    fn from(id: &ReleasePackageId) -> Self {
+        // ReleasePackageId is already validated by PackageId::parse at construction.
+        PackageId::prefixed(id.ecosystem, &id.name).expect("ReleasePackageId is a valid PackageId")
     }
 }
 

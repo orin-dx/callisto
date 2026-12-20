@@ -901,7 +901,7 @@ fn plan_version_platform_write_from_resolves_cargo_workspace_inherited_version()
 
     // Fixture-construct the GroupMember::PlatformManifest, bypassing
     // walk.rs discovery entirely.
-    let owner = callisto_model::PackageId::Bare("cargo-owner".to_string());
+    let owner = callisto_model::PackageId::bare("cargo-owner").unwrap();
     let group_name = callisto_model::GroupName("cargo-owner-group".to_string());
     let group = ws
         .config
@@ -1017,7 +1017,7 @@ fn plan_version_emits_platform_write_for_each_of_two_platform_siblings() {
     let runner = GitRunner;
     let mut ws = Workspace::load(root.to_path_buf(), &locator, &runner).expect("workspace must load");
 
-    let owner = callisto_model::PackageId::Bare("hybrid".to_string());
+    let owner = callisto_model::PackageId::bare("hybrid").unwrap();
     let group_name = callisto_model::GroupName("hybrid-group".to_string());
     let group = ws
         .config
@@ -1129,7 +1129,7 @@ fn plan_version_merges_two_platform_siblings_optional_dep_updates_into_one_entry
     let runner = GitRunner;
     let mut ws = Workspace::load(root.to_path_buf(), &locator, &runner).expect("workspace must load");
 
-    let owner = callisto_model::PackageId::Bare("hybrid".to_string());
+    let owner = callisto_model::PackageId::bare("hybrid").unwrap();
     let group_name = callisto_model::GroupName("hybrid-group".to_string());
     let group = ws
         .config

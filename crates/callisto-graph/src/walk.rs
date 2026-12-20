@@ -326,10 +326,7 @@ impl<'a> IdentityAssigner<'a> {
 
         if self.promoted_siblings.contains_key(primary_id.name()) {
             let this_set = self.claiming_ecosystems.get(&rel_path).cloned().unwrap_or_default();
-            let promoted_id = PackageId::Prefixed {
-                ecosystem: self.primary_ecosystems[&rel_path],
-                name: primary_id.name().to_string(),
-            };
+            let promoted_id = primary_id.with_ecosystem(self.primary_ecosystems[&rel_path]);
             self.promoted_siblings
                 .entry(primary_id.name().to_string())
                 .or_default()
@@ -424,14 +421,8 @@ impl<'a> IdentityAssigner<'a> {
         // overlap would already have failed at the native_owner check above.
         let name = primary_id.name().to_string();
         // STALE-KEY REWRITE (4): re-key `package_manifest_decls` from `existing_decls` and `current_decls`, never a post-insert `.get(&primary_id)` (a miss yields an empty Vec).
-        let existing_id = PackageId::Prefixed {
-            ecosystem: self.primary_ecosystems[&existing_path],
-            name: name.clone(),
-        };
-        let current_id = PackageId::Prefixed {
-            ecosystem: self.primary_ecosystems[&rel_path],
-            name: name.clone(),
-        };
+        let existing_id = primary_id.with_ecosystem(self.primary_ecosystems[&existing_path]);
+        let current_id = primary_id.with_ecosystem(self.primary_ecosystems[&rel_path]);
         self.package_manifest_decls
             .insert(existing_id.clone(), (existing_path.clone(), existing_decls));
         self.package_manifest_decls

@@ -107,7 +107,7 @@ fn conflicting_platform_target_sources_message_names_package_and_both_sources() 
     use callisto_model::PackageId;
 
     let err = GraphError::ConflictingPlatformTargetSources {
-        package: PackageId::Bare("native-mod".to_string()),
+        package: PackageId::bare("native-mod").unwrap(),
         napi_source: "napi.targets",
         maturin_source: "[tool.maturin].targets",
     };

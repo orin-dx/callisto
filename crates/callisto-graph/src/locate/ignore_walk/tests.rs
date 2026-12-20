@@ -197,7 +197,7 @@ fn discovers_flit_based_python_package_via_shared_identity_reader() {
     assert!(
         projects
             .iter()
-            .any(|p| p.id == PackageId::Bare("my_flit_lib".to_string()) && p.ecosystem == Ecosystem::Pypi),
+            .any(|p| p.id == PackageId::bare("my_flit_lib").unwrap() && p.ecosystem == Ecosystem::Pypi),
         "Flit-based package must be discovered via [tool.flit.metadata].module, got: {projects:?}"
     );
 }
@@ -1833,4 +1833,46 @@ fn unparseable_manifest_outside_any_membership_is_skipped_not_fatal() {
         !projects.iter().any(|p| p.path == Path::new("scratch")),
         "the unparseable, non-admitted manifest must not appear as a discovered project, got: {projects:?}"
     );
+}
+
+#[test]
+fn admitted_manifest_with_invalid_package_name_is_rejected() {
+    for bad_name in ["-evil", "../escape", "/abs", "cargo/", ""] {
+        let tmp = tempdir().unwrap();
+        let root = tmp.path();
+        fs::write(
+            root.join("package.json"),
+            format!(r#"{{"name":"{bad_name}","version":"1.0.0"}}"#),
+        )
+        .unwrap();
+
+        let err = IgnoreWalkLocator::new(root).projects().unwrap_err();
+        assert!(
+            matches!(&err, LocateError::ManifestParseError { path, .. } if path.ends_with("package.json")),
+            "name `{bad_name}` must fail with ManifestParseError, got: {err:?}"
+        );
+    }
+}
+
+#[test]
+fn non_admitted_manifest_with_invalid_package_name_is_skipped() {
+    let tmp = tempdir().unwrap();
+    let root = tmp.path();
+    fs::write(root.join("package.json"), r#"{"private":true,"workspaces":["good"]}"#).unwrap();
+    fs::create_dir_all(root.join("good")).unwrap();
+    fs::write(
+        root.join("good/package.json"),
+        r#"{"name":"@scope/good","version":"1.0.0"}"#,
+    )
+    .unwrap();
+    fs::create_dir_all(root.join("scratch")).unwrap();
+    fs::write(
+        root.join("scratch/package.json"),
+        r#"{"name":"-scratch","version":"1.0.0"}"#,
+    )
+    .unwrap();
+
+    let projects = IgnoreWalkLocator::new(root).projects().unwrap();
+    assert_eq!(projects.len(), 1, "{projects:?}");
+    assert_eq!(projects[0].id.display_name(), "@scope/good");
 }

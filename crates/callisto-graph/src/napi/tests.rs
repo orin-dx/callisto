@@ -53,10 +53,10 @@ fn make_platform_role(platform: &str, arch: &str, abi: Option<&str>) -> Manifest
 }
 
 fn make_group(name: &str, main_pkg: &str, platform_members: Vec<(&str, ManifestRole, PathBuf)>) -> GroupDef {
-    let mut members = vec![GroupMember::Package(PackageId::Bare(main_pkg.to_string()))];
+    let mut members = vec![GroupMember::Package(PackageId::bare(main_pkg).unwrap())];
     for (pm_name, role, path) in platform_members {
         members.push(GroupMember::PlatformManifest {
-            owner: PackageId::Bare(main_pkg.to_string()),
+            owner: PackageId::bare(main_pkg).unwrap(),
             role,
             path,
             name: pm_name.to_string(),
@@ -140,7 +140,7 @@ fn napi_targets_index_skips_a_main_package_the_graph_does_not_have() {
     let group = GroupDef {
         name: GroupName("g".to_string()),
         kind: GroupKind::Fixed,
-        members: vec![GroupMember::Package(PackageId::Bare("absent".to_string()))],
+        members: vec![GroupMember::Package(PackageId::bare("absent").unwrap())],
     };
     let groups = GroupTable::try_from_groups(vec![group], vec![]).unwrap();
     let index = NapiTargetsIndex::load(&groups, tmp.path(), &Packages(Vec::new())).unwrap();

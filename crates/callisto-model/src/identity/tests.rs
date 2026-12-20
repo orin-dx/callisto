@@ -57,31 +57,30 @@ fn commit_sha_schema_describes_the_normalized_string() {
 
 #[test]
 fn parses_package_ids() {
-    assert_eq!(PackageId::parse("foo").unwrap(), PackageId::Bare("foo".to_string()));
+    assert_eq!(PackageId::parse("foo").unwrap(), PackageId::bare("foo").unwrap());
     assert_eq!(
         PackageId::parse("@myorg/foo").unwrap(),
-        PackageId::Bare("@myorg/foo".to_string())
+        PackageId::bare("@myorg/foo").unwrap()
+    );
+    assert_eq!(
+        PackageId::parse("My..Lib").unwrap(),
+        PackageId::bare("My..Lib").unwrap()
+    );
+    assert_eq!(
+        PackageId::parse("pypi/My..Lib").unwrap(),
+        PackageId::prefixed(Ecosystem::Pypi, "My..Lib").unwrap()
     );
     assert_eq!(
         PackageId::parse("cargo/foo").unwrap(),
-        PackageId::Prefixed {
-            ecosystem: Ecosystem::Cargo,
-            name: "foo".to_string()
-        }
+        PackageId::prefixed(Ecosystem::Cargo, "foo").unwrap()
     );
     assert_eq!(
         PackageId::parse("npm/@myorg/foo").unwrap(),
-        PackageId::Prefixed {
-            ecosystem: Ecosystem::Npm,
-            name: "@myorg/foo".to_string()
-        }
+        PackageId::prefixed(Ecosystem::Npm, "@myorg/foo").unwrap()
     );
     assert_eq!(
         PackageId::parse("npm:@myorg/foo").unwrap(),
-        PackageId::Prefixed {
-            ecosystem: Ecosystem::Npm,
-            name: "@myorg/foo".to_string()
-        }
+        PackageId::prefixed(Ecosystem::Npm, "@myorg/foo").unwrap()
     );
 }
 
@@ -89,15 +88,26 @@ fn parses_package_ids() {
 fn package_id_rejects_path_traversal() {
     assert!(PackageId::parse("/etc/passwd").is_err(), "must reject leading slashes");
 
-    let dotdot_err = PackageId::parse("../../secret").unwrap_err();
-    assert!(
-        matches!(dotdot_err, PackageIdParseError::PathTraversal { .. }),
-        "expected PathTraversal for a genuine `..` traversal, got: {dotdot_err:?}"
-    );
-    assert!(
-        dotdot_err.to_string().contains(".."),
-        "PathTraversal's message must actually reference the `..` it found, got: {dotdot_err}"
-    );
+    for input in [
+        "..",
+        "../../secret",
+        "cargo/a..b",
+        "npm/a..b",
+        "pypi/..",
+        "cargo/..",
+        "cargo:../x",
+        "a\\..\\b",
+    ] {
+        let dotdot_err = PackageId::parse(input).unwrap_err();
+        assert!(
+            matches!(dotdot_err, PackageIdParseError::PathTraversal { .. }),
+            "expected PathTraversal for `{input}`, got: {dotdot_err:?}"
+        );
+        assert!(
+            dotdot_err.to_string().contains(".."),
+            "PathTraversal's message must actually reference the `..` it found, got: {dotdot_err}"
+        );
+    }
 }
 
 /// A leading `-` is not path traversal at all (no `..` anywhere in the

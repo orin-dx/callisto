@@ -49,12 +49,14 @@ impl fmt::Display for PackageKey {
     }
 }
 
-/// Package identity across ecosystems.
+/// Validated package identity across ecosystems (`name` or `ecosystem/name`).
+///
+/// Fields are private so an invalid identity (empty, leading `/`, leading `-`, or `..`) cannot be constructed.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Deserialize)]
 #[serde(try_from = "String")]
-pub enum PackageId {
-    Bare(String),
-    Prefixed { ecosystem: Ecosystem, name: String },
+pub struct PackageId {
+    ecosystem: Option<Ecosystem>,
+    name: String,
 }
 
 string_json_schema!(PackageId);
@@ -64,7 +66,8 @@ impl PackageId {
     ///
     /// # Errors
     ///
-    /// Returns `Err` if `s` is empty, starts with `/`, contains `..`, or has a known ecosystem prefix followed by an empty name.
+    /// Returns `Err` if `s` is empty, starts with `/`, starts with `-`, contains `..`, or has a known ecosystem prefix
+    /// followed by an invalid name.
     pub fn parse(s: &str) -> Result<Self, PackageIdParseError> {
         if s.is_empty() {
             return Err(PackageIdParseError::Empty);
@@ -75,16 +78,16 @@ impl PackageId {
         if s.starts_with('-') {
             return Err(PackageIdParseError::LeadingHyphen { raw: s.to_string() });
         }
-        if s.contains("..") {
+        if has_parent_dir_segment(s) {
             return Err(PackageIdParseError::PathTraversal { raw: s.to_string() });
         }
 
         if let Some((prefix, remainder)) = s.split_once(':')
             && let Some(ecosystem) = Ecosystem::from_prefix(prefix)
         {
-            Self::validate_prefixed_remainder(s, prefix, remainder)?;
-            return Ok(PackageId::Prefixed {
-                ecosystem,
+            Self::validate_prefixed_remainder(s, ecosystem, prefix, remainder)?;
+            return Ok(Self {
+                ecosystem: Some(ecosystem),
                 name: remainder.to_string(),
             });
         }
@@ -92,19 +95,79 @@ impl PackageId {
         if let Some((prefix, remainder)) = s.split_once('/')
             && let Some(ecosystem) = Ecosystem::from_prefix(prefix)
         {
-            Self::validate_prefixed_remainder(s, prefix, remainder)?;
-            return Ok(PackageId::Prefixed {
-                ecosystem,
+            Self::validate_prefixed_remainder(s, ecosystem, prefix, remainder)?;
+            return Ok(Self {
+                ecosystem: Some(ecosystem),
                 name: remainder.to_string(),
             });
         }
 
-        Ok(PackageId::Bare(s.to_string()))
+        Ok(Self {
+            ecosystem: None,
+            name: s.to_string(),
+        })
+    }
+
+    /// Constructs a validated bare (unqualified) package identity.
+    pub fn bare(name: impl AsRef<str>) -> Result<Self, PackageIdParseError> {
+        let name = name.as_ref();
+        if name.is_empty() {
+            return Err(PackageIdParseError::Empty);
+        }
+        if name.starts_with('/') {
+            return Err(PackageIdParseError::LeadingSlash { raw: name.to_string() });
+        }
+        if name.starts_with('-') {
+            return Err(PackageIdParseError::LeadingHyphen { raw: name.to_string() });
+        }
+        if has_parent_dir_segment(name) {
+            return Err(PackageIdParseError::PathTraversal { raw: name.to_string() });
+        }
+        Ok(Self {
+            ecosystem: None,
+            name: name.to_string(),
+        })
+    }
+
+    /// Constructs a validated ecosystem-qualified package identity.
+    pub fn prefixed(ecosystem: Ecosystem, name: impl AsRef<str>) -> Result<Self, PackageIdParseError> {
+        let name = name.as_ref();
+        let prefix = ecosystem.prefix();
+        let raw = format!("{prefix}/{name}");
+        Self::validate_prefixed_remainder(&raw, ecosystem, prefix, name)?;
+        if name.starts_with('/') {
+            return Err(PackageIdParseError::LeadingSlash { raw });
+        }
+        Ok(Self {
+            ecosystem: Some(ecosystem),
+            name: name.to_string(),
+        })
+    }
+
+    /// Promotes this validated identity to `ecosystem` without re-parsing.
+    pub fn with_ecosystem(&self, ecosystem: Ecosystem) -> Self {
+        Self {
+            ecosystem: Some(ecosystem),
+            name: self.name.clone(),
+        }
+    }
+
+    /// Strips any ecosystem qualifier from this validated identity.
+    pub fn as_bare(&self) -> Self {
+        Self {
+            ecosystem: None,
+            name: self.name.clone(),
+        }
     }
 
     /// Shared validation for the remainder of an ecosystem-prefixed id (the part
     /// after the `:` or `/` separator), used by both prefixed forms in [`Self::parse`].
-    fn validate_prefixed_remainder(raw: &str, prefix: &str, remainder: &str) -> Result<(), PackageIdParseError> {
+    fn validate_prefixed_remainder(
+        raw: &str,
+        ecosystem: Ecosystem,
+        prefix: &str,
+        remainder: &str,
+    ) -> Result<(), PackageIdParseError> {
         if remainder.is_empty() {
             return Err(PackageIdParseError::EmptyNameAfterPrefix {
                 raw: raw.to_string(),
@@ -114,7 +177,13 @@ impl PackageId {
         if remainder.starts_with('-') {
             return Err(PackageIdParseError::LeadingHyphen { raw: raw.to_string() });
         }
-        if remainder.contains("..") {
+        // PyPI (PEP 503) allows consecutive dots inside names like `My..Lib`; only `..` path segments are traversal
+        // there, whereas Cargo and npm forbid `..` anywhere.
+        let invalid_dots = match ecosystem {
+            Ecosystem::Pypi => has_parent_dir_segment(remainder),
+            Ecosystem::Cargo | Ecosystem::Npm => remainder.contains(".."),
+        };
+        if invalid_dots {
             return Err(PackageIdParseError::PathTraversal { raw: raw.to_string() });
         }
         Ok(())
@@ -128,29 +197,26 @@ impl PackageId {
 
     /// Returns the canonical display form: bare names as-is, prefixed ids as `ecosystem/name`.
     pub fn display_name(&self) -> String {
-        match self {
-            PackageId::Bare(name) => name.clone(),
-            PackageId::Prefixed { ecosystem, name } => {
-                format!("{}/{}", ecosystem.prefix(), name)
-            }
+        match self.ecosystem {
+            None => self.name.clone(),
+            Some(ecosystem) => format!("{}/{}", ecosystem.prefix(), self.name),
         }
     }
 
-    /// Returns the ecosystem this id is scoped to, or `None` for a [`PackageId::Bare`] id.
+    /// Returns the ecosystem this id is scoped to, or `None` for a bare id.
     pub fn ecosystem(&self) -> Option<Ecosystem> {
-        match self {
-            PackageId::Bare(_) => None,
-            PackageId::Prefixed { ecosystem, .. } => Some(*ecosystem),
-        }
+        self.ecosystem
     }
 
     /// Returns the package name without any ecosystem prefix.
     pub fn name(&self) -> &str {
-        match self {
-            PackageId::Bare(name) => name,
-            PackageId::Prefixed { name, .. } => name,
-        }
+        &self.name
     }
+}
+
+/// True when `s` contains a `..` path-traversal segment (`..`, `../x`, `x/..`, or `a\..\b`).
+fn has_parent_dir_segment(s: &str) -> bool {
+    s.split(['/', '\\']).any(|segment| segment == "..")
 }
 
 impl fmt::Display for PackageId {

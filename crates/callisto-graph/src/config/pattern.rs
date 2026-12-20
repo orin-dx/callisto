@@ -87,8 +87,8 @@ impl PackagePattern {
     /// Like [`Self::matches`], but checks a name against an explicit set of
     /// candidate ecosystems rather than a single `PackageId`.
     ///
-    /// This is needed at walk time: discovered package ids are
-    /// [`PackageId::Bare`] (no ecosystem attached to the id itself), so the
+    /// This is needed at walk time: discovered package ids are bare
+    /// [`PackageId`] values (no ecosystem attached to the id itself), so the
     /// real ecosystem(s) of the package — sourced from its manifests — must
     /// be supplied explicitly for an ecosystem-prefixed pattern to ever be
     /// able to match.

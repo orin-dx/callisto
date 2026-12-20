@@ -34,13 +34,7 @@ impl Package {
         self.canonical_manifests()
             .map(|manifest| manifest.ecosystem())
             .min_by_key(|ecosystem| ecosystem.primary_priority())
-            .map_or_else(
-                || self.id.clone(),
-                |ecosystem| PackageId::Prefixed {
-                    ecosystem,
-                    name: self.id.name().to_string(),
-                },
-            )
+            .map_or_else(|| self.id.clone(), |ecosystem| self.id.with_ecosystem(ecosystem))
     }
 
     pub fn canonical_manifests(&self) -> impl Iterator<Item = &ManifestDecl> {
