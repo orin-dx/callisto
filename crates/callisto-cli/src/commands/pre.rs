@@ -6,7 +6,7 @@ use callisto_graph::GraphError;
 use callisto_model::format::{
     parse_pre_json, write_pre_json, write_pre_json_preserving, PreJsonError, PreMode, PreState,
 };
-use callisto_model::vcs::Pathspec;
+use callisto_model::vcs::GitAccess;
 use callisto_model::{ApplyPermit, CommandRunner, PreReport, SCHEMA_VERSION};
 
 use crate::cli::{GlobalArgs, OutputFormat, PreArgs};
@@ -16,16 +16,13 @@ use crate::runner::CliCommandRunner;
 use crate::workspace::load_workspace;
 
 /// Extracted from [`handle`] so a fake [`CommandRunner`] can exercise the `git add` without shelling out for real.
-fn stage_pre_json(runner: &dyn CommandRunner, root: &Path, rel_path: &Path) -> Result<(), CliError> {
-    let spec = Pathspec::literal(rel_path);
-    let output = runner.run("git", &["add", "--", spec.as_str()], root)?;
-    if !output.success() {
-        return Err(callisto_model::CommandError::Failed {
-            program: "git".to_string(),
-            output,
-        }
-        .into());
-    }
+fn stage_pre_json(
+    runner: &dyn CommandRunner,
+    root: &Path,
+    rel_path: &Path,
+    permit: &ApplyPermit,
+) -> Result<(), CliError> {
+    GitAccess::new(root, runner).stage_paths(&[rel_path], permit)?;
     Ok(())
 }
 
@@ -130,7 +127,7 @@ pub fn handle(args: PreArgs, global: &GlobalArgs) -> Result<ExitCode, CliError> 
             callisto_model::atomic::atomic_write(&pre_path, &text, &permit)?;
 
             // Stage pre.json so it is included in the next commit.
-            stage_pre_json(&runner, &ws.root, &rel_pre_path)?;
+            stage_pre_json(&runner, &ws.root, &rel_pre_path, &permit)?;
 
             match global.format {
                 OutputFormat::Json => {
@@ -186,7 +183,7 @@ pub fn handle(args: PreArgs, global: &GlobalArgs) -> Result<ExitCode, CliError> 
             callisto_model::atomic::atomic_write(&pre_path, &updated, &permit)?;
 
             // Mutates the same tracked file `pre enter` created, so it must be staged the same way.
-            stage_pre_json(&runner, &root, &rel_pre_path)?;
+            stage_pre_json(&runner, &root, &rel_pre_path, &permit)?;
 
             match global.format {
                 OutputFormat::Json => {

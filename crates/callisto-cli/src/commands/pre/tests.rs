@@ -259,8 +259,14 @@ fn stage_pre_json_failure_redacts_credential_from_error() {
         }
     }
 
-    let err = stage_pre_json(&LeakyGitRunner, Path::new("."), Path::new(".changeset/pre.json"))
-        .expect_err("git add failure must surface as an Err");
+    let permit = callisto_model::ApplyPermit::granted_unless_dry_run(false).expect("real run permit");
+    let err = stage_pre_json(
+        &LeakyGitRunner,
+        Path::new("."),
+        Path::new(".changeset/pre.json"),
+        &permit,
+    )
+    .expect_err("git add failure must surface as an Err");
     let rendered = format!("{err}");
     assert!(
         !rendered.contains("ghs_leaked_secret"),

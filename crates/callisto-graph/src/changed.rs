@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use callisto_model::vcs::{GitAccess, GitStdout, VcsError};
+use callisto_model::vcs::{GitAccess, VcsError};
 use callisto_model::{Package, PackageId};
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 
@@ -42,16 +42,12 @@ pub fn changed_since_ref(
     changesets_dir: &Path,
 ) -> Result<ChangedSince, GraphError> {
     let target = format!("{since}^{{commit}}");
-    let output = git
-        .runner()
-        .run("git", &["merge-base", &target, "HEAD"], git.root())
-        .map_err(VcsError::from)?;
-    let Ok(base) = GitStdout::of(output) else {
+    let Some(base) = git.merge_base(&target, "HEAD")? else {
         return Err(GraphError::Vcs(VcsError::RefNotFound {
             ref_name: since.to_string(),
         }));
     };
-    let mut paths = git.paths_differing_from(base.line(), &[])?;
+    let mut paths = git.paths_differing_from(&base, &[])?;
     paths.extend(git.untracked_paths()?);
 
     let dirs: Vec<(PathBuf, &PackageId)> = packages

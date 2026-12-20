@@ -3,7 +3,6 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::changelog::{ChangeSource, ChangelogEntry, ChangelogInput, ChangelogStyle};
 use callisto_manifests::{open, OpenContext};
-use callisto_model::vcs::GitStdout;
 use callisto_model::{BumpReason, CommandRunner, GroupKind, ManifestRole, Severity};
 
 use crate::aggregate::aggregate;
@@ -528,24 +527,8 @@ pub fn resume_input_changes<R: CommandRunner, D: DependencyResolver>(
 
 /// Refuses when a canonical manifest version differs from `HEAD` while release inputs remain or the change is staged.
 pub fn check_partial_run<R: CommandRunner, D: DependencyResolver>(ws: &Workspace<'_, R, D>) -> Result<(), GraphError> {
-    let head = match ws.git_access().head_sha() {
-        Ok(head) => head,
-        Err(error) => {
-            let output = ws
-                .runner
-                .run("git", &["rev-parse", "--verify", "--quiet", "HEAD"], &ws.root)
-                .map_err(GraphError::Command)?;
-            match output.exit_code {
-                Some(1) => return Ok(()),
-                Some(0) => return Err(error.into()),
-                _ => {
-                    return Err(GraphError::Command(callisto_model::CommandError::Failed {
-                        program: "git".to_string(),
-                        output,
-                    }))
-                }
-            }
-        }
+    let Some(head) = ws.git_access().head_sha_if_born()? else {
+        return Ok(());
     };
     let head = head.as_str();
 
@@ -651,7 +634,7 @@ fn prefetch_head_manifests<R: CommandRunner, D: DependencyResolver>(
         .iter()
         .map(|path| super::release_decision::object_at(head, path))
         .collect();
-    let Ok(blobs) = batch_blobs(ws.runner, &ws.root, &objects) else {
+    let Ok(blobs) = batch_blobs(ws.git_access(), &objects) else {
         return Ok(());
     };
     let mut texts = texts.borrow_mut();
@@ -705,18 +688,7 @@ fn head_object_exists<R: CommandRunner, D: DependencyResolver>(
     ws: &Workspace<'_, R, D>,
     spec: &str,
 ) -> Result<bool, GraphError> {
-    let output = ws
-        .runner
-        .run("git", &["rev-parse", "--verify", "--quiet", spec], &ws.root)
-        .map_err(GraphError::Command)?;
-    match output.exit_code {
-        Some(0) => Ok(true),
-        Some(1) => Ok(false),
-        _ => Err(GraphError::Command(callisto_model::CommandError::Failed {
-            program: "git".to_string(),
-            output,
-        })),
-    }
+    ws.git_access().object_exists(spec).map_err(GraphError::Command)
 }
 
 /// True when `HEAD`'s tree still has an unconsumed changeset file, read from the commit, not the working tree.
@@ -739,21 +711,8 @@ fn head_dir_has_changeset<R: CommandRunner, D: DependencyResolver>(
         // The changesets directory didn't exist at HEAD (e.g. the first `version` run); nothing left pending.
         return Ok(false);
     }
-    let output = ws
-        .runner
-        .run("git", &["ls-tree", "-z", "--name-only", &spec], &ws.root)
-        .map_err(GraphError::Command)?;
-    let names = git_stdout(output)?;
-    Ok(names.fields().any(|name| name.ends_with(".md") && name != "README.md"))
-}
-
-fn git_stdout(output: callisto_model::CommandOutput) -> Result<GitStdout, GraphError> {
-    GitStdout::of(output).map_err(|output| {
-        GraphError::Command(callisto_model::CommandError::Failed {
-            program: "git".to_string(),
-            output,
-        })
-    })
+    let names = ws.git_access().tree_entry_names(&spec).map_err(GraphError::Command)?;
+    Ok(names.iter().any(|name| name.ends_with(".md") && name != "README.md"))
 }
 
 fn manifest_blob_at<R: CommandRunner, D: DependencyResolver>(
@@ -762,15 +721,7 @@ fn manifest_blob_at<R: CommandRunner, D: DependencyResolver>(
     path: &str,
 ) -> Result<Option<String>, GraphError> {
     let spec = super::release_decision::object_at(head, path);
-    if !head_object_exists(ws, &spec)? {
-        return Ok(None);
-    }
-    let output = ws
-        .runner
-        .run("git", &["show", &spec], &ws.root)
-        .map_err(GraphError::Command)?;
-    let blob = git_stdout(output)?;
-    Ok(Some(blob.into_text()))
+    ws.git_access().read_object(&spec).map_err(GraphError::Command)
 }
 
 fn manifest_blob_in_index<R: CommandRunner, D: DependencyResolver>(
@@ -778,15 +729,7 @@ fn manifest_blob_in_index<R: CommandRunner, D: DependencyResolver>(
     path: &str,
 ) -> Result<Option<String>, GraphError> {
     let spec = format!(":./{path}");
-    if !head_object_exists(ws, &spec)? {
-        return Ok(None);
-    }
-    let output = ws
-        .runner
-        .run("git", &["show", &spec], &ws.root)
-        .map_err(GraphError::Command)?;
-    let blob = git_stdout(output)?;
-    Ok(Some(blob.into_text()))
+    ws.git_access().read_object(&spec).map_err(GraphError::Command)
 }
 
 /// The paths that differ from `HEAD` in the working tree or the index, and those that differ in the index alone.
@@ -800,30 +743,18 @@ impl SourceChanges {
         ws: &Workspace<'_, R, D>,
         head: &str,
     ) -> Result<Self, GraphError> {
-        let mut changed = BTreeSet::new();
-        let mut staged = BTreeSet::new();
-        let working_tree = vec!["diff", "--no-renames", "--name-only", "-z", "--relative", head];
-        let index = vec![
-            "diff",
-            "--cached",
-            "--no-renames",
-            "--name-only",
-            "-z",
-            "--relative",
-            head,
-        ];
-        for (args, is_index) in [(working_tree, false), (index, true)] {
-            let output = ws.runner.run("git", &args, &ws.root).map_err(GraphError::Command)?;
-            let output = git_stdout(output)?;
-            let paths = output.fields().map(str::to_owned);
-            if is_index {
-                let paths: Vec<String> = paths.collect();
-                staged.extend(paths.iter().cloned());
-                changed.extend(paths);
-            } else {
-                changed.extend(paths);
-            }
-        }
+        let git = ws.git_access();
+        let mut changed: BTreeSet<String> = git
+            .diff_names_relative(head, false)
+            .map_err(GraphError::Command)?
+            .into_iter()
+            .collect();
+        let staged: BTreeSet<String> = git
+            .diff_names_relative(head, true)
+            .map_err(GraphError::Command)?
+            .into_iter()
+            .collect();
+        changed.extend(staged.iter().cloned());
         Ok(SourceChanges { changed, staged })
     }
 }

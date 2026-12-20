@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use callisto_manifests::{open, Manifest, OpenContext, WorkspaceCargoResolver};
-use callisto_model::vcs::Pathspec;
+use callisto_model::vcs::GitAccess;
 use callisto_model::{
     ApplyPermit, CommandError, CommandRunner, DepKind, Ecosystem, LockfileRefreshResult, ManifestFormat, ManifestRole,
     Version,
@@ -281,17 +281,18 @@ pub fn apply_version_plan<R: CommandRunner>(
             }
         }
 
+        let git = GitAccess::new(root, runner);
         if !existing.is_empty() {
-            run_git_on_paths(runner, root, &["add", "--"], &existing)?;
+            git.stage_paths(&existing, permit)?;
         }
 
         if !deleted.is_empty() {
-            run_git_on_paths(runner, root, &["rm", "--cached", "--ignore-unmatch", "--"], &deleted)?;
+            git.unstage_removed_paths(&deleted, permit)?;
         }
 
         if !deferred_deletions.is_empty() {
             let deferred: Vec<&PathBuf> = deferred_deletions.iter().collect();
-            run_git_on_paths(runner, root, &["rm", "--cached", "--ignore-unmatch", "--"], &deferred)?;
+            git.unstage_removed_paths(&deferred, permit)?;
 
             // Keep the inputs on disk until their removal is staged so a failed index update can be retried.
             for path in &deferred_deletions {
@@ -644,27 +645,6 @@ fn active_ecosystems(plan: &VersionPlan) -> HashSet<Ecosystem> {
             .filter_map(|update| of_manifest(&update.manifest)),
     );
     active
-}
-
-/// Runs `git <prefix> <paths...>` in `root` with each path matched literally, mapping a non-zero exit to
-/// `GraphError::Command`.
-fn run_git_on_paths<R: CommandRunner>(
-    runner: &R,
-    root: &Path,
-    prefix: &[&str],
-    paths: &[&PathBuf],
-) -> Result<(), GraphError> {
-    let rendered: Vec<Pathspec> = paths.iter().map(|p| Pathspec::literal(p)).collect();
-    let mut args: Vec<&str> = prefix.to_vec();
-    args.extend(rendered.iter().map(Pathspec::as_str));
-    let output = runner.run("git", &args, root)?;
-    if !output.success() {
-        return Err(GraphError::Command(CommandError::Failed {
-            program: "git".to_string(),
-            output,
-        }));
-    }
-    Ok(())
 }
 
 /// Regenerates the lockfile of each active ecosystem with the ecosystem's own tool. For Python,

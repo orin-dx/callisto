@@ -32,7 +32,7 @@ fn read(stdout: &str, objects: &[&str]) -> Result<Vec<BatchBlob>, GraphError> {
         exit_code: 0,
     };
     let objects: Vec<String> = objects.iter().map(|object| (*object).to_owned()).collect();
-    batch_blobs(&runner, Path::new("."), &objects)
+    batch_blobs(&GitAccess::new(Path::new("."), &runner), &objects)
 }
 
 fn malformed(stdout: &str, objects: &[&str]) -> String {
@@ -72,7 +72,9 @@ fn no_objects_ask_nothing() {
         }
     }
 
-    assert!(batch_blobs(&Never, Path::new("."), &[]).unwrap().is_empty());
+    assert!(batch_blobs(&GitAccess::new(Path::new("."), &Never), &[])
+        .unwrap()
+        .is_empty());
 }
 
 #[test]
@@ -82,7 +84,7 @@ fn a_failing_git_fails_the_read() {
         exit_code: 128,
     };
 
-    assert!(batch_blobs(&runner, Path::new("."), &["HEAD:a".to_owned()]).is_err());
+    assert!(batch_blobs(&GitAccess::new(Path::new("."), &runner), &["HEAD:a".to_owned()]).is_err());
 }
 
 /// Each way the framing can be wrong fails the whole batch, so one manifest's text is never taken for another's.

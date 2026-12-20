@@ -1,6 +1,6 @@
 //! Many `<rev>:<path>` blobs from one `git cat-file --batch`, so a read costs a line of stdin and not a process.
 
-use callisto_model::CommandRunner;
+use callisto_model::vcs::GitAccess;
 
 use super::release_decision::{command_malformed_output, command_non_zero_exit};
 use crate::GraphError;
@@ -57,24 +57,14 @@ pub(crate) enum BatchBlob {
 /// content to a different path because an undetected desync shifted every
 /// later offset would be a far worse failure mode than an outright
 /// rejection.
-pub(crate) fn batch_blobs<R: CommandRunner + ?Sized>(
-    runner: &R,
-    root: &std::path::Path,
-    objects: &[String],
-) -> Result<Vec<BatchBlob>, GraphError> {
+pub(crate) fn batch_blobs(git: &GitAccess<'_>, objects: &[String]) -> Result<Vec<BatchBlob>, GraphError> {
     if objects.is_empty() {
         return Ok(Vec::new());
     }
 
     const BATCH_ARGS: [&str; 2] = ["cat-file", "--batch"];
 
-    let mut stdin = String::new();
-    for object in objects {
-        stdin.push_str(object);
-        stdin.push('\n');
-    }
-
-    let output = runner.run_with_stdin("git", &BATCH_ARGS, root, stdin.as_bytes())?;
+    let output = git.cat_file_batch_raw(objects)?;
     if !output.success() {
         return Err(command_non_zero_exit("git", &BATCH_ARGS, &output));
     }
