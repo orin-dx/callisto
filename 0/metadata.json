@@ -1,0 +1,76 @@
+{
+  "cli_version": "0.14.2-nightly.202612170614.f54ca9c53",
+  "checkpoint_id": "01MA8M6QDMMAK3D5ZWMVJJFCCY",
+  "session_id": "7201d860-5cbf-4e1f-b2f7-802c063a6ec5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-20T02:24:09.133063Z",
+  "branch": "wp-package-id-type-invariant",
+  "checkpoints_count": 4,
+  "save_step_count": 11,
+  "files_touched": [],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "65900eb848b1",
+  "checkpoint_transcript_start": 921,
+  "transcript_lines_at_start": 921,
+  "token_usage": {
+    "input_tokens": 212410,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 29912380,
+    "output_tokens": 38477,
+    "api_call_count": 71
+  },
+  "session_token_usage": {
+    "input_tokens": 2823627,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 114305529,
+    "output_tokens": 279815,
+    "api_call_count": 394
+  },
+  "redaction": {
+    "replacements": 101,
+    "layers": {
+      "betterleaks": 14,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 5,
+      "entropy": 85,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 22
+  },
+  "summary": {
+    "intent": "Introduce a private-field `PackageId` type in the callisto codebase (branch `wp-package-id-type-invariant`) so package ID validation is enforced at compile time across discovery and selector resolution, then get it through tests, commit, sign, push, and link to Trail #550.",
+    "outcome": "Implemented the PackageId invariant and iteratively fixed its `..` validation to satisfy `error_code_hygiene_tests` (E338 on `cargo/a..b`) and `ecosystem_bugs_test` (PEP 503 `My..Lib`). `just pre-push && just doc-check` passed, but the final `just test` was still running, so the commit, push, and Trail link were not completed in the transcript.",
+    "learnings": {
+      "repo": [
+        "The workflow uses `just` recipes: `just test`, `just pre-push`, `just doc-check`; the CLI tests run with a `--profile ci` nextest profile.",
+        "Workspace crates include `callisto-model`, `callisto-graph`, and `callisto-cli`; the CLI crate is where the PackageId validation failures surfaced.",
+        "`error_code_hygiene_tests` expects error code E338 for `cargo/a..b`, so Cargo and npm names must reject `..` anywhere.",
+        "`ecosystem_bugs_test` requires PyPI names like `My..Lib` to be accepted, since PEP 503 normalization permits consecutive dots; PyPI and bare names should only reject `..` as a path-traversal segment.",
+        "Work is tracked via PRs (e.g. #726 `wp-git-access-simplify`, merged to main) and Trail issues (#550)."
+      ],
+      "code": [],
+      "workflow": [
+        "Run crates individually (`cargo test -p <crate>`) or with the nextest CI profile to isolate which test fails when the full `just test` output is hard to read.",
+        "`just pre-push && just doc-check` passing does not guarantee `just test` passes; the ecosystem-specific edge cases only showed up in the full test run.",
+        "Validation rules that differ per ecosystem need a test for each ecosystem before being tightened globally."
+      ]
+    },
+    "friction": [
+      "The first `..` fix satisfied one test (`error_code_hygiene_tests`) but broke another (`ecosystem_bugs_test`), requiring a second round of changes.",
+      "It was hard to identify the failing test, requiring multiple runs to capture the exact nextest output.",
+      "`just test` runs were long, with repeated waiting on results."
+    ],
+    "open_items": [
+      "Confirm the final `just test` run passes on `wp-package-id-type-invariant`.",
+      "Commit, sign, push, and link the branch to Trail #550 once tests pass.",
+      "Check that the per-ecosystem `..` validation rules in `PackageId` are covered by dedicated unit tests."
+    ]
+  }
+}
