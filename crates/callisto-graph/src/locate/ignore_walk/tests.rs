@@ -120,6 +120,27 @@ fn a_symlink_that_holds_no_package_is_ignored() {
     assert!(projects.iter().any(|p| p.path == Path::new(".")), "{projects:?}");
 }
 
+/// A symlinked canonical manifest inside a real directory is rejected at discovery time, matching symlinked dirs.
+#[cfg(unix)]
+#[test]
+fn a_symlinked_manifest_file_in_a_real_directory_is_an_error() {
+    let root = tempdir().unwrap();
+    let external = tempdir().unwrap();
+    fs::write(
+        external.path().join("Cargo.toml"),
+        "[package]\nname = \"ext\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
+    fs::create_dir_all(root.path().join("pkg")).unwrap();
+    std::os::unix::fs::symlink(external.path().join("Cargo.toml"), root.path().join("pkg/Cargo.toml")).unwrap();
+
+    let err = IgnoreWalkLocator::new(root.path()).projects().unwrap_err();
+    assert!(
+        matches!(&err, LocateError::SymlinkedPackage { path } if path == Path::new("pkg/Cargo.toml")),
+        "{err:?}"
+    );
+}
+
 /// Spec: a `pyproject.toml` workspace's `[tool.uv.workspace] exclude`
 /// entry must be honored by discovery, matching the Cargo/npm branches'
 /// own membership filtering -- a Python package under an excluded path

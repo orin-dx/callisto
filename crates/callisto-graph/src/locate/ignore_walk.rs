@@ -166,11 +166,12 @@ impl ProjectLocator for IgnoreWalkLocator {
                     path: rel.clone(),
                     ecosystem,
                 };
+                let manifest_file = ecosystem.canonical_manifest_format().file_name();
                 if admitted {
-                    reject_symlinked_package(&self.root, &rel)?;
+                    reject_symlinked_package(&self.root, &rel, manifest_file)?;
                     results.push(project);
                 } else if ecosystem == Ecosystem::Npm && callisto_manifests::npm_role_from_source(&content).is_some() {
-                    reject_symlinked_package(&self.root, &rel)?;
+                    reject_symlinked_package(&self.root, &rel, manifest_file)?;
                     platform_candidates.push(project);
                 }
             }
@@ -212,9 +213,9 @@ fn read_manifests(path: &Path) -> DirectoryManifests {
     (parsed, failures)
 }
 
-/// Git cannot stage a path beneath a symbolic link, so a package there could be edited on disk but never committed.
-/// Discovery follows links only so that it can name such a package here instead of silently skipping it.
-fn reject_symlinked_package(root: &Path, rel: &Path) -> Result<(), LocateError> {
+/// Git cannot stage a path beneath a symbolic link, and editing a symlinked manifest would replace the link or write
+/// outside the repository. Discovery follows links only so that it can name such a package here instead of skipping it.
+fn reject_symlinked_package(root: &Path, rel: &Path, manifest_file: &str) -> Result<(), LocateError> {
     let mut current = root.to_path_buf();
     for component in rel.components() {
         current.push(component);
@@ -227,6 +228,16 @@ fn reject_symlinked_package(root: &Path, rel: &Path) -> Result<(), LocateError> 
                 path: rel.to_path_buf(),
             });
         }
+    }
+    let manifest = current.join(manifest_file);
+    let metadata = std::fs::symlink_metadata(&manifest).map_err(|error| LocateError::Walk {
+        path: manifest.clone(),
+        message: error.to_string(),
+    })?;
+    if metadata.file_type().is_symlink() {
+        return Err(LocateError::SymlinkedPackage {
+            path: rel.join(manifest_file),
+        });
     }
     Ok(())
 }
