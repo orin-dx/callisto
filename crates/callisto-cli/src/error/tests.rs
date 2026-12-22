@@ -243,7 +243,6 @@ fn typed_release_errors_carry_code_and_help() {
         CliError::ReleaseOrchestrationFlagsRequired,
         CliError::ReleaseUnexpectedArtifactInputs,
         CliError::ReleaseMissingArtifactInputs,
-        CliError::ReleaseEnvelopeInvalid { detail: "x".to_owned() },
         CliError::ReleaseReceiptIssue { detail: "x".to_owned() },
         CliError::ReleaseIntentInvalid {
             path: "x".to_owned(),
