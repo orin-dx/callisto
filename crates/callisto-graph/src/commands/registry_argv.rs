@@ -171,10 +171,21 @@ fn verify_cargo_ondisk_version(
     Ok(())
 }
 
-/// `cargo package --locked -p <crate>...` for the crates of one Cargo workspace, run from that workspace's directory.
-/// One call for the whole set: a crate cannot resolve an unpublished sibling of the same release on its own.
+/// `cargo fetch --locked` for one Cargo workspace: downloads dependencies, which may need registry tokens, without
+/// running any project code.
+pub fn cargo_fetch_argv(workspace_dir: &Path) -> Argv {
+    Argv {
+        program: "cargo".to_string(),
+        args: vec!["fetch".to_string(), "--locked".to_string()],
+        cwd: workspace_dir.to_path_buf(),
+    }
+}
+
+/// `cargo package --locked --offline -p <crate>...` for the crates of one Cargo workspace, run from that workspace's
+/// directory after [`cargo_fetch_argv`]. One call for the whole set: a crate cannot resolve an unpublished sibling of
+/// the same release on its own.
 pub fn cargo_package_argv(workspace_dir: &Path, crates: &[String]) -> Argv {
-    let mut args = vec!["package".to_string(), "--locked".to_string()];
+    let mut args = vec!["package".to_string(), "--locked".to_string(), "--offline".to_string()];
     for name in crates {
         args.push("-p".to_string());
         args.push(name.clone());

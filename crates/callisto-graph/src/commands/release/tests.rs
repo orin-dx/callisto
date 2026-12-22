@@ -605,14 +605,14 @@ fn packages_whose_names_flatten_alike_are_packed_sealed_and_published_separately
     }
 }
 
-/// Git is real; every other command is recorded and succeeds, so the `cargo package` calls can be read back.
+/// Git is real; cargo is recorded and succeeds, so the `cargo fetch` and `cargo package` calls can be read back.
 struct CargoPackageRecorder {
     calls: std::sync::Mutex<Vec<(std::path::PathBuf, Vec<String>)>>,
 }
 
 impl CommandRunner for CargoPackageRecorder {
     fn run(&self, program: &str, args: &[&str], cwd: &Path) -> Result<CommandOutput, CommandError> {
-        if program == "cargo" && args.first() == Some(&"package") {
+        if program == "cargo" {
             self.calls.lock().unwrap().push((
                 cwd.canonicalize().unwrap(),
                 args.iter().map(|arg| (*arg).to_owned()).collect(),
@@ -734,12 +734,17 @@ fn package_calls(
         .collect()
 }
 
-fn call(cwd: &str, crates: &[&str]) -> (std::path::PathBuf, Vec<String>) {
-    let mut args = vec!["package".to_owned(), "--locked".to_owned()];
+/// The fetch, then the offline package, that one Cargo workspace gets.
+fn call(cwd: &str, crates: &[&str]) -> [(std::path::PathBuf, Vec<String>); 2] {
+    let mut args = vec!["package".to_owned(), "--locked".to_owned(), "--offline".to_owned()];
     for name in crates {
         args.extend(["-p".to_owned(), (*name).to_owned()]);
     }
-    (std::path::PathBuf::from(cwd), args)
+    let fetch = vec!["fetch".to_owned(), "--locked".to_owned()];
+    [
+        (std::path::PathBuf::from(cwd), fetch),
+        (std::path::PathBuf::from(cwd), args),
+    ]
 }
 
 /// A layout with its Cargo workspace under `native/` and no root manifest packages from there, once, with every
@@ -754,14 +759,14 @@ fn crates_of_a_nested_cargo_workspace_are_packaged_together_from_its_directory()
         ],
         &[],
     );
-    assert_eq!(calls, [call("native", &["alpha", "beta"])]);
+    assert_eq!(calls, call("native", &["alpha", "beta"]));
 }
 
 /// Only crate publishes are packaged: an npm package of the same plan is never handed to cargo.
 #[test]
 fn an_npm_package_in_the_plan_is_not_packaged_with_cargo() {
     let calls = package_calls(&[("Cargo.toml", "\"core\"")], &[("core", "core/Cargo.toml")], &["web"]);
-    assert_eq!(calls, [call("", &["core"])]);
+    assert_eq!(calls, call("", &["core"]));
 }
 
 /// One call per owning workspace, each from its own directory; the common single-workspace layout is one call
@@ -780,14 +785,17 @@ fn each_cargo_workspace_of_a_release_is_packaged_in_its_own_call_from_its_own_di
         ],
         &[],
     );
-    assert_eq!(calls, [call("native", &["alpha", "beta"]), call("tools", &["gamma"])]);
+    assert_eq!(
+        calls,
+        [call("native", &["alpha", "beta"]), call("tools", &["gamma"])].concat()
+    );
 
     let single = package_calls(
         &[("Cargo.toml", "\"a\", \"b\"")],
         &[("a", "a/Cargo.toml"), ("b", "b/Cargo.toml")],
         &[],
     );
-    assert_eq!(single, [call("", &["a", "b"])]);
+    assert_eq!(single, call("", &["a", "b"]));
 }
 
 /// A plan that publishes only a crate has nothing to pack.

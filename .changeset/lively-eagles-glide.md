@@ -2,4 +2,6 @@
 callisto-cli: patch
 ---
 
-**Withheld named Cargo registry tokens during crate packaging:** `callisto release package-cargo` now strips `CARGO_REGISTRIES_<NAME>_TOKEN` variables alongside `CARGO_REGISTRY_TOKEN` so crate build scripts and proc macros cannot read private registry tokens.
+**Crate packaging no longer exposes Cargo registry tokens to build scripts:** `callisto release package-cargo` fetches dependencies with your registry tokens, then packages offline with every `CARGO_REGISTRY_TOKEN` and `CARGO_REGISTRIES_<NAME>_TOKEN` withheld, so build scripts and proc macros cannot read them.
+
+- Crates that depend on a private registry requiring authentication still package: the fetch step uses the token.

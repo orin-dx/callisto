@@ -347,13 +347,20 @@ pub(crate) fn build_python_into(
 }
 
 /// Compiles the crates of one Cargo workspace by packaging them in one call, with registry credentials withheld.
+/// Dependencies are fetched first with the registry tokens, so a private registry that requires authentication still
+/// serves them; the package step then runs project code offline without any token.
 pub(crate) fn package_cargo_workspace(
     context: &ProviderContext<'_>,
     workspace_dir: &std::path::Path,
     crates: &[String],
 ) -> Result<(), GraphError> {
-    let argv = registry_argv::cargo_package_argv(workspace_dir, crates);
-    let output = run_build_argv(context, &argv)?;
+    let fetch = registry_argv::cargo_fetch_argv(workspace_dir);
+    succeeded(&fetch, run_argv(context, &fetch, timeouts::PUBLISH)?)?;
+    let package = registry_argv::cargo_package_argv(workspace_dir, crates);
+    succeeded(&package, run_build_argv(context, &package)?)
+}
+
+fn succeeded(argv: &registry_argv::Argv, output: CommandOutput) -> Result<(), GraphError> {
     if output.exit_code != Some(0) {
         return Err(GraphError::ReleaseCommand {
             program: argv.program.clone(),
