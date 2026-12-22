@@ -1,0 +1,16 @@
+{
+  "tool_use_id": "toolu_01G47TCrCF3ZBBF91urxDVaq",
+  "agent_id": "aae2ad0d75512a4b0",
+  "subagent_type": "bug-hunter",
+  "task_description": "Verify Tier 2 architecture claims",
+  "token_usage": {
+    "input_tokens": 100,
+    "cache_creation_tokens": 103324,
+    "cache_read_tokens": 3318122,
+    "output_tokens": 17798,
+    "api_call_count": 50
+  },
+  "started_at": "2026-12-19T12:34:36.787328-08:00",
+  "completed_at": "2026-12-19T12:37:48.488792-08:00",
+  "transcript_unavailable_reason": "transcript unreadable"
+}

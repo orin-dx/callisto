@@ -1,0 +1,55 @@
+{
+  "cli_version": "0.14.2-nightly.202612170614.f54ca9c53",
+  "checkpoint_id": "01MAE0AWRK3003XGNP60XP6228",
+  "strategy": "manual-commit",
+  "branch": "worktree-wp-cargo-package-offline",
+  "checkpoints_count": 9,
+  "files_touched": [
+    ".changeset/lively-eagles-glide.md",
+    "crates/callisto-cli/tests/release_hardening_tests.rs",
+    "crates/callisto-graph/src/commands/registry_argv.rs",
+    "crates/callisto-graph/src/commands/release/capability.rs",
+    "crates/callisto-graph/src/commands/release/provider/registry.rs",
+    "crates/callisto-graph/src/commands/release/tests.rs",
+    "docs/architecture/release.md",
+    "docs/specs/release.json"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 116,
+    "cache_creation_tokens": 714661,
+    "cache_read_tokens": 11976906,
+    "output_tokens": 36582,
+    "api_call_count": 58,
+    "subagent_tokens": {
+      "input_tokens": 344,
+      "cache_creation_tokens": 407491,
+      "cache_read_tokens": 11945522,
+      "output_tokens": 76064,
+      "api_call_count": 172
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 1507,
+    "layers": {
+      "betterleaks": 22,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 43,
+      "credentialed_uri": 14,
+      "entropy": 1438,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
