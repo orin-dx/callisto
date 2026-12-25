@@ -84,10 +84,12 @@ pub fn status<R: CommandRunner, D: DependencyResolver, I: SeverityInference>(
         strict: opts.strict,
         allow_empty_changesets: true,
     };
-    // `plan_version` hard-errors on an ambiguous entry or unparseable changeset; status reports the diagnostic and skips severity planning.
+    // `plan_version` hard-errors on an ambiguous, unknown, or unparseable changeset entry; status reports diagnostics instead.
     let plan = match plan_version(ws, inference, &version_opts) {
         Ok(plan) => Some(plan),
-        Err(GraphError::AmbiguousName { .. } | GraphError::ParseChangeset { .. }) => None,
+        Err(
+            GraphError::AmbiguousName { .. } | GraphError::ParseChangeset { .. } | GraphError::UnknownPackage { .. },
+        ) => None,
         Err(e) => return Err(e),
     };
     let planned_severity: BTreeMap<PackageId, Severity> = plan
