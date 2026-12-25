@@ -1,5 +1,11 @@
 # callisto-model
 
+## 0.24.0
+
+_2026-12-25 · [compare](https://github.com/orin-dx/callisto/compare/callisto-model@0.23.0...callisto-model@0.24.0)_
+
+- Released together with the `workspace` fixed group.
+
 ## 0.23.0
 
 _2026-12-16 · [compare](https://github.com/orin-dx/callisto/compare/callisto-model@0.22.0...callisto-model@0.23.0)_
