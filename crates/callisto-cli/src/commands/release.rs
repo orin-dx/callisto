@@ -236,10 +236,8 @@ fn release(
     }
     let callisto_model::SourceIdentity::GitCommit { sha } = intent.snapshot().source();
     // A local run is its own orchestration, so both revisions are the source commit.
-    let envelope =
-        ReleaseRunEnvelopeV1::new(sha.clone(), &intent, None).map_err(|error| CliError::ReleaseEnvelopeInvalid {
-            detail: error.to_string(),
-        })?;
+    let envelope = ReleaseRunEnvelopeV1::new(sha.clone(), &intent, None)
+        .map_err(|source| GraphError::ReleaseRunEnvelope { source })?;
     let capability = validate_local_release_intent(&root, &locator, &runner, intent)?;
     let state = execute_release(&capability, &permit, &envelope, None)?;
     let receipt_document =
@@ -920,9 +918,7 @@ fn execute(args: ReleaseExecuteArgs, global: &GlobalArgs) -> Result<ExitCode, Cl
             .as_ref()
             .map(|artifacts| artifacts.manifest().digest()),
     )
-    .map_err(|error| CliError::ReleaseEnvelopeInvalid {
-        detail: error.to_string(),
-    })?;
+    .map_err(|source| GraphError::ReleaseRunEnvelope { source })?;
     let runner = CliCommandRunner;
     let source_global = source_global(global, args.source_root.as_deref());
     let source_workspace = load_workspace(&source_global, &runner)?;

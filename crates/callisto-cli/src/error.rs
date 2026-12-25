@@ -305,13 +305,6 @@ pub enum CliError {
     #[diagnostic(code(E233), help("pass both --artifact-manifest and --artifact-dir"))]
     ReleaseMissingArtifactInputs,
 
-    #[error("release run envelope is not valid for this intent: {detail}")]
-    #[diagnostic(
-        code(E234),
-        help("re-check the orchestration revision and artifact manifest against the intent")
-    )]
-    ReleaseEnvelopeInvalid { detail: String },
-
     #[error("cannot issue terminal release receipt: {detail}")]
     #[diagnostic(
         code(E235),
