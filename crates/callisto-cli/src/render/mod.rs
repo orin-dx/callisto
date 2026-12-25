@@ -102,7 +102,7 @@ pub fn render_version<W: io::Write>(report: &VersionReport, cfg: &ResolvedConfig
     render_diagnostics(&report.diagnostics, Some(cfg), w)
 }
 
-pub fn render_snapshot<W: io::Write>(report: &SnapshotReport, w: &mut W) -> io::Result<()> {
+pub fn render_snapshot<W: io::Write>(report: &SnapshotReport, cfg: &ResolvedConfig, w: &mut W) -> io::Result<()> {
     writeln!(w, "Snapshot Tag: {}", report.snapshot_tag)?;
     for bump in &report.bumps {
         writeln!(
@@ -113,7 +113,7 @@ pub fn render_snapshot<W: io::Write>(report: &SnapshotReport, w: &mut W) -> io::
             bump.to.raw()
         )?;
     }
-    Ok(())
+    render_diagnostics(&report.diagnostics, Some(cfg), w)
 }
 
 pub fn render_compose_pr_body<W: io::Write>(report: &ComposePrBodyReport, w: &mut W) -> io::Result<()> {
