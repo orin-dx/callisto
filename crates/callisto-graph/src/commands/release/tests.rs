@@ -798,6 +798,105 @@ fn each_cargo_workspace_of_a_release_is_packaged_in_its_own_call_from_its_own_di
     assert_eq!(single, call("", &["a", "b"]));
 }
 
+#[test]
+fn package_cargo_retries_without_offline_only_on_offline_cache_miss() {
+    struct FallbackRunner {
+        offline_stderr: &'static str,
+        calls: std::sync::Mutex<Vec<Vec<String>>>,
+    }
+    impl CommandRunner for FallbackRunner {
+        fn run(&self, program: &str, args: &[&str], cwd: &Path) -> Result<CommandOutput, CommandError> {
+            if program == "cargo" {
+                let recorded: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
+                let is_offline_pkg = recorded.first().map(String::as_str) == Some("package")
+                    && recorded.iter().any(|arg| arg == "--offline");
+                self.calls.lock().unwrap().push(recorded);
+                if is_offline_pkg {
+                    return Ok(CommandOutput {
+                        exit_code: Some(101),
+                        stdout: String::new(),
+                        stderr: self.offline_stderr.to_owned(),
+                    });
+                }
+                return Ok(CommandOutput {
+                    exit_code: Some(0),
+                    stdout: String::new(),
+                    stderr: String::new(),
+                });
+            }
+            RealGitRunner.run(program, args, cwd)
+        }
+
+        fn run_with_timeout_env_filtered(
+            &self,
+            program: &str,
+            args: &[&str],
+            cwd: &Path,
+            _timeout: std::time::Duration,
+            removed: &[&str],
+        ) -> Result<CommandOutput, CommandError> {
+            assert!(
+                removed.contains(&"CARGO_REGISTRY_TOKEN"),
+                "cargo package must withhold Cargo registry tokens on both offline and online fallback: {removed:?}"
+            );
+            self.run(program, args, cwd)
+        }
+
+        fn run_with_stdin(
+            &self,
+            program: &str,
+            args: &[&str],
+            cwd: &Path,
+            stdin: &[u8],
+        ) -> Result<CommandOutput, CommandError> {
+            RealGitRunner.run_with_stdin(program, args, cwd, stdin)
+        }
+    }
+
+    let (dir, _) = fixture();
+    let locator = crate::IgnoreWalkLocator::new(dir.path());
+
+    // Offline cache-miss (e.g. already-published sibling omitted from workspace fetch): retries without `--offline`.
+    let runner = FallbackRunner {
+        offline_stderr: "note: offline mode (via `--offline`) can sometimes cause surprising resolution failures",
+        calls: Default::default(),
+    };
+    let intent = build_release_intent(dir.path(), &locator, &runner, &decision(), None)
+        .unwrap()
+        .0;
+    let validated = validate_release_intent(dir.path(), &locator, &runner, intent).unwrap();
+    let packaged = validated.package_cargo_crates().unwrap();
+    assert_eq!(packaged, ["release-fixture"]);
+    let calls = runner.calls.lock().unwrap().clone();
+    assert_eq!(
+        calls,
+        vec![
+            vec!["fetch", "--locked"],
+            vec!["package", "--locked", "--offline", "-p", "release-fixture"],
+            vec!["package", "--locked", "-p", "release-fixture"],
+        ]
+    );
+
+    // Real compile error: does not retry online.
+    let failing = FallbackRunner {
+        offline_stderr: "error[E0425]: cannot find value `missing` in this scope",
+        calls: Default::default(),
+    };
+    let intent = build_release_intent(dir.path(), &locator, &failing, &decision(), None)
+        .unwrap()
+        .0;
+    let validated = validate_release_intent(dir.path(), &locator, &failing, intent).unwrap();
+    assert!(validated.package_cargo_crates().is_err());
+    let calls = failing.calls.lock().unwrap().clone();
+    assert_eq!(
+        calls,
+        vec![
+            vec!["fetch", "--locked"],
+            vec!["package", "--locked", "--offline", "-p", "release-fixture"],
+        ]
+    );
+}
+
 /// A plan that publishes only a crate has nothing to pack.
 #[test]
 fn packing_a_plan_with_no_npm_publish_runs_no_pack() {

@@ -44,7 +44,7 @@
     {
       "name": "callisto release package-cargo (hidden)",
       "signature": "callisto release package-cargo [--source-root DIR] --intent FILE",
-      "description": "Runs `cargo fetch --locked` and then `cargo package --locked --offline -p <crate>...` for every crate the plan publishes, one pair per owning Cargo workspace and from that workspace's directory; the fetch keeps the Cargo registry tokens, so a registry that requires authentication can serve dependencies, and the package step, which runs build scripts and proc macros, gets none of them.",
+      "description": "Runs `cargo fetch --locked` and then `cargo package --locked --offline -p <crate>...` for every crate the plan publishes, one pair per owning Cargo workspace and from that workspace's directory; the fetch keeps the Cargo registry tokens, so a registry that requires authentication can serve dependencies, and the package step, which runs build scripts and proc macros, gets none of them. If `--offline` reports an offline cache miss (such as an already-published sibling omitted from the workspace fetch), retries `cargo package --locked -p <crate>...` without `--offline`, still withholding all Cargo registry tokens.",
       "error_conditions": [
         "--dry-run: E309.",
         "Plan publishes no crate: E308.",

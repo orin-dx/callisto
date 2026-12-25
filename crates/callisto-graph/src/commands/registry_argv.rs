@@ -185,7 +185,20 @@ pub fn cargo_fetch_argv(workspace_dir: &Path) -> Argv {
 /// directory after [`cargo_fetch_argv`]. One call for the whole set: a crate cannot resolve an unpublished sibling of
 /// the same release on its own.
 pub fn cargo_package_argv(workspace_dir: &Path, crates: &[String]) -> Argv {
-    let mut args = vec!["package".to_string(), "--locked".to_string(), "--offline".to_string()];
+    cargo_package_argv_with_mode(workspace_dir, crates, true)
+}
+
+/// `cargo package --locked -p <crate>...` (without `--offline`), used as a token-free fallback when an independent-versioning
+/// workspace packages a crate that depends on an already-published `{ path, version }` sibling not cached by workspace `cargo fetch`.
+pub fn cargo_package_online_argv(workspace_dir: &Path, crates: &[String]) -> Argv {
+    cargo_package_argv_with_mode(workspace_dir, crates, false)
+}
+
+fn cargo_package_argv_with_mode(workspace_dir: &Path, crates: &[String], offline: bool) -> Argv {
+    let mut args = vec!["package".to_string(), "--locked".to_string()];
+    if offline {
+        args.push("--offline".to_string());
+    }
     for name in crates {
         args.push("-p".to_string());
         args.push(name.clone());
