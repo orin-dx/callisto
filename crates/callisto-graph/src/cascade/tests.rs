@@ -245,11 +245,8 @@ fn bare_package(id: &PackageId) -> Package {
 
 #[test]
 fn test_dual_identity_rewrite_key_preserves_declared_name() {
-    let dep_target = PackageId::Bare("my-native-lib".to_string());
-    let dependent = PackageId::Prefixed {
-        ecosystem: Ecosystem::Npm,
-        name: "dep-app".to_string(),
-    };
+    let dep_target = PackageId::bare("my-native-lib").unwrap();
+    let dependent = PackageId::prefixed(Ecosystem::Npm, "dep-app").unwrap();
 
     let edge = DepEdge {
         locator: Default::default(),
@@ -378,7 +375,7 @@ fn test_rewrite_retains_declared_name_without_identity_registration() {
 /// Prefixed None-registration case.
 #[test]
 fn test_bare_target_with_no_registration_falls_back_to_name() {
-    let dep_target = PackageId::Bare("foo".to_string());
+    let dep_target = PackageId::bare("foo").unwrap();
     let dependent = PackageId::parse("pkg-app").unwrap();
     let edge = make_dep_edge(&dependent, &dep_target, "^1.0.0", Ecosystem::Cargo);
 
@@ -1901,10 +1898,7 @@ fn cascade_reason_names_the_final_version_after_a_fixed_group_realigns() {
 
 #[test]
 fn workspace_shorthand_cascades_when_the_new_version_leaves_its_published_range() {
-    let npm = |name: &str| PackageId::Prefixed {
-        ecosystem: Ecosystem::Npm,
-        name: name.to_string(),
-    };
+    let npm = |name: &str| PackageId::prefixed(Ecosystem::Npm, name).unwrap();
     let a = npm("a");
     let dependents = [("b", "*"), ("c", "^"), ("d", "~")].map(|(name, suffix)| (npm(name), suffix));
     let edges = dependents

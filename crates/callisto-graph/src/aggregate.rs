@@ -567,7 +567,7 @@ where
                     // Exit deletes pre.json, so an archived note skipped here would never be released.
                     None if is_exiting && archived_paths.contains(&cs.path) => {
                         return Err(GraphError::UnknownPackage {
-                            id,
+                            id: id.display_name(),
                             hint: format!(
                                 "\nThe archived changeset `{}` names it; remove that entry or restore the package, then run `version` again.",
                                 cs.path.display()

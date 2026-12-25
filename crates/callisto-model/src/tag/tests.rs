@@ -63,7 +63,7 @@ fn parse_rejects_literal_text_git_forbids_in_a_ref_name() {
 
 #[test]
 fn default_for_builds_a_name_at_prefix_template() {
-    let id = PackageId::Bare("my-pkg".to_string());
+    let id = PackageId::bare("my-pkg").unwrap();
     let tmpl = TagTemplate::default_for(&id);
     assert_eq!(tmpl.as_str(), "my-pkg@{version}");
 
@@ -73,11 +73,8 @@ fn default_for_builds_a_name_at_prefix_template() {
 
 #[test]
 fn default_for_qualifies_a_promoted_package() {
-    let bare = PackageId::Bare("foo".to_string());
-    let promoted = PackageId::Prefixed {
-        ecosystem: crate::Ecosystem::Cargo,
-        name: "foo".to_string(),
-    };
+    let bare = PackageId::bare("foo").unwrap();
+    let promoted = PackageId::prefixed(crate::Ecosystem::Cargo, "foo").unwrap();
     assert_eq!(TagTemplate::default_for(&bare).as_str(), "foo@{version}");
     assert_eq!(TagTemplate::default_for(&promoted).as_str(), "cargo/foo@{version}");
 }

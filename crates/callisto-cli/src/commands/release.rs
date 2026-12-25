@@ -341,8 +341,8 @@ fn parse_selections(packages: &[String]) -> Result<Vec<ReleasePackageId>, CliErr
 fn parse_release_selection(raw: &str) -> Result<ReleasePackageId, CliError> {
     callisto_graph::ConfigError::reject_colon_form(raw, "--package").map_err(callisto_graph::GraphError::Config)?;
     match PackageId::parse(raw) {
-        Ok(PackageId::Prefixed { ecosystem, name }) => {
-            ReleasePackageId::new(ecosystem, name).map_err(|error| CliError::ReleasePackageInvalid {
+        Ok(id) if let Some(ecosystem) = id.ecosystem() => {
+            ReleasePackageId::new(ecosystem, id.name()).map_err(|error| CliError::ReleasePackageInvalid {
                 raw: raw.to_string(),
                 detail: error.to_string(),
             })

@@ -57,31 +57,30 @@ fn commit_sha_schema_describes_the_normalized_string() {
 
 #[test]
 fn parses_package_ids() {
-    assert_eq!(PackageId::parse("foo").unwrap(), PackageId::Bare("foo".to_string()));
+    assert_eq!(PackageId::parse("foo").unwrap(), PackageId::bare("foo").unwrap());
     assert_eq!(
         PackageId::parse("@myorg/foo").unwrap(),
-        PackageId::Bare("@myorg/foo".to_string())
+        PackageId::bare("@myorg/foo").unwrap()
+    );
+    assert_eq!(
+        PackageId::parse("My..Lib").unwrap(),
+        PackageId::bare("My..Lib").unwrap()
+    );
+    assert_eq!(
+        PackageId::parse("pypi/My..Lib").unwrap(),
+        PackageId::prefixed(Ecosystem::Pypi, "My..Lib").unwrap()
     );
     assert_eq!(
         PackageId::parse("cargo/foo").unwrap(),
-        PackageId::Prefixed {
-            ecosystem: Ecosystem::Cargo,
-            name: "foo".to_string()
-        }
+        PackageId::prefixed(Ecosystem::Cargo, "foo").unwrap()
     );
     assert_eq!(
         PackageId::parse("npm/@myorg/foo").unwrap(),
-        PackageId::Prefixed {
-            ecosystem: Ecosystem::Npm,
-            name: "@myorg/foo".to_string()
-        }
+        PackageId::prefixed(Ecosystem::Npm, "@myorg/foo").unwrap()
     );
     assert_eq!(
         PackageId::parse("npm:@myorg/foo").unwrap(),
-        PackageId::Prefixed {
-            ecosystem: Ecosystem::Npm,
-            name: "@myorg/foo".to_string()
-        }
+        PackageId::prefixed(Ecosystem::Npm, "@myorg/foo").unwrap()
     );
 }
 
@@ -89,15 +88,26 @@ fn parses_package_ids() {
 fn package_id_rejects_path_traversal() {
     assert!(PackageId::parse("/etc/passwd").is_err(), "must reject leading slashes");
 
-    let dotdot_err = PackageId::parse("../../secret").unwrap_err();
-    assert!(
-        matches!(dotdot_err, PackageIdParseError::PathTraversal { .. }),
-        "expected PathTraversal for a genuine `..` traversal, got: {dotdot_err:?}"
-    );
-    assert!(
-        dotdot_err.to_string().contains(".."),
-        "PathTraversal's message must actually reference the `..` it found, got: {dotdot_err}"
-    );
+    for input in [
+        "..",
+        "../../secret",
+        "cargo/a..b",
+        "npm/a..b",
+        "pypi/..",
+        "cargo/..",
+        "cargo:../x",
+        "a\\..\\b",
+    ] {
+        let dotdot_err = PackageId::parse(input).unwrap_err();
+        assert!(
+            matches!(dotdot_err, PackageIdParseError::PathTraversal { .. }),
+            "expected PathTraversal for `{input}`, got: {dotdot_err:?}"
+        );
+        assert!(
+            dotdot_err.to_string().contains(".."),
+            "PathTraversal's message must actually reference the `..` it found, got: {dotdot_err}"
+        );
+    }
 }
 
 /// A leading `-` is not path traversal at all (no `..` anywhere in the
@@ -132,6 +142,44 @@ fn parses_valid_commit_sha() {
     let sha = CommitSha::parse(sha_str).unwrap();
     assert_eq!(sha.as_str(), sha_str);
     assert_eq!(sha.short(), "a1b2c3d");
+}
+
+#[test]
+fn package_id_constructors_enforce_round_trip_and_ecosystem_rules() {
+    for input in ["cargo//foo", "cargo:/foo", "npm//scope/pkg", "pypi:/foo"] {
+        assert!(
+            matches!(PackageId::parse(input), Err(PackageIdParseError::LeadingSlash { .. })),
+            "expected LeadingSlash for {input:?}"
+        );
+    }
+
+    for input in [
+        "cargo/foo",
+        "cargo/",
+        "cargo/-evil",
+        "cargo/foo:bar",
+        "npm:pkg",
+        "pypi/a..b",
+    ] {
+        assert!(
+            matches!(
+                PackageId::bare(input),
+                Err(PackageIdParseError::UnexpectedEcosystemPrefix { .. })
+            ),
+            "expected UnexpectedEcosystemPrefix for bare({input:?})"
+        );
+    }
+
+    let pypi_dots = PackageId::prefixed(Ecosystem::Pypi, "My..Lib").unwrap();
+    assert!(matches!(
+        pypi_dots.with_ecosystem(Ecosystem::Cargo),
+        Err(PackageIdParseError::PathTraversal { .. })
+    ));
+    assert!(matches!(
+        pypi_dots.with_ecosystem(Ecosystem::Npm),
+        Err(PackageIdParseError::PathTraversal { .. })
+    ));
+    assert_eq!(pypi_dots.with_ecosystem(Ecosystem::Pypi).unwrap(), pypi_dots);
 }
 
 use proptest::prelude::*;

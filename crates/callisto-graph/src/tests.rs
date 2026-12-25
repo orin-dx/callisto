@@ -3,10 +3,7 @@ use callisto_model::format::PreState;
 use callisto_model::Ecosystem;
 
 fn prefixed(ecosystem: Ecosystem, name: &str) -> PackageId {
-    PackageId::Prefixed {
-        ecosystem,
-        name: name.to_string(),
-    }
+    PackageId::prefixed(ecosystem, name).unwrap()
 }
 
 #[test]

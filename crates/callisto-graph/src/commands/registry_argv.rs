@@ -159,11 +159,13 @@ fn verify_cargo_ondisk_version(
 
     let found = Version::parse(&on_disk, planned.grammar())?;
     if found != *planned {
+        let package =
+            PackageId::prefixed(Ecosystem::Cargo, package_name).map_err(|error| GraphError::ReleaseInputRead {
+                path: manifest_path,
+                message: format!("invalid Cargo package name `{package_name}`: {error}"),
+            })?;
         return Err(GraphError::OnDiskVersionDrift {
-            package: PackageId::Prefixed {
-                ecosystem: Ecosystem::Cargo,
-                name: package_name.to_string(),
-            },
+            package,
             expected: planned.clone(),
             found,
         });

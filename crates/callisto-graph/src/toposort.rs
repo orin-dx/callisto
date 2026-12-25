@@ -28,7 +28,7 @@ where
     for id in &members {
         if !all_set.contains(id) {
             return Err(GraphError::UnknownPackage {
-                id: id.clone(),
+                id: id.display_name(),
                 hint: String::new(),
                 path: None,
             });

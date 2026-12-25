@@ -94,25 +94,27 @@ impl IdentityIndex {
     /// dual-manifest package be named by either of its manifests' names.
     pub fn resolve(&self, selector: &str) -> Result<PackageId, GraphError> {
         ConfigError::reject_colon_form(selector, "package selector")?;
-        let id = PackageId::parse(selector).unwrap_or_else(|_| PackageId::Bare(selector.to_string()));
+        let Ok(id) = PackageId::parse(selector) else {
+            return Err(GraphError::unknown_package_selector(selector, self.native_ids()));
+        };
         self.resolve_id(&id)
     }
 
     /// [`Self::resolve`] for an already-parsed selector.
     pub fn resolve_id(&self, id: &PackageId) -> Result<PackageId, GraphError> {
-        match id {
-            PackageId::Prefixed { ecosystem, name } => self
+        match id.ecosystem() {
+            Some(ecosystem) => self
                 .native
-                .get(&NativeName::new(*ecosystem, name))
+                .get(&NativeName::new(ecosystem, id.name()))
                 .cloned()
                 .ok_or_else(|| GraphError::unknown_package(id.clone(), self.native_ids())),
-            PackageId::Bare(name) => {
-                let candidates = self.named(name);
+            None => {
+                let candidates = self.named(id.name());
                 match candidates.len() {
                     0 => Err(GraphError::unknown_package(id.clone(), self.native_ids())),
                     1 => Ok(candidates.into_iter().next().expect("len checked above")),
                     _ => Err(GraphError::AmbiguousName {
-                        name: name.clone(),
+                        name: id.name().to_owned(),
                         candidates: candidates.into_iter().collect(),
                     }),
                 }
@@ -217,10 +219,9 @@ impl IdentityIndex {
 
     /// Every registered native name as an ecosystem-qualified id, the names a selector can spell.
     fn native_ids(&self) -> impl Iterator<Item = PackageId> + '_ {
-        self.native.keys().map(|native| PackageId::Prefixed {
-            ecosystem: native.ecosystem(),
-            name: native.as_str().to_owned(),
-        })
+        self.native
+            .keys()
+            .filter_map(|native| PackageId::prefixed(native.ecosystem(), native.as_str()).ok())
     }
 
     pub fn native_names(&self, id: &PackageId) -> impl Iterator<Item = (Ecosystem, &str)> + use<'_> {

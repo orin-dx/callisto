@@ -129,8 +129,8 @@ fn assert_python_normalized_dependency(native_name: &str, declared_name: &str, d
     let locator = IgnoreWalkLocator::new(root);
     let runner = NoopRunner;
     let ws = Workspace::load(root.to_path_buf(), &locator, &runner).expect("Python workspace should load");
-    let target = PackageId::Bare(native_name.to_string());
-    let app = PackageId::Bare("my-app".to_string());
+    let target = PackageId::bare(native_name).unwrap();
+    let app = PackageId::bare("my-app").unwrap();
     let edges: Vec<_> = ws.graph.dependencies_of(&app).collect();
 
     assert_eq!(ws.graph.packages().count(), 2);

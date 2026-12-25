@@ -160,18 +160,30 @@ impl ProjectLocator for IgnoreWalkLocator {
                 let admitted = admits(ecosystem)
                     && (is_root
                         || membership::nested_workspace_admits(&self.root, &rel, ecosystem, &content, &mut nested)?);
-                let id = PackageId::parse(&name).unwrap_or_else(|_| PackageId::Bare(name.clone()));
+                let is_platform_candidate = !admitted
+                    && ecosystem == Ecosystem::Npm
+                    && callisto_manifests::npm_role_from_source(&content).is_some();
+                if !admitted && !is_platform_candidate {
+                    continue;
+                }
+                let manifest_file = ecosystem.canonical_manifest_format().file_name();
+                reject_symlinked_package(&self.root, &rel, manifest_file)?;
+                PackageId::prefixed(ecosystem, &name).map_err(|error| LocateError::ManifestParseError {
+                    path: path.join(manifest_file),
+                    message: format!("invalid package name `{name}`: {error}"),
+                })?;
+                let id = PackageId::parse(&name).map_err(|error| LocateError::ManifestParseError {
+                    path: path.join(manifest_file),
+                    message: format!("invalid package name `{name}`: {error}"),
+                })?;
                 let project = ProjectRoot {
                     id,
                     path: rel.clone(),
                     ecosystem,
                 };
-                let manifest_file = ecosystem.canonical_manifest_format().file_name();
                 if admitted {
-                    reject_symlinked_package(&self.root, &rel, manifest_file)?;
                     results.push(project);
-                } else if ecosystem == Ecosystem::Npm && callisto_manifests::npm_role_from_source(&content).is_some() {
-                    reject_symlinked_package(&self.root, &rel, manifest_file)?;
+                } else {
                     platform_candidates.push(project);
                 }
             }

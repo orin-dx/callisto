@@ -111,7 +111,7 @@ fn plan_version_opens_owner_manifest_once_regardless_of_platform_sibling_count()
 
     // Fixture-inject the second (darwin) platform sibling: walk.rs groups co-located registration by directory and
     // a directory holds at most one package.json; see the grammar-mismatch test's doc in commands/version.rs.
-    let owner = PackageId::Bare("hybrid".to_string());
+    let owner = PackageId::bare("hybrid").unwrap();
     let group_name = GroupName("hybrid-group".to_string());
     let group = ws
         .config
