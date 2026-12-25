@@ -257,8 +257,10 @@ impl TagIndex {
             }
             if pkg.tag_template.is_none() && pkg.id.ecosystem().is_none() {
                 // A demoted package keeps the qualified tags it made while its name was shared.
-                if let Some(manifest) = pkg.canonical_manifests().next() {
-                    let qualified = TagTemplate::default_for(&pkg.id.with_ecosystem(manifest.ecosystem()));
+                if let Some(manifest) = pkg.canonical_manifests().next()
+                    && let Ok(qualified_id) = pkg.id.with_ecosystem(manifest.ecosystem())
+                {
+                    let qualified = TagTemplate::default_for(&qualified_id);
                     let qualified_last = take_chosen(all_tags.select(&qualified, grammar)?, &mut diagnostics);
                     chosen = newest(chosen, qualified_last);
                 }

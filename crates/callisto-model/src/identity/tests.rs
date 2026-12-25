@@ -144,6 +144,44 @@ fn parses_valid_commit_sha() {
     assert_eq!(sha.short(), "a1b2c3d");
 }
 
+#[test]
+fn package_id_constructors_enforce_round_trip_and_ecosystem_rules() {
+    for input in ["cargo//foo", "cargo:/foo", "npm//scope/pkg", "pypi:/foo"] {
+        assert!(
+            matches!(PackageId::parse(input), Err(PackageIdParseError::LeadingSlash { .. })),
+            "expected LeadingSlash for {input:?}"
+        );
+    }
+
+    for input in [
+        "cargo/foo",
+        "cargo/",
+        "cargo/-evil",
+        "cargo/foo:bar",
+        "npm:pkg",
+        "pypi/a..b",
+    ] {
+        assert!(
+            matches!(
+                PackageId::bare(input),
+                Err(PackageIdParseError::UnexpectedEcosystemPrefix { .. })
+            ),
+            "expected UnexpectedEcosystemPrefix for bare({input:?})"
+        );
+    }
+
+    let pypi_dots = PackageId::prefixed(Ecosystem::Pypi, "My..Lib").unwrap();
+    assert!(matches!(
+        pypi_dots.with_ecosystem(Ecosystem::Cargo),
+        Err(PackageIdParseError::PathTraversal { .. })
+    ));
+    assert!(matches!(
+        pypi_dots.with_ecosystem(Ecosystem::Npm),
+        Err(PackageIdParseError::PathTraversal { .. })
+    ));
+    assert_eq!(pypi_dots.with_ecosystem(Ecosystem::Pypi).unwrap(), pypi_dots);
+}
+
 use proptest::prelude::*;
 proptest! {
     #[test]

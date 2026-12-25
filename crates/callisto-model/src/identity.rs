@@ -123,6 +123,12 @@ impl PackageId {
         if has_parent_dir_segment(name) {
             return Err(PackageIdParseError::PathTraversal { raw: name.to_string() });
         }
+        if let Some(prefix) = Self::known_ecosystem_prefix(name) {
+            return Err(PackageIdParseError::UnexpectedEcosystemPrefix {
+                raw: name.to_string(),
+                prefix: prefix.to_string(),
+            });
+        }
         Ok(Self {
             ecosystem: None,
             name: name.to_string(),
@@ -135,21 +141,15 @@ impl PackageId {
         let prefix = ecosystem.prefix();
         let raw = format!("{prefix}/{name}");
         Self::validate_prefixed_remainder(&raw, ecosystem, prefix, name)?;
-        if name.starts_with('/') {
-            return Err(PackageIdParseError::LeadingSlash { raw });
-        }
         Ok(Self {
             ecosystem: Some(ecosystem),
             name: name.to_string(),
         })
     }
 
-    /// Promotes this validated identity to `ecosystem` without re-parsing.
-    pub fn with_ecosystem(&self, ecosystem: Ecosystem) -> Self {
-        Self {
-            ecosystem: Some(ecosystem),
-            name: self.name.clone(),
-        }
+    /// Promotes this identity to `ecosystem`, enforcing `ecosystem`'s name rules.
+    pub fn with_ecosystem(&self, ecosystem: Ecosystem) -> Result<Self, PackageIdParseError> {
+        Self::prefixed(ecosystem, &self.name)
     }
 
     /// Strips any ecosystem qualifier from this validated identity.
@@ -158,6 +158,17 @@ impl PackageId {
             ecosystem: None,
             name: self.name.clone(),
         }
+    }
+
+    fn known_ecosystem_prefix(s: &str) -> Option<&str> {
+        for sep in [':', '/'] {
+            if let Some((prefix, _)) = s.split_once(sep)
+                && Ecosystem::from_prefix(prefix).is_some()
+            {
+                return Some(prefix);
+            }
+        }
+        None
     }
 
     /// Shared validation for the remainder of an ecosystem-prefixed id (the part
@@ -173,6 +184,9 @@ impl PackageId {
                 raw: raw.to_string(),
                 prefix: prefix.to_string(),
             });
+        }
+        if remainder.starts_with('/') {
+            return Err(PackageIdParseError::LeadingSlash { raw: raw.to_string() });
         }
         if remainder.starts_with('-') {
             return Err(PackageIdParseError::LeadingHyphen { raw: raw.to_string() });
@@ -337,6 +351,8 @@ pub enum PackageIdParseError {
     PathTraversal { raw: String },
     #[error("package identity `{raw}` starts with `-`, which could be misread as a command-line flag")]
     LeadingHyphen { raw: String },
+    #[error("bare package identity `{raw}` starts with ecosystem prefix `{prefix}`")]
+    UnexpectedEcosystemPrefix { raw: String, prefix: String },
 }
 
 /// Defines the `as_str`/`Display` pair shared by every single-field `String`
