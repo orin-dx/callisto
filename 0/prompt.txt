@@ -1,0 +1,1 @@
+Can we take a look at our project and evaluate where we are in relation to our overall product goals? Comparing to changeset v3, knope, nx release and release please. How is our architecture, performance, rust semantics and modeling, security, ux and dx? Do a very thourough evaluation of our repo.

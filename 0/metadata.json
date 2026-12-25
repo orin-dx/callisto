@@ -1,0 +1,72 @@
+{
+  "cli_version": "0.14.2-nightly.202612170614.f54ca9c53",
+  "checkpoint_id": "01MAQP6HEE873MM8YSF8BFPX69",
+  "session_id": "7201d860-5cbf-4e1f-b2f7-802c063a6ec5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-25T22:47:33.660846Z",
+  "branch": "wp-changelog-release-snapshot-safety",
+  "checkpoints_count": 2,
+  "save_step_count": 12,
+  "files_touched": [],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "626f00d8f849",
+  "checkpoint_transcript_start": 1729,
+  "transcript_lines_at_start": 1729,
+  "token_usage": {
+    "input_tokens": 9122,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 1373773,
+    "output_tokens": 1200,
+    "api_call_count": 3
+  },
+  "session_token_usage": {
+    "input_tokens": 4312916,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 165999080,
+    "output_tokens": 449486,
+    "api_call_count": 579
+  },
+  "redaction": {
+    "replacements": 109,
+    "layers": {
+      "betterleaks": 18,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 5,
+      "entropy": 89,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 24
+  },
+  "summary": {
+    "intent": "Push and land a series of stacked/parallel PRs (e.g. #728 Trail #554, #733 wp-changelog-release-snapshot-safety, and wp-constant-process-git), resolving review findings on each before publishing.",
+    "outcome": "PR #728 (d8ff60295) was pushed with a verified valid signature and its High finding was resolved. PR #733 was still waiting on `just test` before it could be pushed and have its last finding resolved, and wp-constant-process-git was not yet published.",
+    "learnings": {
+      "repo": [
+        "Tests are run via `just test`, and must pass before pushing a PR branch (e.g. #733).",
+        "PRs are associated with Trails (e.g. PR #728 maps to Trail #554) and review findings carry ULID-style IDs that are resolved individually.",
+        "Commits are signed and signature status is verified after push (reported as `valid`)."
+      ],
+      "code": [],
+      "workflow": [
+        "Verify commit signature after pushing to confirm signing works.",
+        "Sequence work across multiple PR branches: push/resolve one while the test suite runs on another.",
+        "Resolve review findings explicitly (by ID) before publishing the next branch."
+      ]
+    },
+    "friction": [
+      "Waiting on a long-running `just test` for PR #733 blocked pushing and publishing subsequent branches."
+    ],
+    "open_items": [
+      "Push PR #733 (wp-changelog-release-snapshot-safety) once `just test` passes.",
+      "Resolve the last remaining finding on PR #733.",
+      "Publish the wp-constant-process-git branch/PR."
+    ]
+  }
+}
