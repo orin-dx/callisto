@@ -750,3 +750,18 @@ fn files_containing_at_searches_any_number_of_needles_and_skips_those_no_line_ho
         .unwrap()
         .is_empty());
 }
+
+#[test]
+fn relative_prefix_reports_subdir_path_from_repository_top() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    init_repo(root);
+    commit_file(root, "crates/pkg-a/keep.txt", b"seed\n", "feat: seed");
+    assert_eq!(GitAccess::new(root, &SystemGit).relative_prefix().unwrap(), "");
+    assert_eq!(
+        GitAccess::new(root.join("crates/pkg-a"), &SystemGit)
+            .relative_prefix()
+            .unwrap(),
+        "crates/pkg-a/"
+    );
+}

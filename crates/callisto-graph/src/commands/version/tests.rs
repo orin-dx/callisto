@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use super::{
-    check_partial_run, head_has_pending_changeset, head_object_exists, manifest_blob_at, plan_version,
-    resume_identity_changes, VersionOptions,
+    check_partial_run, head_has_pending_changeset, manifest_blob_at, plan_version, resume_identity_changes,
+    VersionOptions,
 };
 use crate::error::GraphError;
 use crate::infer::NoInference;
@@ -255,18 +255,16 @@ fn check_partial_run_propagates_fatal_staged_manifest_inspection_errors() {
 
     let locator = IgnoreWalkLocator::new(root);
     let runner = IndexInspectionFailureRunner {
-        failed_args: ["diff", "--cached", "--no-renames", "--name-only", "-z"]
+        failed_args: ["diff", "--cached", "--no-renames", "--relative", "--name-only", "-z"]
             .map(str::to_string)
             .to_vec(),
     };
     let ws = Workspace::load(root.to_path_buf(), &locator, &runner).expect("workspace must load");
     let error = check_partial_run(&ws).unwrap_err();
     assert!(matches!(
-            &error,
-            GraphError::Command(CommandError::Failed {
-                program,
-                output,
-            }) if program == "git" && output.exit_code == Some(128) && output.stderr.contains("unable to read index")
+        &error,
+        GraphError::Vcs(callisto_model::vcs::VcsError::Git(message))
+            if message.contains("unable to read index")
     ));
 }
 
@@ -279,14 +277,16 @@ fn check_partial_run_propagates_fatal_head_sha_errors() {
     commit_all(root, "add package");
     let locator = IgnoreWalkLocator::new(root);
     let runner = IndexInspectionFailureRunner {
-        failed_args: ["rev-parse", "HEAD"].map(str::to_string).to_vec(),
+        failed_args: ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]
+            .map(str::to_string)
+            .to_vec(),
     };
     let ws = Workspace::load(root.to_path_buf(), &locator, &runner).expect("workspace must load");
     let error = check_partial_run(&ws).expect_err("fatal HEAD lookup must not be mistaken for an unborn repo");
     assert!(matches!(
         error,
         GraphError::Vcs(callisto_model::vcs::VcsError::Git(message))
-            if message.contains("git rev-parse HEAD")
+            if message.contains("rev-parse")
     ));
 }
 
@@ -326,7 +326,11 @@ fn check_partial_run_propagates_fatal_historical_git_read_errors() {
         };
         let ws = Workspace::load(root.to_path_buf(), &locator, &runner).expect("workspace must load");
         let result = match failed_command {
-            "rev-parse" => head_object_exists(&ws, &changeset_spec).map(|_| ()),
+            "rev-parse" => ws
+                .git_access()
+                .path_exists_at("HEAD", std::path::Path::new(&changeset_dir))
+                .map(|_| ())
+                .map_err(GraphError::from),
             "ls-tree" => head_has_pending_changeset(&ws, "HEAD").map(|_| ()),
             _ => manifest_blob_at(&ws, "HEAD", "pkg-a/Cargo.toml").map(|_| ()),
         };
@@ -336,10 +340,8 @@ fn check_partial_run_propagates_fatal_historical_git_read_errors() {
         assert!(
             matches!(
                 &error,
-                GraphError::Command(CommandError::Failed {
-                    program,
-                    output,
-                }) if program == "git" && output.exit_code == Some(128) && output.stderr.contains("unable to read index")
+                GraphError::Vcs(callisto_model::vcs::VcsError::Git(message))
+                    if message.contains("unable to read index")
             ),
             "unexpected result for {failed_args:?}: {error:?}"
         );

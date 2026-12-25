@@ -353,7 +353,7 @@ fn detect_facts<L: ProjectLocator, R: CommandRunner>(
         Origin::Missing => (None, None),
         Origin::NotHosted(reason) => (None, Some(reason)),
     };
-    let has_commit = git.has_head_commit()?;
+    let has_commit = git.resolve_commit("HEAD")?.is_some();
 
     let discovered = Workspace::load(root.clone(), locator, runner)?;
     // An existing config already decides tag conventions; synthesizing one would second-guess it.
@@ -898,17 +898,8 @@ fn local_origin_head<R: CommandRunner>(runner: &R, root: &Path) -> Option<Branch
 // A shallow or hand-built clone (or one `remote set-head` never ran on) has no local
 // `origin/HEAD`; asking the remote directly still resolves it without a fetch.
 fn remote_origin_head<R: CommandRunner>(runner: &R, root: &Path) -> Option<BranchName> {
-    let output = GitAccess::new(root, runner)
-        .ls_remote(&["--symref", "origin", "HEAD"], timeouts::GIT_LS_REMOTE)
-        .ok()?;
-    if output.exit_code != Some(0) {
-        return None;
-    }
-    // Output line shape: "ref: refs/heads/<branch>\tHEAD".
-    output.stdout.lines().find_map(|line| {
-        let (target, name) = line.strip_prefix("ref: ")?.split_once('\t')?;
-        (name.trim() == "HEAD").then(|| BranchName::from_full_ref(target))?
-    })
+    let target = GitAccess::new(root, runner).remote_head_ref("origin", timeouts::GIT_LS_REMOTE)?;
+    BranchName::from_full_ref(&target)
 }
 
 // No remote at all (e.g. `init` in a repo built by hand with no `origin`): the branch
@@ -1154,36 +1145,12 @@ pub fn resolve_release_commit<R: CommandRunner>(
     version: &semver::Version,
 ) -> Result<CommitSha, GraphError> {
     const ENDPOINT: &str = "https://github.com/orin-dx/callisto.git";
-    let reference = format!("refs/tags/callisto@{version}");
-    // The peeled ref resolves an annotated tag to its commit; a lightweight
-    // tag has no peeled line, and its own SHA already is the commit.
-    let peeled = format!("{reference}^{{}}");
-    // A transport-level failure (git not found, timed out, ...) keeps its
-    // real cause via `GraphError::Command`; only a clean run that still
-    // can't find the tag becomes `InitWorkflowVersionUnresolved`.
-    let output = GitAccess::new(root, runner).ls_remote(&[ENDPOINT, &reference, &peeled], timeouts::GIT_LS_REMOTE)?;
-    let unresolved = || GraphError::InitWorkflowVersionUnresolved {
-        version: version.to_string(),
-    };
-    if output.exit_code != Some(0) {
-        return Err(unresolved());
-    }
-    let mut tag_object = None;
-    let mut commit = None;
-    for line in output.stdout.lines() {
-        let Some((sha, found)) = line.split_once('\t') else {
-            continue;
-        };
-        match found.trim() {
-            found if found == peeled => commit = Some(sha.trim().to_owned()),
-            found if found == reference => tag_object = Some(sha.trim().to_owned()),
-            _ => {}
-        }
-    }
-    commit
-        .or(tag_object)
-        .and_then(|sha| CommitSha::parse(&sha).ok())
-        .ok_or_else(unresolved)
+    let tag = format!("callisto@{version}");
+    GitAccess::new(root, runner)
+        .resolve_remote_tag(ENDPOINT, &tag, timeouts::GIT_LS_REMOTE)?
+        .ok_or_else(|| GraphError::InitWorkflowVersionUnresolved {
+            version: version.to_string(),
+        })
 }
 
 /// The repository secrets the generated workflow reads, one per registry ecosystem the workspace has.
