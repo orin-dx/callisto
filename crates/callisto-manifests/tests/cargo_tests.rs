@@ -130,12 +130,7 @@ workspace = true
     }
 
     let decl = ManifestDecl::new("member/Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: Some(std::sync::Arc::new(inheritance)),
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path()).with_cargo_workspace(std::sync::Arc::new(inheritance));
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
     let entries: Vec<_> = manifest.iter_dependencies().collect();
     assert_eq!(entries.len(), 3);
@@ -231,8 +226,8 @@ fn cargo_autobins_false_disables_only_automatic_target_discovery() {
 fn open_context_for_a_root_with_no_manifests_is_empty() {
     let dir = tempfile::tempdir().unwrap();
     let ctx = callisto_manifests::OpenContext::for_workspace_root(dir.path()).unwrap();
-    assert!(ctx.cargo_workspace.is_none());
-    assert!(!ctx.npm_workspace);
+    assert!(ctx.cargo_workspace().is_none());
+    assert!(!ctx.npm_workspace());
 }
 
 /// A root manifest that cannot be understood must not become "no inheritance": every inheriting member would then

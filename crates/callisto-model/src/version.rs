@@ -225,6 +225,10 @@ impl VersionReq {
                             message: "empty npm range alternative".to_string(),
                         });
                     }
+                    let normalized_clause = (ecosystem == Ecosystem::Npm)
+                        .then(|| normalize_node_semver_clause(clause))
+                        .flatten();
+                    let clause = normalized_clause.as_deref().unwrap_or(clause);
                     let spaced = (ecosystem == Ecosystem::Npm).then(|| npm_comparators(clause)).flatten();
                     let clause = spaced.as_deref().unwrap_or(clause);
                     let normalized = if ecosystem == Ecosystem::Npm && Version::parse(clause, grammar).is_ok() {
@@ -297,6 +301,27 @@ fn is_npm_partial_version(raw: &str) -> bool {
         && raw
             .split('.')
             .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+}
+
+/// Rewrites a single node-semver clause (`v1.2.3`, `=v1.2.3`, `^v1.2.3`, `~>1.2.3`) to the form the range parser
+/// knows, or returns `None` when nothing changes.
+pub fn normalize_node_semver_clause(s: &str) -> Option<String> {
+    let trimmed = s.trim();
+    if trimmed.contains(char::is_whitespace) || trimmed.contains('|') {
+        return None;
+    }
+    let (op, rest) = ["~>", "^", "~", ">=", ">", "<=", "<", "="]
+        .iter()
+        .find_map(|op| trimmed.strip_prefix(op).map(|rest| (*op, rest)))
+        .unwrap_or(("", trimmed));
+    let version = rest
+        .strip_prefix('v')
+        .filter(|after| after.starts_with(|c: char| c.is_ascii_digit()));
+    let op = if op == "~>" { "~" } else { op };
+    match (version, trimmed.starts_with("~>")) {
+        (None, false) => None,
+        (version, _) => Some(format!("{op}{}", version.unwrap_or(rest))),
+    }
 }
 
 impl Serialize for VersionReq {

@@ -60,12 +60,7 @@ fn cargo_package_name_reads_package_name() {
 fn open_cargo(dir: &std::path::Path, content: &str) -> CargoToml {
     fs::write(dir.join("Cargo.toml"), content).unwrap();
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir,
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir);
     CargoToml::open(&decl, &ctx).unwrap()
 }
 
@@ -196,12 +191,7 @@ fn persist_is_exposed_as_a_manifest_trait_method() {
     fs::write(&manifest_path, content).unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
     <CargoToml as Manifest>::persist(&mut manifest, &permit()).unwrap();
@@ -228,12 +218,7 @@ serde = "1.0"
     fs::write(&manifest_path, content).unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
     assert_eq!(manifest.package_name().unwrap(), "my-crate");
@@ -255,12 +240,7 @@ fn write_version_does_not_touch_disk_until_persist_called() {
     fs::write(&manifest_path, content).unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
     let new_ver = Version::parse("0.2.0", VersionGrammar::SemVer).unwrap();
@@ -281,12 +261,7 @@ fn handles_utf8_bom_cargo_toml() {
     fs::write(&manifest_path, callisto_fixtures::corpus::cargo_toml_bom_sample()).unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let manifest = CargoToml::open(&decl, &ctx).unwrap();
     assert_eq!(manifest.package_name().unwrap(), "bom-crate");
@@ -300,12 +275,7 @@ fn preserves_bom_on_write_round_trip() {
     fs::write(&manifest_path, callisto_fixtures::corpus::cargo_toml_bom_sample()).unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
     let new_ver = Version::parse("1.0.1", VersionGrammar::SemVer).unwrap();
@@ -340,12 +310,7 @@ fn preserves_crlf_line_endings_on_write() {
     .unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
     assert_eq!(manifest.package_name().unwrap(), "crlf-crate");
@@ -379,12 +344,7 @@ fn empty_cargo_toml_returns_parse_error_not_panic() {
     fs::write(&manifest_path, "").unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     // An empty TOML document is technically valid (empty table); must not panic.
     let manifest = CargoToml::open(&decl, &ctx).unwrap();
@@ -398,12 +358,7 @@ fn bom_only_cargo_toml_returns_parse_error_not_panic() {
     fs::write(&manifest_path, "\u{FEFF}").unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     // BOM-only content strips down to an empty string, which parses as an
     // empty (valid) TOML document; must not panic.
@@ -418,12 +373,7 @@ fn garbage_cargo_toml_returns_parse_error_not_panic() {
     fs::write(&manifest_path, "\u{FEFF}not valid toml {{{").unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let result = CargoToml::open(&decl, &ctx);
     assert!(matches!(result, Err(ManifestError::Parse { .. })));
@@ -571,12 +521,7 @@ fn preserves_tab_indentation_cargo_toml() {
     .unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
     assert_eq!(manifest.package_name().unwrap(), "tabbed-crate");
@@ -601,12 +546,7 @@ fn test_cargo_is_publishable() {
     .unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let manifest = CargoToml::open(&decl, &ctx).unwrap();
     assert!(!manifest.is_publishable());
@@ -623,12 +563,7 @@ fn pinned_over_inherited(source: &str) -> String {
     fs::create_dir(dir.path().join("member")).unwrap();
     fs::write(dir.path().join("member/Cargo.toml"), source).unwrap();
     let decl = ManifestDecl::new("member/Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
     manifest
         .write_version(&Version::parse("1.0.1", VersionGrammar::SemVer).unwrap())
@@ -745,12 +680,7 @@ fn publish_targets_uses_trait_default_dispatch_for_cargo() {
         ManifestFormat::CargoToml,
     )
     .unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
     let manifest = CargoToml::open(&decl, &ctx).unwrap();
     assert_eq!(
         manifest.publish_targets(),
@@ -784,12 +714,7 @@ fn publish_targets_reads_named_registries_and_workspace_inheritance() {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, body).unwrap();
         let decl = ManifestDecl::new(rel, ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-        let ctx = OpenContext {
-            workspace_root: dir.path(),
-            cargo_workspace: None,
-            cargo_roots: Default::default(),
-            npm_workspace: false,
-        };
+        let ctx = OpenContext::bare(dir.path());
         CargoToml::open(&decl, &ctx).unwrap()
     };
 
@@ -847,12 +772,7 @@ fn publish_targets_reads_named_registries_and_workspace_inheritance() {
         ManifestFormat::CargoToml,
     )
     .unwrap();
-    let ctx = OpenContext {
-        workspace_root: &ws_root,
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(&ws_root);
     let inherited = CargoToml::open(&decl, &ctx).unwrap();
     assert_eq!(
         inherited.publish_targets(),
@@ -891,12 +811,7 @@ helper = { version = "1.0.0", path = "../helper" }
     fs::write(&manifest_path, content).unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
     let new_spec = DepSpec::Range(
@@ -931,12 +846,7 @@ fn update_dependency_spec_errors_on_unrecognized_value_shape_instead_of_silently
     fs::write(&manifest_path, content).unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
     let new_spec = DepSpec::Range(
@@ -971,12 +881,7 @@ fn update_dependency_spec_errors_on_array_of_tables_dependency_shape() {
     fs::write(&manifest_path, content).unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
     let new_spec = DepSpec::Range(
@@ -1004,12 +909,7 @@ fn update_dependency_spec_does_not_touch_disk_until_persist_called() {
     fs::write(&manifest_path, content).unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
     let new_spec = DepSpec::Range(
@@ -1048,12 +948,7 @@ edition = "2021"
     fs::write(&manifest_path, content).unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
     let new_ver = Version::parse("0.2.0", VersionGrammar::SemVer).unwrap();
@@ -1080,12 +975,7 @@ path = "../helper"
     fs::write(&manifest_path, content).unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
     let new_spec = DepSpec::Range(
@@ -1120,12 +1010,7 @@ helper = { version = "1.0.0", path = "../helper" } # dep comment
     fs::write(&manifest_path, content).unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
     let new_spec = DepSpec::Range(
@@ -1188,12 +1073,7 @@ edition = "2021"
     let inheritance = Arc::new(ws_resolver.inheritance().unwrap());
 
     let decl = ManifestDecl::new("member/Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: Some(inheritance),
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path()).with_cargo_workspace(inheritance);
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
     // Precondition: version is inherited as 1.0.0
@@ -1261,12 +1141,7 @@ fn current_version_errors_when_inherited_but_workspace_has_no_version() {
     let inheritance = Arc::new(ws_resolver.inheritance().unwrap());
 
     let decl = ManifestDecl::new("member/Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: Some(inheritance),
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path()).with_cargo_workspace(inheritance);
     let manifest = CargoToml::open(&decl, &ctx).unwrap();
 
     let err = manifest.current_version().unwrap_err();
@@ -1308,12 +1183,7 @@ fn iter_dependencies_resolves_inherited_deps_and_flags_unresolved_ones() {
     let inheritance = Arc::new(ws_resolver.inheritance().unwrap());
 
     let decl = ManifestDecl::new("member/Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: Some(inheritance),
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path()).with_cargo_workspace(inheritance);
     let manifest = CargoToml::open(&decl, &ctx).unwrap();
 
     let entries: Vec<_> = manifest.iter_dependencies().collect();
@@ -1364,12 +1234,7 @@ fn update_dependency_spec_refuses_inherited_dependency_without_writing_disk() {
     let inheritance = Arc::new(ws_resolver.inheritance().unwrap());
 
     let decl = ManifestDecl::new("member/Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: Some(inheritance),
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path()).with_cargo_workspace(inheritance);
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
 
     let new_spec = DepSpec::Range(VersionReq::parse("2.0", Ecosystem::Cargo).unwrap(), "2.0".to_string());
@@ -1399,12 +1264,7 @@ fn update_dependency_spec_rejects_peer_dep_kind() {
     .unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
 
     let new_spec = DepSpec::Range(VersionReq::parse("2.0", Ecosystem::Cargo).unwrap(), "2.0".to_string());
@@ -1570,12 +1430,7 @@ serde = { version = "1.0", features = ["derive"] }
     fs::write(&manifest_path, content).unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     // A virtual workspace root has no [package] table: open must succeed
     // (the file is valid TOML), but package_name must return an error.
@@ -1605,12 +1460,7 @@ fn cargo_toml_with_workspace_version_requires_a_governing_workspace() {
     )
     .unwrap();
     let decl = ManifestDecl::new("member/Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let err = CargoToml::open(&decl, &ctx)
         .err()
@@ -1623,12 +1473,7 @@ fn cargo_toml_with_workspace_version_requires_a_governing_workspace() {
         "[workspace]\nmembers = [\"member\"]\n\n[workspace.package]\nversion = \"4.5.6\"\n",
     )
     .unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
     let manifest = CargoToml::open(&decl, &ctx).unwrap();
     assert_eq!(manifest.package_name().unwrap(), "my-inherited-crate");
     assert_eq!(manifest.current_version().unwrap().render(), "4.5.6");
@@ -1691,12 +1536,7 @@ fn update_dependency_spec_self_referential_workspace_delegation_returns_invarian
             .unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: Some(Arc::new(inheritance)),
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path()).with_cargo_workspace(Arc::new(inheritance));
 
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
 
@@ -1740,12 +1580,7 @@ fn update_dependency_spec_refuses_a_python_locator() {
     let content = "[package]\nname = \"my-crate\"\nversion = \"0.1.0\"\n\n[dependencies]\nhelper = \"1.0.0\"\n";
     fs::write(dir.path().join("Cargo.toml"), content).unwrap();
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
     let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
     let spec = DepSpec::Range(
         VersionReq::parse("^1.1.0", Ecosystem::Cargo).unwrap(),
@@ -1784,4 +1619,57 @@ fn workspace_resolver_preserves_bom_and_crlf_on_persist() {
         "a bare LF was written: {written:?}"
     );
     assert!(written.contains("1.1.0"), "dependency not rewritten: {written:?}");
+}
+
+#[test]
+fn round_trip_declines_upper_bound_and_strict_greater_specs() {
+    for raw in ["<1.5.0", "<=1.5.0", ">1.0.0", "<=1.5.0, <2.0.0", ">1.0.0, <2.0.0"] {
+        let req = VersionReq::parse(raw, Ecosystem::Cargo).unwrap();
+        let spec = DepSpec::Range(req, raw.to_string());
+        for target in ["1.1.0", "2.0.0"] {
+            let v = Version::parse(target, VersionGrammar::SemVer).unwrap();
+            assert_eq!(round_trip(&spec, &v), None, "raw={raw} target={target}");
+        }
+    }
+}
+
+#[test]
+fn round_trip_handles_short_upper_bounds_in_compound_ranges() {
+    for (raw, target, expected) in [
+        (">=1.0.0, <2.0", "1.1.0", Some(">=1.1.0, <2.0")),
+        (">=1.0.0, <2.0", "1.1.0-alpha.0", Some(">=1.1.0-alpha.0, <2.0")),
+        (">=1.0.0, <2.0", "2.0.0", None),
+        (">=1.0, <2", "1.5.0", Some(">=1.5, <2")),
+        (">=1.0, <2", "2.0.0", None),
+    ] {
+        let req = VersionReq::parse(raw, Ecosystem::Cargo).unwrap();
+        let spec = DepSpec::Range(req, raw.to_string());
+        let v = Version::parse(target, VersionGrammar::SemVer).unwrap();
+        let rendered = round_trip(&spec, &v).map(|s| s.render());
+        assert_eq!(rendered.as_deref(), expected, "raw={raw} target={target}");
+    }
+}
+
+#[test]
+fn workspace_resolver_writes_inline_table_workspace_and_package() {
+    let dir = tempdir().unwrap();
+    let manifest_path = dir.path().join("Cargo.toml");
+    let content =
+        "workspace = { members = [\"a\"], package = { version = \"1.0.0\" }, dependencies = { a = { path = \"a\", version = \"1.0.0\" } } }\n";
+    fs::write(&manifest_path, content).unwrap();
+
+    let mut resolver = WorkspaceCargoResolver::load_at(dir.path(), std::path::Path::new("Cargo.toml")).unwrap();
+    let new_ver = Version::parse("1.1.0", VersionGrammar::SemVer).unwrap();
+    resolver.write_version(&new_ver).unwrap();
+    resolver
+        .write_dependency("a", DepSpec::CargoBare(new_ver.clone()))
+        .unwrap();
+    resolver.persist(&permit()).unwrap();
+
+    let updated = WorkspaceCargoResolver::load_at(dir.path(), std::path::Path::new("Cargo.toml"))
+        .unwrap()
+        .inheritance()
+        .unwrap();
+    assert_eq!(updated.version.as_ref().map(|v| v.render()), Some("1.1.0"));
+    assert_eq!(updated.inherited("a").unwrap().spec, &DepSpec::CargoBare(new_ver));
 }

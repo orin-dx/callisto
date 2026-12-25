@@ -192,18 +192,20 @@ pub trait Manifest: Send + Sync {
 
 /// Context passed to open() to supply workspace-wide inheritance facts.
 pub struct OpenContext<'a> {
-    pub workspace_root: &'a Path,
+    pub(crate) workspace_root: &'a Path,
     /// The inheritance of the Cargo workspace rooted at `workspace_root`, loaded once and shared by its members.
     /// A manifest governed by another Cargo workspace loads that workspace's own.
-    pub cargo_workspace: Option<Arc<WorkspaceInheritance>>,
+    cargo_workspace: Option<Arc<WorkspaceInheritance>>,
     /// The other Cargo workspaces met while opening manifests.
-    pub cargo_roots: CargoRoots,
-    pub npm_workspace: bool,
+    cargo_roots: CargoRoots,
+    npm_workspace: bool,
+    /// Nested directories already probed for npm workspace markers so each ancestor is checked at most once.
+    npm_roots: std::sync::Mutex<std::collections::BTreeMap<std::path::PathBuf, bool>>,
 }
 
 /// Cargo workspaces met while opening manifests, remembered so each is read once however many members inherit from it.
 #[derive(Default)]
-pub struct CargoRoots {
+struct CargoRoots {
     reads: std::sync::Mutex<WorkspaceReads>,
     inheritance: std::sync::Mutex<std::collections::BTreeMap<std::path::PathBuf, Arc<WorkspaceInheritance>>>,
 }
@@ -213,6 +215,41 @@ fn locked<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl<'a> OpenContext<'a> {
+    /// Builds an empty [`OpenContext`] rooted at `root` without probing disk for root manifests.
+    pub fn bare(root: &'a Path) -> Self {
+        Self {
+            workspace_root: root,
+            cargo_workspace: None,
+            cargo_roots: CargoRoots::default(),
+            npm_workspace: false,
+            npm_roots: std::sync::Mutex::default(),
+        }
+    }
+
+    /// Overrides whether `workspace_root` is treated as an npm workspace root.
+    #[must_use]
+    pub fn with_npm_workspace(mut self, npm_workspace: bool) -> Self {
+        self.npm_workspace = npm_workspace;
+        self
+    }
+
+    /// Supplies pre-loaded Cargo workspace inheritance for `workspace_root`.
+    #[must_use]
+    pub fn with_cargo_workspace(mut self, cargo_workspace: Arc<WorkspaceInheritance>) -> Self {
+        self.cargo_workspace = Some(cargo_workspace);
+        self
+    }
+
+    /// The Cargo workspace inheritance loaded for `workspace_root`, if any.
+    pub fn cargo_workspace(&self) -> Option<&Arc<WorkspaceInheritance>> {
+        self.cargo_workspace.as_ref()
+    }
+
+    /// Whether `workspace_root` itself is an npm workspace root.
+    pub fn npm_workspace(&self) -> bool {
+        self.npm_workspace
+    }
+
     /// Builds an [`OpenContext`] rooted at `root` by resolving Cargo
     /// workspace inheritance (when `root/Cargo.toml` exists) and detecting
     /// the npm workspace kind. This is the single reusable constructor for
@@ -247,7 +284,37 @@ impl<'a> OpenContext<'a> {
             cargo_workspace,
             cargo_roots: CargoRoots::default(),
             npm_workspace,
+            npm_roots: std::sync::Mutex::default(),
         })
+    }
+
+    /// Whether `manifest` (workspace-relative) sits inside an npm-family workspace, checking nested ancestor
+    /// directories below `workspace_root` when the root itself is not an npm workspace.
+    pub(crate) fn is_npm_workspace_for(&self, manifest: &Path) -> Result<bool, ManifestError> {
+        if self.npm_workspace {
+            return Ok(true);
+        }
+        let Some(parent) = manifest.parent() else {
+            return Ok(false);
+        };
+        let mut cache = locked(&self.npm_roots);
+        for dir in parent.ancestors() {
+            if dir.as_os_str().is_empty() || dir == Path::new(".") {
+                break;
+            }
+            if let Some(&known) = cache.get(dir) {
+                if known {
+                    return Ok(true);
+                }
+                continue;
+            }
+            let found = is_npm_workspace(&self.workspace_root.join(dir))?;
+            cache.insert(dir.to_path_buf(), found);
+            if found {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// The inheritance a Cargo manifest at `manifest` (workspace-relative, already parsed as `doc`) draws on: that of the
