@@ -347,13 +347,31 @@ pub(crate) fn build_python_into(
 }
 
 /// Compiles the crates of one Cargo workspace by packaging them in one call, with registry credentials withheld.
+/// Dependencies are fetched first with the registry tokens, so a private registry that requires authentication still
+/// serves them; the package step then runs project code offline without any token, falling back to a token-free online
+/// `cargo package --locked` only when Cargo reports an offline cache miss (such as an already-published sibling omitted
+/// from the workspace fetch).
 pub(crate) fn package_cargo_workspace(
     context: &ProviderContext<'_>,
     workspace_dir: &std::path::Path,
     crates: &[String],
 ) -> Result<(), GraphError> {
-    let argv = registry_argv::cargo_package_argv(workspace_dir, crates);
-    let output = run_build_argv(context, &argv)?;
+    let fetch = registry_argv::cargo_fetch_argv(workspace_dir);
+    succeeded(&fetch, run_argv(context, &fetch, timeouts::PUBLISH)?)?;
+    let offline = registry_argv::cargo_package_argv(workspace_dir, crates);
+    let output = run_build_argv(context, &offline)?;
+    if output.exit_code != Some(0) && is_offline_cache_miss(&output.stderr) {
+        let online = registry_argv::cargo_package_online_argv(workspace_dir, crates);
+        return succeeded(&online, run_build_argv(context, &online)?);
+    }
+    succeeded(&offline, output)
+}
+
+fn is_offline_cache_miss(stderr: &str) -> bool {
+    stderr.contains("--offline") || stderr.contains("offline mode")
+}
+
+fn succeeded(argv: &registry_argv::Argv, output: CommandOutput) -> Result<(), GraphError> {
     if output.exit_code != Some(0) {
         return Err(GraphError::ReleaseCommand {
             program: argv.program.clone(),
