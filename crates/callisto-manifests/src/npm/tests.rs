@@ -171,12 +171,7 @@ fn workspace_alias_and_relative_targets_retain_declaration_keys() {
             "peerDependenciesMeta":{"@scope/lib":{"optional":true}}
         }"#).unwrap();
     let decl = ManifestDecl::new("app/package.json", ManifestRole::Canonical, ManifestFormat::PackageJson).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: true,
-    };
+    let ctx = OpenContext::bare(dir.path()).with_npm_workspace(true);
     let manifest = PackageJson::open(&decl, &ctx).unwrap();
     let entries: Vec<_> = manifest.iter_dependencies().collect();
     for name in ["alias", "opt", "@scope/lib"] {
@@ -253,12 +248,7 @@ fn open_manifest(dir: &tempfile::TempDir, content: &str) -> PackageJson {
     let manifest_path = dir.path().join("package.json");
     fs::write(&manifest_path, content).unwrap();
     let decl = ManifestDecl::new("package.json", ManifestRole::Canonical, ManifestFormat::PackageJson).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
     PackageJson::open(&decl, &ctx).unwrap()
 }
 
@@ -352,12 +342,7 @@ fn a_package_json_that_is_not_json_fails_to_open_with_a_parse_error_naming_the_f
     let dir = tempdir().unwrap();
     fs::write(dir.path().join("package.json"), "{ \"name\": \"broken\", ").unwrap();
     let decl = ManifestDecl::new("package.json", ManifestRole::Canonical, ManifestFormat::PackageJson).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
     let error = PackageJson::open(&decl, &ctx)
         .err()
         .expect("a truncated package.json must not open");
@@ -530,12 +515,7 @@ fn parses_package_json_and_updates_version() {
     fs::write(&manifest_path, content).unwrap();
 
     let decl = ManifestDecl::new("package.json", ManifestRole::Canonical, ManifestFormat::PackageJson).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = PackageJson::open(&decl, &ctx).unwrap();
     assert_eq!(manifest.package_name().unwrap(), "@myorg/pkg");
@@ -564,12 +544,7 @@ fn parses_package_json_with_utf8_bom() {
     fs::write(&manifest_path, content).unwrap();
 
     let decl = ManifestDecl::new("package.json", ManifestRole::Canonical, ManifestFormat::PackageJson).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let manifest = PackageJson::open(&decl, &ctx).unwrap();
     assert_eq!(manifest.package_name().unwrap(), "bom-pkg");
@@ -594,12 +569,7 @@ fn update_dependency_spec_does_not_mutate_overrides_when_primary_section_missing
     fs::write(&manifest_path, content).unwrap();
 
     let decl = ManifestDecl::new("package.json", ManifestRole::Canonical, ManifestFormat::PackageJson).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = PackageJson::open(&decl, &ctx).unwrap();
 
@@ -1095,12 +1065,7 @@ fn tab_indentation_is_preserved_after_version_write() {
     fs::write(&path, content).unwrap();
 
     let decl = ManifestDecl::new("package.json", ManifestRole::Canonical, ManifestFormat::PackageJson).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: true,
-    };
+    let ctx = OpenContext::bare(dir.path()).with_npm_workspace(true);
 
     let mut pj = PackageJson::open(&decl, &ctx).unwrap();
     pj.write_version(&callisto_model::Version::parse("1.1.0", callisto_model::VersionGrammar::SemVer).unwrap())
@@ -1126,12 +1091,7 @@ fn preserves_crlf_line_endings_on_write() {
     fs::write(&path, content).unwrap();
 
     let decl = ManifestDecl::new("package.json", ManifestRole::Canonical, ManifestFormat::PackageJson).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut pj = PackageJson::open(&decl, &ctx).unwrap();
     pj.write_version(&callisto_model::Version::parse("1.1.0", callisto_model::VersionGrammar::SemVer).unwrap())
@@ -1502,4 +1462,84 @@ fn npm_pinned_version_reads_the_managers_dev_engines_entry_before_package_manage
     assert_eq!(pin(unversioned, "pnpm").as_deref(), Some("9.15.0"));
     assert_eq!(pin(r#"{"packageManager":7}"#, "pnpm"), None);
     assert_eq!(pin("not json", "pnpm"), None);
+}
+
+#[test]
+fn detects_bun_lockfiles_as_npm_workspace() {
+    for lockfile in ["bun.lock", "bun.lockb"] {
+        let dir = tempdir().unwrap();
+        fs::write(dir.path().join(lockfile), "").unwrap();
+        assert!(is_npm_workspace(dir.path()).unwrap(), "{lockfile}");
+    }
+}
+
+#[test]
+fn nested_npm_workspace_under_cargo_root_parses_workspace_protocol() {
+    let dir = tempdir().unwrap();
+    fs::write(dir.path().join("Cargo.toml"), "[workspace]\nmembers = []\n").unwrap();
+    fs::create_dir_all(dir.path().join("js/packages/lib")).unwrap();
+    fs::create_dir_all(dir.path().join("js/packages/app")).unwrap();
+    fs::write(dir.path().join("js/pnpm-workspace.yaml"), "packages:\n  - packages/*\n").unwrap();
+    fs::write(
+        dir.path().join("js/packages/lib/package.json"),
+        r#"{"name":"lib","version":"1.0.0"}"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("js/packages/app/package.json"),
+        r#"{"name":"app","version":"1.0.0","dependencies":{"lib":"workspace:^1.0.0"}}"#,
+    )
+    .unwrap();
+
+    let ctx = OpenContext::for_workspace_root(dir.path()).unwrap();
+    assert!(!ctx.npm_workspace());
+    let decl = ManifestDecl::new(
+        "js/packages/app/package.json",
+        ManifestRole::Canonical,
+        ManifestFormat::PackageJson,
+    )
+    .unwrap();
+    let manifest = PackageJson::open(&decl, &ctx).unwrap();
+    let entry = manifest
+        .iter_dependencies()
+        .find(|e| e.name == "lib")
+        .expect("lib dependency");
+    assert!(
+        matches!(entry.spec, DepSpec::WorkspaceProtocol(_)),
+        "expected WorkspaceProtocol, got {:?}",
+        entry.spec
+    );
+}
+
+#[test]
+fn round_trip_declines_upper_bound_and_strict_greater_specs() {
+    for raw in ["<1.5.0", "<=1.5.0", ">1.0.0"] {
+        let req = VersionReq::parse(raw, Ecosystem::Npm).unwrap();
+        let spec = DepSpec::Range(req, raw.to_string());
+        for target in ["1.1.0", "2.0.0"] {
+            let v = Version::parse(target, VersionGrammar::SemVer).unwrap();
+            assert_eq!(round_trip(&spec, &v), None, "raw={raw} target={target}");
+        }
+    }
+}
+
+#[test]
+fn workspace_spec_coverage_normalizes_v_prefix_and_twiddle_wakka() {
+    let v12 = Version::parse("1.2.0", VersionGrammar::SemVer).unwrap();
+    let v20 = Version::parse("2.0.0", VersionGrammar::SemVer).unwrap();
+
+    let v_prefixed = WorkspaceSpec {
+        suffix: "^v1.0.0".to_string(),
+    };
+    assert_eq!(v_prefixed.coverage(&v12).unwrap(), callisto_model::Coverage::Covers);
+    assert_eq!(
+        v_prefixed.coverage(&v20).unwrap(),
+        callisto_model::Coverage::DoesNotCover
+    );
+
+    let twiddle = WorkspaceSpec {
+        suffix: "~>1.2.0".to_string(),
+    };
+    assert_eq!(twiddle.coverage(&v12).unwrap(), callisto_model::Coverage::Covers);
+    assert_eq!(twiddle.coverage(&v20).unwrap(), callisto_model::Coverage::DoesNotCover);
 }

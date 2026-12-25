@@ -848,42 +848,35 @@ pub fn round_trip(spec: &DepSpec, target: &Version) -> Option<DepSpec> {
         DepSpec::CargoBare(_) => Some(DepSpec::CargoBare(target.clone())),
         DepSpec::Range(_, original) => {
             if original.contains(',') {
-                let parts: Vec<&str> = original.split(',').collect();
                 let mut rewritten_parts = Vec::new();
-                for part in parts {
+                let mut rewrote_lower = false;
+                for part in original.split(',') {
                     let part_trimmed = part.trim();
                     let (prefix, rest) = crate::common::split_single_operator_prefix(part_trimmed);
-                    if prefix.starts_with('>')
-                        || prefix.starts_with('=')
-                        || prefix.starts_with('^')
-                        || prefix.starts_with('~')
-                    {
-                        let rendered = format!("{prefix}{}", render_at_precision(target, rest));
-                        rewritten_parts.push(rendered);
-                    } else if prefix.starts_with('<') {
-                        // Upper-bound clauses stay verbatim, but a target outside the bound
-                        // would yield an impossible constraint, so decline with None.
-                        let bound = Version::parse(rest, target.grammar()).ok()?;
-                        let ordering = target.partial_compare(&bound)?;
-                        let exceeds_bound = if prefix == "<=" {
-                            ordering == std::cmp::Ordering::Greater
-                        } else {
-                            ordering != std::cmp::Ordering::Less
-                        };
-                        if exceeds_bound {
-                            return None;
-                        }
-                        rewritten_parts.push(part_trimmed.to_string());
+                    if prefix == ">" {
+                        return None;
+                    } else if matches!(prefix, ">=" | "=" | "^" | "~") {
+                        rewritten_parts.push(format!("{prefix}{}", render_at_precision(target, rest)));
+                        rewrote_lower = true;
                     } else {
+                        // Upper-bound clauses stay verbatim; the parsed requirement check below rejects any target
+                        // outside the bound, including 1- and 2-component bounds like `<2.0` or `<2`.
                         rewritten_parts.push(part_trimmed.to_string());
                     }
                 }
+                if !rewrote_lower {
+                    return None;
+                }
                 let rendered = rewritten_parts.join(", ");
                 let req = VersionReq::parse(&rendered, Ecosystem::Cargo).ok()?;
+                if !req.matches(target).ok()? {
+                    return None;
+                }
                 return Some(DepSpec::Range(req, rendered));
             }
             let (prefix, rest) = crate::common::split_single_operator_prefix(original);
-            if rest.contains('*') {
+            // Upper-bound-only (`<`, `<=`) and strict-greater (`>`) clauses cannot be raised to `target`.
+            if matches!(prefix, "<" | "<=" | ">") || rest.contains('*') {
                 return None;
             }
             let rendered = format!("{prefix}{}", render_at_precision(target, rest));
@@ -1068,7 +1061,7 @@ impl WorkspaceCargoResolver {
         let pkg = ws
             .entry("package")
             .or_insert(toml_edit::Item::Table(toml_edit::Table::new()))
-            .as_table_mut()
+            .as_table_like_mut()
             .ok_or_else(|| ManifestError::MissingField {
                 path: self.root_path.clone(),
                 field: "workspace.package",
@@ -1084,7 +1077,7 @@ impl WorkspaceCargoResolver {
         let ws = self
             .document
             .get_mut("workspace")
-            .and_then(|w| w.as_table_mut())
+            .and_then(|w| w.as_table_like_mut())
             .ok_or_else(|| ManifestError::MissingField {
                 path: self.root_path.clone(),
                 field: "workspace",

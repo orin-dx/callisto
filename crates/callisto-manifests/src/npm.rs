@@ -57,6 +57,8 @@ impl PackageJson {
             message: e.to_string(),
         })?;
 
+        let npm_workspace = ctx.is_npm_workspace_for(&rel_path)?;
+
         Ok(PackageJson {
             path: rel_path,
             absolute: abs_path,
@@ -65,7 +67,7 @@ impl PackageJson {
             source: clean_content.to_owned(),
             doc,
             fingerprint,
-            npm_workspace: ctx.npm_workspace,
+            npm_workspace,
         })
     }
 
@@ -590,7 +592,7 @@ fn parse_npm_spec_str(s: &str, npm_workspace: bool) -> DepSpec {
     }
 
     let original = s;
-    let normalized = normalize_node_semver_clause(s);
+    let normalized = callisto_model::version::normalize_node_semver_clause(s);
     let s = normalized.as_deref().unwrap_or(s);
 
     if crate::common::is_bare_semver(s)
@@ -604,28 +606,6 @@ fn parse_npm_spec_str(s: &str, npm_workspace: bool) -> DepSpec {
     }
 
     DepSpec::Opaque(original.to_string())
-}
-
-/// A single clause as node-semver reads it (`v1.2.3`, `=v1.2.3`, `^v1.2.3`, `~>1.2.3`) rewritten to the form the range
-/// parser knows, or `None` when there is nothing to change. Without it such a spec is opaque, so it is never tested
-/// against a bumped dependency and its dependent silently keeps the old version.
-fn normalize_node_semver_clause(s: &str) -> Option<String> {
-    let trimmed = s.trim();
-    if trimmed.contains(char::is_whitespace) || trimmed.contains('|') {
-        return None;
-    }
-    let (op, rest) = ["~>", "^", "~", ">=", ">", "<=", "<", "="]
-        .iter()
-        .find_map(|op| trimmed.strip_prefix(op).map(|rest| (*op, rest)))
-        .unwrap_or(("", trimmed));
-    let version = rest
-        .strip_prefix('v')
-        .filter(|after| after.starts_with(|c: char| c.is_ascii_digit()));
-    let op = if op == "~>" { "~" } else { op };
-    match (version, trimmed.starts_with("~>")) {
-        (None, false) => None,
-        (version, _) => Some(format!("{op}{}", version.unwrap_or(rest))),
-    }
 }
 
 pub fn round_trip(spec: &DepSpec, target: &Version) -> Option<DepSpec> {
@@ -650,6 +630,11 @@ pub fn round_trip(spec: &DepSpec, target: &Version) -> Option<DepSpec> {
         DepSpec::Exact(_) => Some(DepSpec::Exact(target.clone())),
         DepSpec::Range(_, original) => {
             let (prefix, rest) = crate::common::split_single_operator_prefix(original);
+            // Upper-bound-only (`<`, `<=`) and strict-greater (`>`) clauses cannot be raised to `target` without
+            // silently shrinking or lifting the cap, or producing a range that excludes `target`.
+            if matches!(prefix, "<" | "<=" | ">") {
+                return None;
+            }
             // A prerelease clause (`^2.0.0-next.0`) is one version; a hyphen range or a set of ranges is not.
             let core = rest.split(['-', '+']).next().unwrap_or(rest);
             if rest.contains([' ', '|']) || core.contains(['x', 'X', '*']) {
@@ -682,6 +667,15 @@ fn render_at_precision(target: &Version, original_clause: &str) -> String {
     }
 }
 
+/// Lockfiles that mark a directory as the root of an npm-family project.
+pub const NPM_LOCKFILES: [&str; 5] = [
+    "package-lock.json",
+    "pnpm-lock.yaml",
+    "yarn.lock",
+    "bun.lock",
+    "bun.lockb",
+];
+
 pub fn is_npm_workspace(workspace_root: &Path) -> Result<bool, ManifestError> {
     let present = |name: &str| -> Result<bool, ManifestError> {
         let path = workspace_root.join(name);
@@ -690,12 +684,7 @@ pub fn is_npm_workspace(workspace_root: &Path) -> Result<bool, ManifestError> {
             message: e.to_string(),
         })
     };
-    for marker in [
-        "pnpm-lock.yaml",
-        "pnpm-workspace.yaml",
-        "yarn.lock",
-        "package-lock.json",
-    ] {
+    for marker in NPM_LOCKFILES.iter().copied().chain(["pnpm-workspace.yaml"]) {
         if present(marker)? {
             return Ok(true);
         }
