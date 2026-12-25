@@ -1542,4 +1542,17 @@ fn workspace_spec_coverage_normalizes_v_prefix_and_twiddle_wakka() {
     };
     assert_eq!(twiddle.coverage(&v12).unwrap(), callisto_model::Coverage::Covers);
     assert_eq!(twiddle.coverage(&v20).unwrap(), callisto_model::Coverage::DoesNotCover);
+
+    for (suffix, expected) in [
+        ("^v1.0.0-alpha.0", "workspace:^2.0.0"),
+        ("~>1.0.0-alpha.0", "workspace:~2.0.0"),
+        ("v1.0.0-alpha.0", "workspace:2.0.0"),
+        ("^v1.0.0+build.1", "workspace:^2.0.0"),
+    ] {
+        let spec = DepSpec::WorkspaceProtocol(WorkspaceSpec {
+            suffix: suffix.to_string(),
+        });
+        let rewritten = round_trip(&spec, &v20).expect(suffix);
+        assert_eq!(rewritten.render(), expected, "suffix={suffix}");
+    }
 }

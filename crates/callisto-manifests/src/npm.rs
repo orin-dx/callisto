@@ -615,6 +615,8 @@ pub fn round_trip(spec: &DepSpec, target: &Version) -> Option<DepSpec> {
                 return None;
             }
             let range = workspace.range()?;
+            let normalized = callisto_model::version::normalize_node_semver_clause(range);
+            let range = normalized.as_deref().unwrap_or(range);
             let rewritten = if Version::parse(range, VersionGrammar::SemVer).is_ok() {
                 target.render().to_string()
             } else {
@@ -629,6 +631,8 @@ pub fn round_trip(spec: &DepSpec, target: &Version) -> Option<DepSpec> {
         }
         DepSpec::Exact(_) => Some(DepSpec::Exact(target.clone())),
         DepSpec::Range(_, original) => {
+            let normalized = callisto_model::version::normalize_node_semver_clause(original);
+            let original = normalized.as_deref().unwrap_or(original);
             let (prefix, rest) = crate::common::split_single_operator_prefix(original);
             // Upper-bound-only (`<`, `<=`) and strict-greater (`>`) clauses cannot be raised to `target` without
             // silently shrinking or lifting the cap, or producing a range that excludes `target`.
