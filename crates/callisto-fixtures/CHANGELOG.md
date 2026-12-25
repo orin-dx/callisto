@@ -1,5 +1,18 @@
 # callisto-fixtures
 
+## 0.24.0
+
+_2026-12-25_
+
+### Minor Changes
+
+- Released together with the `workspace` fixed group.
+
+### Patch Changes
+
+- Dependency updates
+  - `callisto-model` → `0.24.0`
+
 ## 0.23.0
 
 _2026-12-16_
