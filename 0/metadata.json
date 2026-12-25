@@ -1,0 +1,98 @@
+{
+  "cli_version": "0.14.2-nightly.202612170614.f54ca9c53",
+  "checkpoint_id": "01MAQAQXSY4A5XKXBAE8V5J7QJ",
+  "session_id": "7201d860-5cbf-4e1f-b2f7-802c063a6ec5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-25T19:27:26.17956Z",
+  "branch": "wp-changelog-release-snapshot-safety",
+  "checkpoints_count": 2,
+  "save_step_count": 12,
+  "files_touched": [],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "85f4d357e6c6",
+  "checkpoint_transcript_start": 1117,
+  "transcript_lines_at_start": 1117,
+  "token_usage": {
+    "input_tokens": 892675,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 15380887,
+    "output_tokens": 104457,
+    "api_call_count": 84
+  },
+  "session_token_usage": {
+    "input_tokens": 3716302,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 129686416,
+    "output_tokens": 384272,
+    "api_call_count": 478
+  },
+  "redaction": {
+    "replacements": 107,
+    "layers": {
+      "betterleaks": 17,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 5,
+      "entropy": 88,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 24
+  },
+  "summary": {
+    "intent": "Wrap up Trail #550 work, then run a thorough agentic audit of the Callisto codebase (architecture, semantic model gaps, bugs, performance) with competitive context from Changesets v3 and Nx Release, and implement the simplest, most elegant high-leverage improvements.",
+    "outcome": "Prior work was shipped (PRs #724-#726 merged, #727 open and green). Four parallel audits (architecture, bug hunt, performance, competitive) were launched and several reported findings; many edits were then made across the codebase, but the transcript ends mid-implementation with no final verification or summary.",
+    "learnings": {
+      "repo": [
+        "Workspace git access is consolidated behind `GitAccess`, with `runner()` limited to `pub(crate)`; cat-file --batch and diff-tree --name-status wire parsing live in `callisto-model::vcs`.",
+        "`PackageId` is now a private-field struct with validated constructors (`parse`, `bare`, `prefixed`), so unvalidated values cannot compile; invalid manifest names map to error E209 and unknown selectors to E102.",
+        "PyPI names (PEP 503) may contain consecutive dots like `My..Lib`; `..` path-traversal segments and Cargo/npm `..` names must still be rejected.",
+        "Pre-push gate for PRs is `just fmt && just pre-push && just doc-check && just test`; each PR needs a single-topic changeset in `.changeset/`.",
+        "Four credential lists have drifted (callisto-model registry.rs, callisto-cli runner.rs x2, callisto-graph provider/registry.rs) and should become one typed `CredentialPolicy` in callisto-model, blocked on #719's real-tool test.",
+        "Parallel work areas to avoid overlapping: `.github/actions/` (#720), E178/E234, and `runner.rs` (#719); open PRs #727-#729 were excluded from the audit baseline (origin/main 4c566deff).",
+        "Architecture audit found live bugs: bun workspace handling, fenced-heading handling in changelogs, and a `ReleasePreview` collision."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-manifests/src/cargo.rs",
+          "finding": "Dead disk-write fallback removed; `Manifest::update_dependency_spec` is now pure in-memory with `&ApplyPermit` dropped from the trait (PR #724)."
+        },
+        {
+          "path": "crates/callisto-graph/src/locate/ignore_walk.rs",
+          "line": 160,
+          "end_line": 185,
+          "finding": "Unvalidated `PackageId::Bare` fallback replaced with E209 rejection of invalid manifest names."
+        },
+        {
+          "path": "crates/callisto-graph/src/identity.rs",
+          "line": 95,
+          "end_line": 100,
+          "finding": "Selector resolution now reports `UnknownPackage` (E102) via `GraphError::unknown_package_selector` rather than fabricating an invalid ID."
+        }
+      ],
+      "workflow": [
+        "Launching parallel subagents for architecture, bug, performance, and competitive audits against a pinned origin/main commit parallelizes analysis without clashing with in-flight PRs.",
+        "Use git worktrees per work package and clean up merged/paused ones afterward.",
+        "Verify PRs via signature validity, CI status, and the full just gate before reporting them done."
+      ]
+    },
+    "friction": [
+      "Latent PEP 503 edge case surfaced only through `ecosystem_bugs_test` while tightening PackageId validation.",
+      "Need to avoid overlap with a parallel Claude batch (#719, #720, E178/E234), constraining which files could be touched.",
+      "Credential policy unification is blocked until #719 settles cargo package's read-auth requirement."
+    ],
+    "open_items": [
+      "Unify the four drifted credential lists into a typed `CredentialPolicy` in callisto-model after #719 lands.",
+      "Fix the bun workspace, fenced-heading changelog, and `ReleasePreview` collision bugs found by the architecture audit, if not completed in the in-progress edits.",
+      "The adversarial bug-hunt and performance audit reports were not synthesized in the visible transcript; their findings still need triage.",
+      "Final verification (just fmt/pre-push/test) and PR creation for the audit-driven edits were not shown; the transcript ends mid-work.",
+      "PR #727 (wp-package-id-type-invariant) remains open pending merge.",
+      "Competitive-driven feature planning (Changesets v3 / Nx Release gaps) still needs to be turned into next-feature work."
+    ]
+  }
+}
