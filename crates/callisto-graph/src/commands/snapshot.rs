@@ -78,8 +78,9 @@ pub fn plan_snapshot<R: CommandRunner, D: DependencyResolver>(
         });
     }
 
-    let (rewrites, diagnostics) =
+    let (rewrites, mut diagnostics) =
         crate::cascade::snapshot_rewrites(&ws.graph, snapshot_versions.clone(), &ws.config.cascade)?;
+    ws.report_ids().diagnostics(&mut diagnostics);
 
     let (platform_writes, optional_dep_updates) =
         crate::commands::version::platform_version_writes(ws, &snapshot_versions)?;
@@ -97,14 +98,14 @@ pub fn plan_snapshot<R: CommandRunner, D: DependencyResolver>(
         pre_json_path: std::path::PathBuf::new(),
         pre_json_original_text: None,
         delete_pre_json: None,
-        diagnostics,
+        diagnostics: diagnostics.clone(),
     };
 
     let report = SnapshotReport {
         schema_version: PACKAGE_REPORT_SCHEMA_VERSION,
         snapshot_tag,
         bumps,
-        diagnostics: Vec::new(),
+        diagnostics,
     };
 
     Ok((plan, report))

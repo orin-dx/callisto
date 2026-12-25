@@ -28,7 +28,13 @@ fn moved(root: &Path) -> Vec<(String, Option<String>)> {
     packages_moved_past_their_version(&workspace, &decision, &BTreeSet::new())
         .unwrap()
         .into_iter()
-        .map(|moved| (moved.package.to_string(), moved.version_commit))
+        .flat_map(|moved| {
+            let commit = moved.version_commit;
+            moved
+                .packages
+                .into_iter()
+                .map(move |package| (package.to_string(), commit.clone()))
+        })
         .collect()
 }
 
@@ -125,7 +131,7 @@ fn calls_for(count: usize) -> (Vec<String>, Vec<String>) {
     let reported = packages_moved_past_their_version(&workspace, &decision, &BTreeSet::new())
         .unwrap()
         .into_iter()
-        .map(|moved| moved.package.to_string())
+        .flat_map(|moved| moved.packages.into_iter().map(|package| package.to_string()))
         .collect();
     let calls = runner.0.lock().unwrap().clone();
     (calls, reported)
@@ -268,4 +274,38 @@ fn a_changed_directory_does_not_shift_the_next_packages_ids() {
 fn equal_pairs_match_and_missing_ids_compare_equal() {
     let mut ids = vec![Some(7), Some(7), None, None].into_iter();
     assert!(pairs_match(&mut ids, 2));
+}
+
+#[test]
+fn dual_manifest_package_reports_all_non_resumable_distributions_when_moved() {
+    let (dir, _) = fixture();
+    let root = dir.path();
+    std::fs::write(
+        root.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"pkg\"]\nresolver = \"3\"\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(root.join("pkg/src")).unwrap();
+    std::fs::write(
+        root.join("pkg/Cargo.toml"),
+        "[package]\nname = \"dual\"\nversion = \"1.2.0\"\nedition = \"2024\"\npublish = false\n",
+    )
+    .unwrap();
+    std::fs::write(root.join("pkg/package.json"), r#"{"name":"dual","version":"1.2.0"}"#).unwrap();
+    std::fs::write(root.join("pkg/src/lib.rs"), "pub fn v1() {}\n").unwrap();
+    std::fs::write(root.join("callisto.toml"), "").unwrap();
+    let version_commit = commit_all(root, "release dual 1.2.0");
+
+    std::fs::write(root.join("pkg/src/lib.rs"), "pub fn v2() {}\n").unwrap();
+    commit_all(root, "modify dual after version commit");
+
+    let reported = moved(root);
+    assert!(
+        reported.contains(&("cargo/dual".to_owned(), Some(version_commit.clone()))),
+        "expected cargo/dual in {reported:?}"
+    );
+    assert!(
+        reported.contains(&("npm/dual".to_owned(), Some(version_commit))),
+        "expected npm/dual in {reported:?}"
+    );
 }

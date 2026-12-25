@@ -193,11 +193,42 @@ fn render_snapshot_lists_snapshot_tag_and_bumps() {
         }],
         diagnostics: vec![],
     };
+    let tmp = tempfile::tempdir().unwrap();
+    let cfg = callisto_graph::config::load(tmp.path()).unwrap();
     let mut out = Vec::new();
-    render_snapshot(&report, &mut out).unwrap();
+    render_snapshot(&report, &cfg, &mut out).unwrap();
     let text = String::from_utf8(out).unwrap();
     assert!(text.contains("0.0.0-canary-abc1234"), "got: {text}");
     assert!(text.contains("crate-a"), "got: {text}");
+}
+
+#[test]
+fn render_snapshot_surfaces_diagnostics_in_text_output() {
+    use callisto_model::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
+
+    let tmp = tempfile::tempdir().unwrap();
+    let cfg = callisto_graph::config::load(tmp.path()).unwrap();
+    let report = SnapshotReport {
+        schema_version: callisto_model::SCHEMA_VERSION,
+        snapshot_tag: "0.0.0-canary-abc1234".to_string(),
+        bumps: vec![],
+        diagnostics: vec![Diagnostic {
+            code: DiagnosticCode::CatalogSpecNotRewritten,
+            severity: DiagnosticSeverity::Warning,
+            message: "spec `catalog:` for `lib` could not be tested for coverage".to_string(),
+            package: Some(pkg("app")),
+            path: Some(std::path::PathBuf::from("packages/app/package.json")),
+            governed_by: None,
+            escalated_by: None,
+        }],
+    };
+    let mut out = Vec::new();
+    render_snapshot(&report, &cfg, &mut out).unwrap();
+    let text = String::from_utf8(out).unwrap();
+    assert!(
+        text.contains("CatalogSpecNotRewritten") || text.contains("catalog:"),
+        "expected snapshot diagnostic in text output, got: {text}"
+    );
 }
 
 #[test]

@@ -14,9 +14,9 @@ use crate::commands::git_batch::{batch_blobs, BatchBlob};
 use crate::{DependencyResolver, GraphError, Workspace};
 
 /// A package whose files differ from the commit that set the version it is about to release, or whose version
-/// commit could not be found.
+/// commit could not be found. Carries every non-resumable distribution so dual-manifest packages probe all of them.
 pub(super) struct MovedPast {
-    pub package: ReleasePackageId,
+    pub packages: Vec<ReleasePackageId>,
     pub version: String,
     /// `None` when no commit on the first-parent history sets this version.
     pub version_commit: Option<String>,
@@ -42,13 +42,19 @@ pub(super) fn packages_moved_past_their_version<R: callisto_model::CommandRunner
     let mut candidates = Vec::new();
     for package in workspace.graph.packages() {
         let ids = crate::commands::release_decision::release_package_ids(&workspace.identity, package)?;
-        let Some(position) = ids.iter().filter_map(|id| first_entry.get(id)).min() else {
+        let mut non_resumable: Vec<(usize, ReleasePackageId)> = ids
+            .into_iter()
+            .filter_map(|id| first_entry.get(&id).map(|&position| (position, id)))
+            .collect();
+        if non_resumable.is_empty() {
             continue;
-        };
-        let entry = &decision.entries()[*position];
+        }
+        non_resumable.sort_by_key(|(position, _)| *position);
+        let entry = &decision.entries()[non_resumable[0].0];
+        let packages: Vec<ReleasePackageId> = non_resumable.into_iter().map(|(_, id)| id).collect();
         // A package with no manifest has no version to have been set.
         if let Some(manifest) = package.canonical_manifests().next() {
-            candidates.push((package, entry, manifest));
+            candidates.push((package, entry, packages, manifest));
         }
     }
 
@@ -57,17 +63,17 @@ pub(super) fn packages_moved_past_their_version<R: callisto_model::CommandRunner
     let reads = RevReads::new(git);
     let at_head: Vec<(String, PathBuf)> = candidates
         .iter()
-        .map(|(_, _, manifest)| ("HEAD".to_owned(), manifest.path.clone()))
+        .map(|(_, _, _, manifest)| ("HEAD".to_owned(), manifest.path.clone()))
         .collect();
     reads.preload(&at_head)?;
     let mut heads = Vec::with_capacity(candidates.len());
-    for (_, _, manifest) in &candidates {
+    for (_, _, _, manifest) in &candidates {
         heads.push(effective_version_at(&reads, "HEAD", manifest)?);
     }
     let paths: Vec<Vec<PathBuf>> = candidates
         .iter()
         .zip(&heads)
-        .map(|((_, _, manifest), head)| {
+        .map(|((_, _, _, manifest), head)| {
             head.as_ref()
                 .map_or_else(Vec::new, |head| version_paths(manifest, head))
         })
@@ -93,7 +99,7 @@ pub(super) fn packages_moved_past_their_version<R: callisto_model::CommandRunner
         .collect();
     reads.preload(&newest)?;
     let work: Vec<_> = candidates.iter().zip(&heads).zip(&histories).collect();
-    let version_commits = super::capability::in_parallel(&work, |(((_, entry, manifest), head), history)| {
+    let version_commits = super::capability::in_parallel(&work, |(((_, entry, _, manifest), head), history)| {
         // A manifest that is not committed has no history to compare; the clean-tree rule covers it.
         let Some(head) = head else {
             return Ok(None);
@@ -101,16 +107,16 @@ pub(super) fn packages_moved_past_their_version<R: callisto_model::CommandRunner
         commit_setting_version(&reads, history, manifest, head, &entry.target_version).map(Some)
     });
     let mut checked = Vec::new();
-    for ((package, entry, _), version_commit) in candidates.into_iter().zip(version_commits) {
+    for ((package, entry, packages, _), version_commit) in candidates.into_iter().zip(version_commits) {
         if let Some(version_commit) = version_commit? {
-            checked.push((package, entry, version_commit));
+            checked.push((package, entry, packages, version_commit));
         }
     }
 
     // A package is compared by tree content: each of its directories at the version commit and at `HEAD`, by object id,
     // all asked for in one read.
     let mut objects = Vec::new();
-    for (package, _, version_commit) in &checked {
+    for (package, _, _, version_commit) in &checked {
         let Some(commit) = version_commit else {
             continue;
         };
@@ -126,11 +132,11 @@ pub(super) fn packages_moved_past_their_version<R: callisto_model::CommandRunner
     }
     let mut ids = git.object_ids(&objects)?.into_iter();
     let mut moved = Vec::new();
-    for (package, entry, version_commit) in checked {
+    for (package, entry, packages, version_commit) in checked {
         let unchanged = version_commit.is_some() && pairs_match(&mut ids, package_paths(package).len());
         if !unchanged {
             moved.push(MovedPast {
-                package: entry.package.clone(),
+                packages,
                 version: entry.target_version.render().to_owned(),
                 version_commit,
             });

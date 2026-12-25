@@ -123,13 +123,16 @@ fn strip_leading_title(text: &str) -> &str {
 /// The trimmed `## {version}` section body, empty when the heading has no content;
 /// `None` only when the heading is absent.
 pub fn find_section<'a>(changelog: &'a str, version: &Version) -> Option<&'a str> {
+    let changelog = changelog.strip_prefix('\u{FEFF}').unwrap_or(changelog);
     let target_heading = format!("## {}", version.render());
     let mut start_byte = None;
+    let mut fences = Fences::default();
 
     let mut offset = 0;
     for line in changelog.split_inclusive('\n') {
+        let in_code = fences.is_code(line);
         let trimmed = line.trim_end();
-        if trimmed == target_heading {
+        if !in_code && trimmed == target_heading {
             start_byte = Some(offset + line.len());
             break;
         }
@@ -147,7 +150,7 @@ pub fn find_section<'a>(changelog: &'a str, version: &Version) -> Option<&'a str
         let in_code = fences.is_code(line);
         // The sections Callisto writes start at column 0; a heading-like line in a summary is indented under its bullet.
         let heading = line.starts_with("## ") || line.starts_with("# ");
-        if line_offset > 0 && !in_code && heading {
+        if !in_code && heading {
             end = line_offset;
             break;
         }

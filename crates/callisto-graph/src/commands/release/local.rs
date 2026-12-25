@@ -309,11 +309,17 @@ fn refuse_a_published_version_left_behind<R: CommandRunner, D: DependencyResolve
     }
     let (_, prepared) =
         derive_release_intent_with_prepared(workspace, decision, source.clone(), None, &mut Vec::new())?;
-    let among = moved.iter().map(|moved| moved.package.clone()).collect();
+    let among = moved.iter().flat_map(|moved| moved.packages.iter().cloned()).collect();
     let published = published_packages(&workspace.root, workspace.runner, &prepared, &among)?;
-    match moved.into_iter().find(|moved| published.contains(&moved.package)) {
-        Some(moved) => {
-            let (since, fix) = match moved.version_commit {
+    match moved.into_iter().find_map(|moved| {
+        moved
+            .packages
+            .into_iter()
+            .find(|id| published.contains(id))
+            .map(|package| (package, moved.version, moved.version_commit))
+    }) {
+        Some((package, version, version_commit)) => {
+            let (since, fix) = match version_commit {
                 Some(commit) => {
                     let short: String = commit.chars().take(12).collect();
                     (
@@ -327,8 +333,8 @@ fn refuse_a_published_version_left_behind<R: CommandRunner, D: DependencyResolve
                 ),
             };
             Err(GraphError::ReleasePublishedVersionMoved {
-                package: moved.package.to_string(),
-                version: moved.version,
+                package: package.to_string(),
+                version,
                 since,
                 fix,
             })
