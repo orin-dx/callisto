@@ -1,0 +1,37 @@
+{
+  "cli_version": "0.14.2-nightly.202612170614.f54ca9c53",
+  "checkpoint_id": "01MAQP1XJFNRPNDD9MJZ5WYGJW",
+  "strategy": "manual-commit",
+  "branch": "worktree-wp-cargo-package-offline",
+  "checkpoints_count": 2,
+  "files_touched": null,
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 80967,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 11348654,
+    "output_tokens": 12026,
+    "api_call_count": 26
+  },
+  "redaction": {
+    "replacements": 109,
+    "layers": {
+      "betterleaks": 18,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 5,
+      "entropy": 89,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
