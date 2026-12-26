@@ -150,9 +150,8 @@ pub const DEFAULT_IGNORED_PATHS: &[&str] = &["tests/", "benches/", "examples/", 
 
 /// Files under each package's directories that differ between its last tag and `HEAD` or the working tree, minus the
 /// `ignore` patterns (a trailing `/` names a directory at any depth, anything else a file glob; `*` stays within one
-/// path component). An untagged package, or one whose tag is not a commit, yields all its tracked files. One git
-/// invocation per distinct tag commit, scoped to the directories of the packages tagged there, plus one for all the
-/// untagged packages.
+/// path component). An untagged package, or one whose tag is not a commit, yields all its tracked files. Multiple
+/// distinct tag commits are diffed against `HEAD` in a single batched `git diff-tree --stdin` process.
 pub fn changed_source_files_since_last_tag(
     packages: &[&Package],
     tags: &TagIndex,
@@ -172,15 +171,53 @@ pub fn changed_source_files_since_last_tag(
             .or_default()
             .push(pkg);
     }
+
+    let commit_bases: Vec<&str> = by_base.keys().filter_map(Option::as_deref).collect();
+    let batched = if commit_bases.len() > 1 {
+        if let Some(head) = git.resolve_commit("HEAD")? {
+            let worktree_dirty = git.paths_differing_from("HEAD", &[])?;
+            let dirty_set: BTreeSet<PathBuf> = worktree_dirty.into_iter().collect();
+            let diff_to_head = git.paths_differing_between_batch(&commit_bases, head.as_str())?;
+            Some((diff_to_head, dirty_set))
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
     let mut result = BTreeMap::new();
     for (base, group) in &by_base {
         let specs: Vec<Vec<PathBuf>> = group.iter().map(|pkg| package_paths(pkg)).collect();
+        let index = SpecIndex::new(&specs);
         let listed = match base {
-            Some(commit) => git.paths_differing_from(commit, &specs.concat())?,
             None => git.tracked_paths()?,
+            Some(commit) => match &batched {
+                Some((diff_to_head, dirty_set)) => {
+                    let mut paths: Vec<PathBuf> = diff_to_head.get(commit).cloned().unwrap_or_default();
+                    if !dirty_set.is_empty() {
+                        // A dirty worktree file may have changed since HEAD or reverted back to `commit`; re-diff only
+                        // the dirty files belonging to this group so clean bases need zero extra processes.
+                        let group_dirty: Vec<PathBuf> = dirty_set
+                            .iter()
+                            .filter(|path| {
+                                let mut owned = false;
+                                index.owners_of(path, |_| owned = true);
+                                owned
+                            })
+                            .cloned()
+                            .collect();
+                        if !group_dirty.is_empty() {
+                            paths.retain(|path| !dirty_set.contains(path));
+                            paths.extend(git.paths_differing_from(commit, &group_dirty)?);
+                        }
+                    }
+                    paths
+                }
+                None => git.paths_differing_from(commit, &specs.concat())?,
+            },
         };
         // A file belongs to every package whose directory contains it.
-        let index = SpecIndex::new(&specs);
         let mut owned: Vec<BTreeSet<PathBuf>> = vec![BTreeSet::new(); group.len()];
         for path in listed.into_iter().filter(|path| !ignored.is_match(path)) {
             index.owners_of(&path, |package| {

@@ -497,7 +497,7 @@ fn a_package_directory_with_glob_metacharacters_lists_only_its_own_files() {
 }
 
 #[test]
-fn two_base_commits_cost_two_diffs() {
+fn two_base_commits_batch_without_extra_diffs() {
     let (dir, pkgs) = tagged_repo_of(4);
     let root = dir.path();
     commit(root, "pkg-0/src/lib.rs", "x\n", "feat: x");
@@ -510,7 +510,7 @@ fn two_base_commits_cost_two_diffs() {
 
     let (result, diffs) = sources_counting_diffs(root, &pkgs);
 
-    assert_eq!(diffs, 2);
+    assert_eq!(diffs, 1);
     assert_eq!(files(&result, "pkg-0"), ["pkg-0/src/lib.rs"]);
     assert_eq!(files(&result, "pkg-3"), ["pkg-3/src/lib.rs"]);
 }

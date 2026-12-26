@@ -511,13 +511,36 @@ pub fn resume_input_changes<R: CommandRunner, D: DependencyResolver>(
                 .map(|entry| dir.join(entry.file_name())),
         );
     }
-    for path in &inputs {
-        let current = git.file_hash(path)?;
-        if current == git.blob_hash_at(rev, path)? {
-            continue;
-        }
+    let input_list: Vec<std::path::PathBuf> = inputs.into_iter().collect();
+    let current_hashes = git.file_hashes(&input_list)?;
+    let rev_specs: Vec<String> = input_list
+        .iter()
+        .map(|path| format!("{rev}:./{}", path.display()))
+        .collect();
+    let rev_hashes = git.object_ids(&rev_specs)?;
+    let differed: Vec<std::path::PathBuf> = input_list
+        .iter()
+        .zip(rev_hashes)
+        .filter_map(|(path, rev_hash)| {
+            let current = current_hashes.get(path).and_then(Option::as_deref);
+            (current != rev_hash.as_deref()).then(|| path.clone())
+        })
+        .collect();
+    if differed.is_empty() {
+        return Ok(changes);
+    }
+    let expected_hashes = expected.file_hashes(&differed)?;
+    let missing_current: Vec<std::path::PathBuf> = differed
+        .iter()
+        .filter(|path| current_hashes.get(*path).and_then(Option::as_ref).is_none())
+        .cloned()
+        .collect();
+    let staged_missing = git.staged_paths_in(&missing_current)?;
+    for path in &differed {
+        let current = current_hashes.get(path).and_then(Option::as_deref);
+        let expected_hash = expected_hashes.get(path).and_then(Option::as_deref);
         // The run unstages a file before it deletes it, so a file that is gone but still staged was deleted by hand.
-        let run_output = current == expected.file_hash(path)? && !(current.is_none() && git.is_staged(path)?);
+        let run_output = current == expected_hash && !(current.is_none() && staged_missing.contains(path));
         if !run_output {
             changes.push(format!("`{}` changed", path.display()));
         }
@@ -549,6 +572,9 @@ pub fn check_partial_run<R: CommandRunner, D: DependencyResolver>(ws: &Workspace
     let in_pre_release_cycle = pre_mode == Some(callisto_model::format::PreMode::Pre);
 
     let changed = SourceChanges::since(ws, head)?;
+    if changed.changed.is_empty() {
+        return Ok(());
+    }
     // The paths that can set each manifest's version are found once and used by both passes below.
     let mut sources: HashMap<std::path::PathBuf, Vec<String>> = HashMap::new();
     let staged_manifests = if in_pre_release_cycle {

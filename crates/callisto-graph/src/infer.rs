@@ -75,7 +75,7 @@ impl SeverityInference for CommitInference {
         git: &GitAccess<'_>,
         windows: &[InferenceWindowSpec],
     ) -> Result<Vec<Option<InferenceOutcome>>, GraphError> {
-        use crate::conventional::{fetch_commits, raw_severity_of, InferenceWindow, ParsedCommit};
+        use crate::conventional::{fetch_commits, parse_commit, raw_severity_of, InferenceWindow, ParsedCommit};
 
         let mut by_bound: BTreeMap<Option<&CommitSha>, Vec<usize>> = BTreeMap::new();
         for (index, window) in windows.iter().enumerate() {
@@ -83,22 +83,69 @@ impl SeverityInference for CommitInference {
         }
 
         let mut outcomes = vec![None; windows.len()];
-        for (since, members) in by_bound {
-            let bound = since.map_or(InferenceWindow::FullHistory, |sha| {
-                InferenceWindow::SinceCommit(sha.clone())
-            });
+        let all_specs: Vec<Vec<PathBuf>> = windows.iter().map(|w| w.pathspecs.clone()).collect();
+        let union: Vec<PathBuf> = if all_specs.iter().any(Vec::is_empty) {
+            Vec::new()
+        } else {
+            all_specs
+                .iter()
+                .flatten()
+                .cloned()
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect()
+        };
+
+        type BoundCommits = (Vec<usize>, Vec<(ParsedCommit, Vec<PathBuf>)>);
+        // One bound runs the single-process path; multiple distinct tag commits batch into two processes total.
+        let batched: Vec<BoundCommits> = if by_bound.len() <= 1 {
+            let mut out = Vec::with_capacity(by_bound.len());
+            for (since, members) in by_bound {
+                let bound = since.map_or(InferenceWindow::FullHistory, |sha| {
+                    InferenceWindow::SinceCommit(sha.clone())
+                });
+                let commits = fetch_commits(git, &bound, &union)?;
+                out.push((members, commits));
+            }
+            out
+        } else {
+            let bounds: Vec<(Option<&str>, Vec<usize>)> = by_bound
+                .into_iter()
+                .map(|(since, members)| (since.map(CommitSha::as_str), members))
+                .collect();
+            let refs: Vec<Option<&str>> = bounds.iter().map(|(since, _)| *since).collect();
+            let raw_batches = git.commits_since_many(&refs, &union)?;
+            let mut parsed_cache: std::collections::HashMap<CommitSha, ParsedCommit> = std::collections::HashMap::new();
+            bounds
+                .into_iter()
+                .zip(raw_batches)
+                .map(|((_, members), commits)| {
+                    let parsed = commits
+                        .into_iter()
+                        .map(|c| {
+                            let parsed = parsed_cache
+                                .entry(c.sha.clone())
+                                .or_insert_with(|| {
+                                    let message = match c.body {
+                                        Some(body) => format!("{}\n\n{}", c.summary, body),
+                                        None => c.summary,
+                                    };
+                                    parse_commit(c.sha, &message)
+                                })
+                                .clone();
+                            (parsed, c.files)
+                        })
+                        .collect();
+                    (members, parsed)
+                })
+                .collect()
+        };
+
+        for (members, commits) in batched {
             let specs: Vec<Vec<PathBuf>> = members.iter().map(|&i| windows[i].pathspecs.clone()).collect();
-            // An empty spec keeps every commit, so the walk is unfiltered.
-            let union: BTreeSet<PathBuf> = if specs.iter().any(Vec::is_empty) {
-                BTreeSet::new()
-            } else {
-                specs.iter().flatten().cloned().collect()
-            };
-            let union: Vec<PathBuf> = union.into_iter().collect();
             let owners = crate::changed::SpecIndex::new(&specs);
             let mut by_member: Vec<Vec<ParsedCommit>> = vec![Vec::new(); members.len()];
-            // `conventional` takes any `callisto_model::CommitWalker` and never names a VCS crate.
-            for (commit, files) in fetch_commits(git, &bound, &union)? {
+            for (commit, files) in commits {
                 let mut touched: Vec<bool> = specs.iter().map(Vec::is_empty).collect();
                 for file in &files {
                     owners.owners_of(file, |member| touched[member] = true);

@@ -133,6 +133,7 @@ impl<'r> GitAccess<'r> {
         })?;
 
         let entries = parse_raw_diff_z(&output)?;
+        let mut to_verify: Vec<(&str, &str)> = Vec::new();
         let mut changes = Vec::with_capacity(entries.len());
         for entry in entries {
             let kind = staged_change_kind(entry.status);
@@ -144,19 +145,27 @@ impl<'r> GitAccess<'r> {
                     let bytes = std::fs::read(root.join(&entry.path)).map_err(|error| {
                         VcsError::Git(format!("could not read staged file `{}`: {error}", entry.path))
                     })?;
-                    self.verify_staged_blob(&root, &entry.path, &entry.new_sha)?;
                     Some(bytes)
                 }
                 _ => None,
             };
-            changes.push(StagedChangeV1 {
-                path: entry.path,
-                kind,
-                new_mode: entry.new_mode,
-                contents,
-            });
+            changes.push((
+                StagedChangeV1 {
+                    path: entry.path,
+                    kind,
+                    new_mode: entry.new_mode,
+                    contents,
+                },
+                entry.new_sha,
+            ));
         }
-        Ok(changes)
+        for (change, expected_sha) in &changes {
+            if change.contents.is_some() {
+                to_verify.push((change.path.as_str(), expected_sha.as_str()));
+            }
+        }
+        self.verify_staged_blobs(&root, &to_verify)?;
+        Ok(changes.into_iter().map(|(change, _)| change).collect())
     }
 
     /// Resolves the repository's toplevel directory, whether `self.root` is that toplevel or a subdirectory.
@@ -187,6 +196,62 @@ impl<'r> GitAccess<'r> {
             ))
         })?;
         canonical_git_root(&output.path())
+    }
+
+    /// Confirms the worktree bytes just read for each `(path, expected_sha)` hash to the blob sha staged in the index,
+    /// using one `git hash-object --no-filters --stdin-paths` process for normal paths and falling back per path when a
+    /// path contains a newline or leading quote that `--stdin-paths` cannot carry literally.
+    fn verify_staged_blobs(&self, root: &Path, items: &[(&str, &str)]) -> Result<(), VcsError> {
+        if items.is_empty() {
+            return Ok(());
+        }
+        let mut batchable = Vec::with_capacity(items.len());
+        for &(path, expected_sha) in items {
+            if is_stdin_path_safe(path) {
+                batchable.push((path, expected_sha));
+            } else {
+                self.verify_staged_blob(root, path, expected_sha)?;
+            }
+        }
+        if batchable.is_empty() {
+            return Ok(());
+        }
+        let mut stdin = String::new();
+        for &(path, _) in &batchable {
+            stdin.push_str(path);
+            stdin.push('\n');
+        }
+        let output = self.runner.run_with_stdin(
+            "git",
+            &["hash-object", "--no-filters", "--stdin-paths"],
+            root,
+            stdin.as_bytes(),
+        )?;
+        if !output.success() {
+            return Err(VcsError::Git(format!(
+                "`git hash-object --stdin-paths` failed in `{}`: {}",
+                root.display(),
+                output.redacted_stderr()
+            )));
+        }
+        let shas: Vec<&str> = output.stdout.lines().collect();
+        if shas.len() != batchable.len() {
+            return Err(VcsError::Git(format!(
+                "`git hash-object --stdin-paths` returned {} hashes for {} paths in `{}`",
+                shas.len(),
+                batchable.len(),
+                root.display()
+            )));
+        }
+        for ((path, expected_sha), actual_sha) in batchable.into_iter().zip(shas) {
+            if actual_sha.trim() != expected_sha {
+                return Err(VcsError::StagedContentMismatch {
+                    path: path.to_string(),
+                    expected_sha: expected_sha.to_string(),
+                });
+            }
+        }
+        Ok(())
     }
 
     /// Confirms the worktree bytes just read for `path` hash to the same blob sha the index has staged, without
@@ -852,15 +917,38 @@ impl GitAccess<'_> {
         Ok(())
     }
 
-    /// Whether `git check-ignore` matches at least one path in `paths`.
-    pub fn any_ignored(&self, paths: &[PathBuf]) -> Result<bool, CommandError> {
-        let rendered: Vec<String> = paths.iter().map(|path| check_ignore_arg(path)).collect();
-        let mut args = vec!["check-ignore", "--"];
-        args.extend(rendered.iter().map(String::as_str));
-        let output = self.runner.run("git", &args, &self.root)?;
+    /// The subset of `paths` that `git check-ignore` reports as ignored, in one `git check-ignore -z --stdin` process.
+    pub fn ignored_paths(&self, paths: &[PathBuf]) -> Result<std::collections::BTreeSet<PathBuf>, CommandError> {
+        if paths.is_empty() {
+            return Ok(std::collections::BTreeSet::new());
+        }
+        let mut by_arg: std::collections::HashMap<String, &PathBuf> =
+            std::collections::HashMap::with_capacity(paths.len());
+        let mut stdin = Vec::new();
+        for path in paths {
+            let arg = check_ignore_arg(path);
+            stdin.extend_from_slice(arg.as_bytes());
+            stdin.push(0);
+            by_arg.entry(arg).or_insert(path);
+        }
+        let output = self
+            .runner
+            .run_with_stdin("git", &["check-ignore", "-z", "--stdin"], &self.root, &stdin)?;
         match output.exit_code {
-            Some(0) => Ok(!output.stdout.trim().is_empty()),
-            Some(1) => Ok(false),
+            Some(0) => {
+                let stdout = GitStdout::of(output).expect("exit_code == Some(0) is success");
+                let mut ignored = std::collections::BTreeSet::new();
+                for field in stdout.fields() {
+                    if let Some(original) = by_arg.get(field) {
+                        ignored.insert((*original).clone());
+                    } else {
+                        let normalized = field.strip_prefix("./").unwrap_or(field);
+                        ignored.insert(PathBuf::from(normalized));
+                    }
+                }
+                Ok(ignored)
+            }
+            Some(1) => Ok(std::collections::BTreeSet::new()),
             _ => Err(CommandError::Failed {
                 program: "git".to_string(),
                 output,
@@ -1015,6 +1103,252 @@ impl GitAccess<'_> {
                 parse_commit_record(entry.header, files, &self.root)
             })
             .collect()
+    }
+
+    /// Lists non-merge commits reachable from `HEAD` for multiple `since_refs` in two Git processes (`rev-list --parents`
+    /// plus one bounded `git log`), returning results aligned with `since_refs`.
+    pub fn commits_since_many(
+        &self,
+        since_refs: &[Option<&str>],
+        pathspecs: &[PathBuf],
+    ) -> Result<Vec<Vec<GitCommit>>, VcsError> {
+        use std::collections::{HashMap, HashSet, VecDeque};
+
+        if since_refs.is_empty() {
+            return Ok(Vec::new());
+        }
+        let Some(head) = self.resolve_commit("HEAD")? else {
+            return Ok(vec![Vec::new(); since_refs.len()]);
+        };
+        let unique_refs: Vec<&str> = {
+            let mut seen = HashSet::new();
+            since_refs
+                .iter()
+                .flatten()
+                .copied()
+                .filter(|r| seen.insert(*r))
+                .collect()
+        };
+        let mut rev_stdin = String::from(head.as_str());
+        rev_stdin.push('\n');
+        for r in &unique_refs {
+            rev_stdin.push_str(r);
+            rev_stdin.push('\n');
+        }
+        let rev_out = match GitStdout::of(self.runner.run_with_stdin(
+            "git",
+            &["rev-list", "--parents", "--stdin"],
+            &self.root,
+            rev_stdin.as_bytes(),
+        )?) {
+            Ok(out) => out,
+            Err(output) => {
+                for r in &unique_refs {
+                    if self.resolve_commit(r)?.is_none() {
+                        return Err(VcsError::RefNotFound {
+                            ref_name: (*r).to_string(),
+                        });
+                    }
+                }
+                return Err(VcsError::Git(format!(
+                    "`git rev-list --parents` failed in `{}`: {}",
+                    self.root.display(),
+                    output.redacted_stderr()
+                )));
+            }
+        };
+
+        let mut parents: HashMap<&str, Vec<&str>> = HashMap::new();
+        for line in rev_out.lines() {
+            let mut parts = line.split_whitespace();
+            if let Some(sha) = parts.next() {
+                parents.insert(sha, parts.collect());
+            }
+        }
+
+        fn collect_ancestors<'a>(
+            start: &str,
+            parents: &HashMap<&'a str, Vec<&'a str>>,
+            filter: Option<&HashSet<&'a str>>,
+        ) -> HashSet<&'a str> {
+            let mut visited = HashSet::new();
+            let mut queue = VecDeque::new();
+            if let Some((&canonical, _)) = parents.get_key_value(start)
+                && visited.insert(canonical)
+            {
+                queue.push_back(canonical);
+            }
+            while let Some(node) = queue.pop_front() {
+                if let Some(ps) = parents.get(node) {
+                    for &p in ps {
+                        if visited.insert(p) {
+                            queue.push_back(p);
+                        }
+                    }
+                }
+            }
+            match filter {
+                Some(keep) => visited.into_iter().filter(|n| keep.contains(n)).collect(),
+                None => visited,
+            }
+        }
+
+        let head_reachable = collect_ancestors(head.as_str(), &parents, None);
+        let mut excluded_by_ref: HashMap<&str, HashSet<&str>> = HashMap::with_capacity(unique_refs.len());
+        let mut excluded_counts: HashMap<&str, usize> = HashMap::new();
+        for &r in &unique_refs {
+            let excluded = collect_ancestors(r, &parents, Some(&head_reachable));
+            for &sha in &excluded {
+                *excluded_counts.entry(sha).or_insert(0) += 1;
+            }
+            excluded_by_ref.insert(r, excluded);
+        }
+
+        let has_full_history = since_refs.iter().any(Option::is_none);
+        let common_excluded: HashSet<&str> = if has_full_history || unique_refs.is_empty() {
+            HashSet::new()
+        } else {
+            let total = unique_refs.len();
+            excluded_counts
+                .into_iter()
+                .filter_map(|(sha, count)| (count == total).then_some(sha))
+                .collect()
+        };
+
+        let needed: HashSet<&str> = head_reachable
+            .iter()
+            .copied()
+            .filter(|sha| !common_excluded.contains(sha))
+            .collect();
+        if needed.is_empty() {
+            return Ok(vec![Vec::new(); since_refs.len()]);
+        }
+
+        let mut stops = std::collections::BTreeSet::new();
+        for &sha in &needed {
+            if let Some(ps) = parents.get(sha) {
+                for &p in ps {
+                    if common_excluded.contains(p) {
+                        stops.insert(p);
+                    }
+                }
+            }
+        }
+
+        let mut log_stdin = String::from(head.as_str());
+        log_stdin.push('\n');
+        for stop in stops {
+            log_stdin.push('^');
+            log_stdin.push_str(stop);
+            log_stdin.push('\n');
+        }
+
+        let format = LogEntry::format("%H%n%B");
+        let rendered_specs: Vec<Pathspec> = pathspecs.iter().map(|p| Pathspec::literal(p)).collect();
+        let mut args = vec![
+            "log",
+            "--no-show-signature",
+            "--no-follow",
+            "--no-merges",
+            "--full-history",
+            "--no-renames",
+            "--root",
+            "--relative",
+            "--name-only",
+            "-z",
+            format.as_str(),
+            "--stdin",
+        ];
+        if !rendered_specs.is_empty() {
+            args.push("--");
+            args.extend(rendered_specs.iter().map(Pathspec::as_str));
+        }
+
+        let log_out = GitStdout::of(
+            self.runner
+                .run_with_stdin("git", &args, &self.root, log_stdin.as_bytes())?,
+        )
+        .map_err(|output| {
+            VcsError::Git(format!(
+                "`git log` failed in `{}`: {}",
+                self.root.display(),
+                output.redacted_stderr()
+            ))
+        })?;
+
+        let all_commits: Vec<GitCommit> = log_out
+            .log_entries()?
+            .into_iter()
+            .map(|entry| {
+                let files = entry.files.into_iter().map(PathBuf::from).collect();
+                parse_commit_record(entry.header, files, &self.root)
+            })
+            .collect::<Result<_, _>>()?;
+
+        let mut results = Vec::with_capacity(since_refs.len());
+        for since_ref in since_refs {
+            match since_ref {
+                None => results.push(all_commits.clone()),
+                Some(r) => {
+                    let excluded = &excluded_by_ref[r];
+                    results.push(
+                        all_commits
+                            .iter()
+                            .filter(|commit| !excluded.contains(commit.sha.as_str()))
+                            .cloned()
+                            .collect(),
+                    );
+                }
+            }
+        }
+        Ok(results)
+    }
+
+    /// Tracked paths relative to the root that differ between each commit in `bases` and `target`, in one
+    /// `git diff-tree --stdin` process. Bases with no differences are absent from the returned map.
+    pub fn paths_differing_between_batch(
+        &self,
+        bases: &[&str],
+        target: &str,
+    ) -> Result<std::collections::BTreeMap<String, Vec<PathBuf>>, VcsError> {
+        if bases.is_empty() {
+            return Ok(std::collections::BTreeMap::new());
+        }
+        let mut stdin = String::new();
+        for base in bases {
+            stdin.push_str(base);
+            stdin.push(' ');
+            stdin.push_str(target);
+            stdin.push('\n');
+        }
+        let format = LogEntry::format("%H");
+        let args = [
+            "diff-tree",
+            "-r",
+            "--no-renames",
+            "--relative",
+            "--name-only",
+            "-z",
+            format.as_str(),
+            "--stdin",
+        ];
+        let output = GitStdout::of(self.runner.run_with_stdin("git", &args, &self.root, stdin.as_bytes())?).map_err(
+            |output| {
+                VcsError::Git(format!(
+                    "`git diff-tree --stdin` failed in `{}`: {}",
+                    self.root.display(),
+                    output.redacted_stderr()
+                ))
+            },
+        )?;
+        let mut by_base = std::collections::BTreeMap::new();
+        for entry in output.log_entries()? {
+            by_base.insert(
+                entry.header.to_owned(),
+                entry.files.into_iter().map(PathBuf::from).collect(),
+            );
+        }
+        Ok(by_base)
     }
 
     /// A repository with no commits yet; a damaged one must not look empty, so HEAD is not peeled.
@@ -1178,6 +1512,12 @@ impl GitAccess<'_> {
             ))),
         }
     }
+}
+
+/// Whether `path` can be passed verbatim as a line to `git hash-object --stdin-paths` (which splits on newlines and
+/// unquotes lines starting with `"`).
+pub(crate) fn is_stdin_path_safe(path: &str) -> bool {
+    !path.is_empty() && !path.contains(['\n', '\r']) && !path.starts_with('"')
 }
 
 /// Reads `--name-status -z` output: NUL-terminated status (`A`, `M`, or `D`) and unquoted path fields.
