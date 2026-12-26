@@ -1,0 +1,64 @@
+{
+  "cli_version": "0.14.2-nightly.202612170614.f54ca9c53",
+  "checkpoint_id": "01MASYAB4HVG53W2K538YD1XD3",
+  "session_id": "7201d860-5cbf-4e1f-b2f7-802c063a6ec5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-26T19:47:54.318264Z",
+  "branch": "wp-constant-process-git",
+  "checkpoints_count": 2,
+  "save_step_count": 12,
+  "files_touched": [],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "d7cb0fa8f7db",
+  "checkpoint_transcript_start": 1740,
+  "transcript_lines_at_start": 1740,
+  "token_usage": {
+    "input_tokens": 469299,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 466041,
+    "output_tokens": 1303,
+    "api_call_count": 2
+  },
+  "session_token_usage": {
+    "input_tokens": 4782215,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 166465121,
+    "output_tokens": 450789,
+    "api_call_count": 581
+  },
+  "redaction": {
+    "replacements": 109,
+    "layers": {
+      "betterleaks": 18,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 5,
+      "entropy": 89,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 24
+  },
+  "summary": {
+    "intent": "The user asked 'What's next?', seeking guidance on what to work on next in their development session.",
+    "outcome": "Five run_command tool calls were made, but the transcript contains no command details or outputs, so no concrete result or next-step recommendation can be determined.",
+    "learnings": {
+      "repo": [],
+      "code": [],
+      "workflow": [
+        "The transcript lacks tool inputs and outputs, so session analysis is limited to the user's prompt and the number of tool calls."
+      ]
+    },
+    "friction": [
+      "Transcript content for the run_command calls was empty, making it impossible to tell what was investigated or what was found."
+    ],
+    "open_items": [
+      "The user's question 'What's next?' has no recorded answer; next steps remain undetermined."
+    ]
+  }
+}
