@@ -1012,7 +1012,6 @@ pub(crate) fn package_dir(package: &callisto_model::Package) -> Result<std::path
 fn manifest_role_text(role: &callisto_model::ManifestRole) -> String {
     match role {
         callisto_model::ManifestRole::Canonical => "canonical".to_string(),
-        callisto_model::ManifestRole::Lockfile => "lockfile".to_string(),
         callisto_model::ManifestRole::Platform { platform, arch, abi } => {
             format!("platform:{platform}:{arch}:{}", abi.as_deref().unwrap_or(""))
         }

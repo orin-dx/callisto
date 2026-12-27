@@ -67,12 +67,12 @@ fn markers_and_unreleased_packages_lead_the_body_in_one_callout() {
         files: 2,
     }]);
     preview.findings.push(Finding {
-        id: FINDING_BREAKING_MARKER.to_owned(),
+        id: FindingId::BreakingMarker,
         level: FindingLevel::Pause,
         message: "`--old` is gone.".to_owned(),
         packages: vec!["core-crate".to_owned(), "cli".to_owned()],
     });
-    preview.findings.retain(|finding| finding.id != "compatible");
+    preview.findings.retain(|finding| finding.id != FindingId::Compatible);
 
     let body = render_pr_body_from_preview(&preview, &PrBodyOptions::default()).body;
 
@@ -97,7 +97,7 @@ fn markers_and_unreleased_packages_lead_the_body_in_one_callout() {
 fn a_bump_that_contradicts_a_breaking_marker_is_listed_for_the_reader() {
     let mut preview = preview_of_one_bump();
     preview.findings.push(Finding {
-        id: FINDING_BREAKING_BUMP_MISMATCH.to_owned(),
+        id: FindingId::BreakingBumpMismatch,
         level: FindingLevel::Pause,
         message: "Marked Breaking, but this change bumps only `patch`; a breaking change needs `major`.".to_owned(),
         packages: vec!["core-crate".to_owned()],

@@ -587,8 +587,8 @@ fn assert_no_snake_case_keys(label: &str, value: &Value) {
 #[test]
 fn release_preview_json_has_no_snake_case_keys() {
     use callisto_graph::release_preview::{
-        Change, ChangeKind, ChangeMember, Finding, FindingLevel, PackageRelease, PublishOutlook, PublishTargets,
-        ReleasePreview, UnreleasedChange, RELEASE_PREVIEW_SCHEMA_VERSION,
+        Change, ChangeKind, ChangeMember, Finding, FindingId, FindingLevel, PackageRelease, PublishOutlook,
+        PublishTargets, ReleasePreview, UnreleasedChange, RELEASE_PREVIEW_SCHEMA_VERSION,
     };
     let member = || ChangeMember {
         package: "widget".into(),
@@ -655,7 +655,7 @@ fn release_preview_json_has_no_snake_case_keys() {
                 .collect(),
             bystanders: vec!["other".into()],
             findings: vec![Finding {
-                id: "major-bump".into(),
+                id: FindingId::MajorBump,
                 level: FindingLevel::Pause,
                 message: "m".into(),
                 packages: vec!["widget".into()],

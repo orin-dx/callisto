@@ -133,6 +133,34 @@ fn napi_targets_index_loads_targets_from_the_packages_own_manifest() {
     assert_eq!(declared, &["aarch64-apple-darwin"]);
 }
 
+#[test]
+fn napi_targets_index_strips_utf8_bom_before_parsing_package_json() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let root = tmp.path();
+    let pkg_dir = root.join("packages/native");
+    std::fs::create_dir_all(&pkg_dir).unwrap();
+    std::fs::write(
+        pkg_dir.join("package.json"),
+        "\u{FEFF}{\"name\":\"@acme/native\",\"napi\":{\"targets\":[\"x86_64-unknown-linux-gnu\"]}}",
+    )
+    .unwrap();
+
+    let group_name = GroupName("native-group".to_string());
+    let group = GroupDef {
+        name: group_name.clone(),
+        kind: GroupKind::Fixed,
+        members: vec![GroupMember::Package(PackageId::parse("@acme/native").unwrap())],
+    };
+    let groups = GroupTable::try_from_groups(vec![group], vec![]).unwrap();
+    let graph = Packages(vec![npm_package("@acme/native", "packages/native/package.json")]);
+
+    let index = NapiTargetsIndex::load(&groups, root, &graph).expect("load should tolerate UTF-8 BOM");
+    let declared = index
+        .declared_for(&group_name)
+        .expect("declared_for should return Some");
+    assert_eq!(declared, &["x86_64-unknown-linux-gnu"]);
+}
+
 /// A group whose main package is not in the graph declares nothing, as before.
 #[test]
 fn napi_targets_index_skips_a_main_package_the_graph_does_not_have() {

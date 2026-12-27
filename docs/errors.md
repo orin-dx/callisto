@@ -4,7 +4,7 @@ What each `#[diagnostic(code(...))]` in `crates/*/src` means. Every error prints
 
 One registry: every diagnostic code is a numeric `E####`, across every crate (`callisto-model`, `callisto-graph`, `callisto-cli`). `callisto-cli`'s `CliError` also has variants that wrap another crate's error transparently (`#[diagnostic(transparent)]`, no `code(...)` of its own) — those are intentionally out of scope here since they have no code to document; the code you see for them at runtime is whichever code above their wrapped error already carries. The same applies to `callisto-graph`'s `GraphError::Conventional`/`GraphError::TagTemplate` and the other transparent wraps in `callisto-model` and `callisto-graph`.
 
-Retired codes, no longer emitted and never reused: E008, E036, E042, E043, E047, E050, E053, E055, E106, E187, E195, E199, E205, E206, E216, E217, E218, E234, E248, E253, E254, E257, E258, E262, E282, E284, E318, E339. E254 once covered every invalid `callisto.toml` value, under the name "unknown key"; an unknown key is E325, and each value condition now has its own code (E330 to E338). E318 refused `release-pr decide` in pre mode; a release PR now runs a whole pre cycle.
+Retired codes, no longer emitted and never reused: E008, E016, E036, E042, E043, E047, E050, E053, E055, E106, E187, E195, E199, E205, E206, E216, E217, E218, E234, E248, E253, E254, E257, E258, E262, E282, E284, E318, E339. E254 once covered every invalid `callisto.toml` value, under the name "unknown key"; an unknown key is E325, and each value condition now has its own code (E330 to E338). E318 refused `release-pr decide` in pre mode; a release PR now runs a whole pre cycle.
 
 ## callisto-model
 
@@ -24,7 +24,6 @@ Retired codes, no longer emitted and never reused: E008, E036, E042, E043, E047,
 | E013 | Manifest is missing a required field |
 | E014 | Manifest's declared version string is invalid |
 | E015 | Manifest inherits a key from the workspace root; that key must be written on the root manifest instead |
-| E016 | Manifest format is not a supported write target |
 | E017 | Manifest has no dependency of the given kind and name |
 | E018 | Operation is not supported for this manifest's format |
 | E019 | Format-preserving write would not round-trip |

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use callisto_manifests::read_identity;
 use callisto_model::vcs::{GitAccess, Pathspec};
-use callisto_model::{Ecosystem, ManifestFormat, Package};
+use callisto_model::{Ecosystem, Package};
 
 use crate::commands::git_batch::{batch_blobs, BatchBlob};
 use crate::error::GraphError;
@@ -112,7 +112,11 @@ impl Rosters {
     /// one search of that revision and one read of the manifests mentioning any of them.
     fn search(&mut self, git: &GitAccess<'_>, rev: &str, names: &[String]) -> Result<(), GraphError> {
         let needles: Vec<&str> = names.iter().map(String::as_str).collect();
-        let pathspecs = MANIFESTS.map(|(_, _, file_name)| Pathspec::named_anywhere(file_name));
+        let manifests = Ecosystem::CANONICAL.map(|ecosystem| {
+            let format = ecosystem.canonical_manifest_format();
+            (ecosystem, format, format.file_name())
+        });
+        let pathspecs = manifests.map(|(_, _, file_name)| Pathspec::named_anywhere(file_name));
         let paths = git.files_containing_at(rev, &needles, &pathspecs)?;
         let wanted: Vec<(String, PathBuf)> = paths.iter().map(|path| (rev.to_owned(), path.clone())).collect();
         self.prefetch(git, &wanted);
@@ -120,7 +124,7 @@ impl Rosters {
             needles.iter().map(|name| (*name, BTreeSet::new())).collect();
         for path in &paths {
             let file_name = path.file_name().and_then(|name| name.to_str());
-            let Some((ecosystem, format, _)) = MANIFESTS.iter().find(|(_, _, manifest)| file_name == Some(*manifest))
+            let Some((ecosystem, format, _)) = manifests.iter().find(|(_, _, manifest)| file_name == Some(*manifest))
             else {
                 continue;
             };
@@ -146,12 +150,6 @@ impl Rosters {
         Ok(())
     }
 }
-
-const MANIFESTS: [(Ecosystem, ManifestFormat, &str); 3] = [
-    (Ecosystem::Cargo, ManifestFormat::CargoToml, "Cargo.toml"),
-    (Ecosystem::Npm, ManifestFormat::PackageJson, "package.json"),
-    (Ecosystem::Pypi, ManifestFormat::PyprojectToml, "pyproject.toml"),
-];
 
 /// Whether `pkg`'s current first manifest held a manifest declaring `name` at `rev`.
 fn first_manifest_declares_at(

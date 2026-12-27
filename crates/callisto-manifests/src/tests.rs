@@ -90,12 +90,6 @@ mod identity_tests {
     }
 
     #[test]
-    fn read_identity_rejects_non_canonical_format() {
-        let err = read_identity(ManifestFormat::CargoLock, "version = 4\n", Path::new("Cargo.lock")).unwrap_err();
-        assert!(matches!(err, ManifestError::ReadOnlyFormat { .. }));
-    }
-
-    #[test]
     fn read_identity_returns_parse_error_on_malformed_source() {
         let err = read_identity(ManifestFormat::CargoToml, "not valid = [ toml", Path::new("Cargo.toml")).unwrap_err();
         assert!(matches!(err, ManifestError::Parse { .. }));

@@ -7,8 +7,7 @@ use crate::commands::version::plan_version;
 use crate::error::GraphError;
 use crate::infer::SeverityInference;
 use crate::release_preview::{
-    Change, ChangeKind, Finding, FindingLevel, PublishOutlook, PublishTargets, ReleasePreview, FINDING_ACTION_REQUIRED,
-    FINDING_BREAKING_BUMP_MISMATCH, FINDING_BREAKING_MARKER, FINDING_MAJOR_BUMP, FINDING_UNRELEASED_CHANGES,
+    Change, ChangeKind, Finding, FindingId, FindingLevel, PublishOutlook, PublishTargets, ReleasePreview,
 };
 use crate::resolver::DependencyResolver;
 use crate::Workspace;
@@ -385,7 +384,7 @@ fn callout(findings: &[Finding], package_count: usize) -> String {
             stop.message
         );
     }
-    if let Some(major) = findings.iter().find(|finding| finding.id == FINDING_MAJOR_BUMP) {
+    if let Some(major) = findings.iter().find(|finding| finding.id == FindingId::MajorBump) {
         return format!(
             "> [!WARNING]\n> **Major Version Bumps Detected**: {}\n\n",
             major.message
@@ -393,7 +392,7 @@ fn callout(findings: &[Finding], package_count: usize) -> String {
     }
     let verdict = findings
         .iter()
-        .find(|finding| matches!(finding.id.as_str(), "pre-1.0-minor" | "compatible"))
+        .find(|finding| matches!(finding.id, FindingId::PreOneMinor | FindingId::Compatible))
         .map_or("Read the items below before merging.", |finding| {
             finding.message.as_str()
         });
@@ -406,12 +405,14 @@ fn attention(findings: &[Finding]) -> String {
     let items: String = findings
         .iter()
         .filter_map(|finding| {
-            let label = match finding.id.as_str() {
-                FINDING_BREAKING_MARKER => "Breaking",
-                FINDING_ACTION_REQUIRED => "Action required",
-                FINDING_BREAKING_BUMP_MISMATCH => "Check the bump",
-                FINDING_UNRELEASED_CHANGES => "Changed, not releasing",
-                _ => return None,
+            let label = match finding.id {
+                FindingId::BreakingMarker => "Breaking",
+                FindingId::ActionRequired => "Action required",
+                FindingId::BreakingBumpMismatch => "Check the bump",
+                FindingId::ChangedNotReleasing => "Changed, not releasing",
+                FindingId::MajorBump | FindingId::PreOneMinor | FindingId::Compatible | FindingId::ReleaseBlocked => {
+                    return None
+                }
             };
             let who: Vec<String> = finding.packages.iter().map(|package| format!("`{package}`")).collect();
             Some(format!("> - **{label}** ({}): {}\n", who.join(", "), finding.message))

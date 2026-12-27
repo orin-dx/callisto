@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use callisto_model::vcs::{GitAccess, VcsError};
-use callisto_model::CommandRunner;
+use callisto_model::{CommandRunner, ManifestFormat};
 
 use crate::locate::membership::{parse_error, read_root_manifest};
 use crate::locate::LocateError;
@@ -45,7 +45,7 @@ pub fn find_workspace_root(start: &Path, runner: &dyn CommandRunner) -> Result<P
 /// Loads `dir/Cargo.toml` as a TOML document, or `None` if it does not exist. A manifest that cannot be read or
 /// parsed is an error: skipping it would let the search settle on a different root.
 fn cargo_document(dir: &Path) -> Result<Option<toml_edit::DocumentMut>, LocateError> {
-    let path = dir.join("Cargo.toml");
+    let path = dir.join(ManifestFormat::CargoToml.file_name());
     read_root_manifest(&path)?
         .map(|content| {
             content
@@ -68,7 +68,8 @@ fn is_package_root(dir: &Path) -> Result<bool, LocateError> {
     if cargo_document(dir)?.is_some_and(|doc| doc.get("package").is_some_and(toml_edit::Item::is_table_like)) {
         return Ok(true);
     }
-    Ok(path_exists(&dir.join("package.json"))? || path_exists(&dir.join("pyproject.toml"))?)
+    Ok(path_exists(&dir.join(ManifestFormat::PackageJson.file_name()))?
+        || path_exists(&dir.join(ManifestFormat::PyprojectToml.file_name()))?)
 }
 
 fn is_workspace_root(dir: &Path) -> Result<bool, LocateError> {
@@ -76,7 +77,7 @@ fn is_workspace_root(dir: &Path) -> Result<bool, LocateError> {
         return Ok(true);
     }
 
-    let pkg_json = dir.join("package.json");
+    let pkg_json = dir.join(ManifestFormat::PackageJson.file_name());
     if let Some(content) = read_root_manifest(&pkg_json)? {
         let value = serde_json::from_str::<serde_json::Value>(&content)
             .map_err(|error| parse_error(&pkg_json, error.to_string()))?;

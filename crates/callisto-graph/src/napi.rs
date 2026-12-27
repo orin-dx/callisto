@@ -57,8 +57,9 @@ impl NapiTargetsIndex {
                 continue;
             };
 
+            let text = content.strip_prefix('\u{FEFF}').unwrap_or(&content);
             let val: serde_json::Value =
-                serde_json::from_str(&content).map_err(|e| callisto_model::ManifestError::Parse {
+                serde_json::from_str(text).map_err(|e| callisto_model::ManifestError::Parse {
                     path: pkg_json_path.clone(),
                     format: callisto_model::ManifestFormat::PackageJson,
                     message: e.to_string(),
@@ -320,7 +321,7 @@ pub fn triple_to_role(triple: &str) -> Option<ManifestRole> {
 
 /// Reverse of `triple_to_role`: maps a `ManifestRole::Platform` back to the
 /// canonical napi-rs target triple. Returns `None` for roles not in the table
-/// (including `Canonical` and `Lockfile` roles).
+/// (including `Canonical` roles).
 pub fn role_to_triple(role: &ManifestRole) -> Option<String> {
     let ManifestRole::Platform { platform, arch, abi } = role else {
         return None;

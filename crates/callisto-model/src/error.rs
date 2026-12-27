@@ -102,14 +102,6 @@ pub enum ManifestError {
     #[diagnostic(code(E015), help("Update workspace inheritance key in root manifest."))]
     WorkspaceInherited { path: PathBuf, key: String },
 
-    #[error("`{path}` ({format:?}) is not a supported write target: {reason}")]
-    #[diagnostic(code(E016))]
-    ReadOnlyFormat {
-        path: PathBuf,
-        format: ManifestFormat,
-        reason: &'static str,
-    },
-
     #[error("`{path}` has no `{kind:?}` dependency named `{name}`")]
     #[diagnostic(code(E017))]
     DependencyNotFound { path: PathBuf, name: String, kind: DepKind },

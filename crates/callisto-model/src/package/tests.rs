@@ -5,17 +5,16 @@ fn validates_manifest_role_and_format() {
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml);
     assert!(decl.is_ok());
 
-    let invalid = ManifestDecl::new("Cargo.toml", ManifestRole::Lockfile, ManifestFormat::CargoToml);
-    assert!(invalid.is_err());
-}
-
-#[test]
-fn manifest_decl_new_rejects_lockfile_format_with_non_lockfile_role() {
-    // The opposite direction of validates_manifest_role_and_format's
-    // check: a genuinely lockfile-shaped format (Cargo.lock) declared
-    // under a non-Lockfile role must also be rejected.
-    let err = ManifestDecl::new("Cargo.lock", ManifestRole::Canonical, ManifestFormat::CargoLock).unwrap_err();
-    assert!(matches!(err, ModelError::InvalidRoleForFormat { .. }));
+    let platform = ManifestDecl::new(
+        "npm/darwin-arm64/package.json",
+        ManifestRole::Platform {
+            platform: "darwin".to_string(),
+            arch: "arm64".to_string(),
+            abi: None,
+        },
+        ManifestFormat::PackageJson,
+    );
+    assert!(platform.is_ok());
 }
 
 #[test]
@@ -84,16 +83,6 @@ fn mixed_grammars_are_listed_in_a_stable_order() {
 }
 
 #[test]
-fn lockfiles_filters_to_lockfile_role_only() {
-    let canonical = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let lockfile = ManifestDecl::new("Cargo.lock", ManifestRole::Lockfile, ManifestFormat::CargoLock).unwrap();
-    let pkg = test_package(vec![canonical, lockfile.clone()], vec![]);
-
-    let found: Vec<_> = pkg.lockfiles().collect();
-    assert_eq!(found, vec![&lockfile]);
-}
-
-#[test]
 fn is_release_point_true_when_any_publish_target_is_not_none() {
     let pkg = test_package(vec![], vec![PublishTarget::None, PublishTarget::CratesIo]);
     assert!(pkg.is_release_point());
@@ -131,11 +120,6 @@ fn manifest_format_file_name_covers_every_variant() {
         (ManifestFormat::CargoToml, "Cargo.toml"),
         (ManifestFormat::PackageJson, "package.json"),
         (ManifestFormat::PyprojectToml, "pyproject.toml"),
-        (ManifestFormat::SetupCfg, "setup.cfg"),
-        (ManifestFormat::CargoLock, "Cargo.lock"),
-        (ManifestFormat::PackageLockJson, "package-lock.json"),
-        (ManifestFormat::PnpmLockYaml, "pnpm-lock.yaml"),
-        (ManifestFormat::YarnLock, "yarn.lock"),
     ];
     for &(format, expected_name) in cases {
         assert_eq!(format.file_name(), expected_name, "file_name mismatch for {format:?}");
@@ -148,7 +132,17 @@ fn manifest_format_from_path_reads_recognized_names_and_rejects_unknown() {
         ManifestFormat::from_path(std::path::Path::new("Cargo.toml")).unwrap(),
         ManifestFormat::CargoToml
     );
+    assert_eq!(
+        ManifestFormat::from_path(std::path::Path::new("package.json")).unwrap(),
+        ManifestFormat::PackageJson
+    );
+    assert_eq!(
+        ManifestFormat::from_path(std::path::Path::new("pyproject.toml")).unwrap(),
+        ManifestFormat::PyprojectToml
+    );
 
-    let err = ManifestFormat::from_path(std::path::Path::new("Makefile")).unwrap_err();
-    assert!(matches!(err, ModelError::UnknownManifestFormat { .. }));
+    for unknown in ["Makefile", "setup.cfg", "Cargo.lock"] {
+        let err = ManifestFormat::from_path(std::path::Path::new(unknown)).unwrap_err();
+        assert!(matches!(err, ModelError::UnknownManifestFormat { .. }), "{unknown}");
+    }
 }
