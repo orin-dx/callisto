@@ -148,9 +148,9 @@ jobs:
   test-macos:
     name: Test Suite (macOS)
     needs: changes
-    # macOS runners are scarce: pull requests and the merge queue test on macOS, the push to main does not.
+    # macOS arm64 runners frequently hit capacity queue cancellations; Intel runs the same suite reliably.
     if: needs.changes.outputs.code == 'true' && github.event_name != 'push'
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 45
     env:
       NEXTEST_PROFILE: ci
