@@ -1,0 +1,98 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MATSYA9Y2BWYDAH7VZBB37S6",
+  "session_id": "7201d860-5cbf-4e1f-b2f7-802c063a6ec5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-27T03:50:45.662583Z",
+  "branch": "wp-constant-process-git",
+  "checkpoints_count": 2,
+  "save_step_count": 13,
+  "files_touched": [],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "47e25cab7951",
+  "previous_checkpoint_id": "01MATRZZYRNTXZXMCX2X0QBPCG",
+  "checkpoint_transcript_start": 1877,
+  "transcript_lines_at_start": 1877,
+  "token_usage": {
+    "input_tokens": 55087,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 1423856,
+    "output_tokens": 4920,
+    "api_call_count": 21
+  },
+  "session_token_usage": {
+    "input_tokens": 5482670,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 182545233,
+    "output_tokens": 481224,
+    "api_call_count": 653
+  },
+  "redaction": {
+    "replacements": 110,
+    "layers": {
+      "betterleaks": 19,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 5,
+      "entropy": 90,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 26
+  },
+  "summary": {
+    "intent": "Resolve open review findings (one Medium, one Low) on Trail #576 / PR #734 (wp-constant-process-git) in the Callisto repo, and shepherd active trails/PRs to a clean CI and review state.",
+    "outcome": "Both findings were fixed in commit aa681bd6e and the agent re-review passed with 0 findings; Trail #550 (PR #727) was merged and cleaned up. A CI failure in the new annotated-tag test (missing hermetic git identity) was then fixed locally, with the pre-push/doc-check/test run in progress before pushing.",
+    "learnings": {
+      "repo": [
+        "Callisto uses Trails with linked PRs (e.g. Trail #576 / PR #734), each on its own worktree under .claude/worktrees/<branch>, with Entire agent review producing findings that must be resolved.",
+        "Local verification gate before pushing is `just pre-push && just doc-check && just test`.",
+        "Tests that invoke git must use the hermetic `real_git` helper rather than `RealGit.run`; otherwise they lack a git identity and fail in Linux CI (`Test Suite & Coverage (Linux)`) even if they pass locally.",
+        "Annotated tag SHAs need peeling to the underlying commit; unresolved SHAs should return `VcsError::RefNotFound` rather than being silently dropped."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-model/src/vcs/access.rs",
+          "line": 1125,
+          "end_line": 1308,
+          "finding": "`commits_since_many` was reworked to avoid per-ref HashSet<&str> allocations, using a single-pass dense topological bitset over `git rev-list --parents --topo-order --stdin`."
+        },
+        {
+          "path": "crates/callisto-model/src/vcs/access.rs",
+          "line": 1125,
+          "end_line": 1308,
+          "finding": "Signature narrowed to `&[Option<&CommitSha>]` with peeled-commit fallback for annotated tags and explicit `VcsError::RefNotFound` on unresolved SHAs."
+        },
+        {
+          "path": "crates/callisto-model/src/vcs/access/tests.rs",
+          "line": 1257,
+          "end_line": 1290,
+          "finding": "Regression coverage added for annotated-tag handling; the test initially used `RealGit.run` and was switched to `real_git` for a hermetic git identity."
+        },
+        {
+          "path": "crates/callisto-graph/src/infer.rs",
+          "finding": "Caller updated to match the narrowed `commits_since_many` signature."
+        }
+      ],
+      "workflow": [
+        "Scheduled re-checks (5-6 minute intervals) are used to poll CI and agent re-review status after pushing.",
+        "Local pre-push checks can pass while Linux CI still catches environment-dependent issues like missing git identity, so hermetic test helpers matter.",
+        "Clean up local worktrees after a trail's PR is merged."
+      ]
+    },
+    "friction": [
+      "Linux CI caught a hermetic-identity bug in the new test that local runs did not, requiring an extra fix and another full local verification cycle.",
+      "Waiting on CI and agent re-review required repeated scheduled polling."
+    ],
+    "open_items": [
+      "Push the `real_git` test fix on wp-constant-process-git once `just pre-push && just doc-check && just test` completes.",
+      "Confirm Trail #576 / PR #734 CI finishes fully green after the follow-up push.",
+      "Trail #540 / PR #714 (callisto/version-packages) has 0 findings but remains open."
+    ]
+  }
+}

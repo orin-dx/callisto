@@ -1,0 +1,40 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MATSYA9Y2BWYDAH7VZBB37S6",
+  "strategy": "manual-commit",
+  "branch": "wp-constant-process-git",
+  "checkpoints_count": 2,
+  "files_touched": null,
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 55087,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 1423856,
+    "output_tokens": 4920,
+    "api_call_count": 21
+  },
+  "redaction": {
+    "replacements": 110,
+    "layers": {
+      "betterleaks": 19,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 5,
+      "entropy": 90,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "836e37733118d14760e353dec0c2097e3f7f3e7d"
+  ]
+}
