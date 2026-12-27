@@ -234,9 +234,13 @@ impl TagIndex {
                     }
                 }
             }
-            if chosen.is_none() && pkg.tag_template.is_none() && pkg.id.ecosystem().is_some() {
+            if chosen.is_none()
+                && pkg.tag_template.is_none()
+                && pkg.id.ecosystem().is_some()
+                && let Ok(bare_id) = pkg.id.as_bare()
+            {
                 // A promoted package keeps the `{name}@` tags it made while its name was unique.
-                let unqualified = TagTemplate::default_for(&pkg.id.as_bare());
+                let unqualified = TagTemplate::default_for(&bare_id);
                 let same: Vec<&callisto_model::Package> = graph
                     .packages()
                     .filter(|p| p.id.ecosystem().is_some() && p.id.name() == pkg.id.name())

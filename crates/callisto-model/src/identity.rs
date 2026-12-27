@@ -152,12 +152,9 @@ impl PackageId {
         Self::prefixed(ecosystem, &self.name)
     }
 
-    /// Strips any ecosystem qualifier from this validated identity.
-    pub fn as_bare(&self) -> Self {
-        Self {
-            ecosystem: None,
-            name: self.name.clone(),
-        }
+    /// Strips any ecosystem qualifier from this identity, enforcing bare-identity rules.
+    pub fn as_bare(&self) -> Result<Self, PackageIdParseError> {
+        Self::bare(&self.name)
     }
 
     fn known_ecosystem_prefix(s: &str) -> Option<&str> {

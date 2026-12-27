@@ -180,6 +180,16 @@ fn package_id_constructors_enforce_round_trip_and_ecosystem_rules() {
         Err(PackageIdParseError::PathTraversal { .. })
     ));
     assert_eq!(pypi_dots.with_ecosystem(Ecosystem::Pypi).unwrap(), pypi_dots);
+
+    let nested = PackageId::parse("cargo/npm/foo").unwrap();
+    assert!(matches!(
+        nested.as_bare(),
+        Err(PackageIdParseError::UnexpectedEcosystemPrefix { .. })
+    ));
+    assert_eq!(
+        PackageId::prefixed(Ecosystem::Cargo, "foo").unwrap().as_bare().unwrap(),
+        PackageId::bare("foo").unwrap()
+    );
 }
 
 use proptest::prelude::*;
