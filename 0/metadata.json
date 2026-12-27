@@ -1,0 +1,66 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAWBCNDGMW9NA1CEVGF3G56S",
+  "session_id": "51ffc3eb-abae-4966-8ad5-5184b4f95d38",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-27T18:14:51.261566Z",
+  "branch": "wp-ci-macos-intel",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".github/workflows/callisto-ci.yml"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "62336131161b",
+  "previous_checkpoint_id": "",
+  "token_usage": {
+    "input_tokens": 113501,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 228274,
+    "output_tokens": 3357,
+    "api_call_count": 8
+  },
+  "session_token_usage": {
+    "input_tokens": 113501,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 228274,
+    "output_tokens": 3357,
+    "api_call_count": 8
+  },
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "summary": {
+    "intent": "Modify the GitHub Actions CI workflow for Callisto, after reviewing a number of repository files to understand the existing build and test setup.",
+    "outcome": "The session ended with .github/workflows/callisto-ci.yml modified. The transcript has no tool output or file contents, so the specific change and whether it was verified are unknown.",
+    "learnings": {
+      "repo": [
+        "The CI workflow is at .github/workflows/callisto-ci.yml.",
+        "About 35 files were read before the edit, so the change probably depended on several config or source files in the repo."
+      ],
+      "code": [],
+      "workflow": [
+        "Reading many related files before editing a CI workflow helps keep the change consistent with the project's build setup."
+      ]
+    },
+    "friction": [
+      "The transcript has only tool names, with no commands, outputs or file contents, so the details of the change can't be reconstructed.",
+      "The working directory is not a git repository, so there is no diff to show what changed in the workflow."
+    ],
+    "open_items": [
+      "Check that the updated callisto-ci.yml actually works by running it in GitHub Actions or linting it, for example with actionlint.",
+      "No tests or validation appear in the session, so the change is unverified."
+    ]
+  }
+}
