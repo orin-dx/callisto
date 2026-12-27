@@ -10,6 +10,24 @@ fn only_a_pep440_version_with_an_epoch_has_one() {
 }
 
 #[test]
+fn is_pre_one_checks_epoch_zero_and_major_zero() {
+    for (raw, grammar, expected) in [
+        ("0.1.0", VersionGrammar::SemVer, true),
+        ("0.0.1", VersionGrammar::SemVer, true),
+        ("0.1.0-alpha.1", VersionGrammar::SemVer, true),
+        ("1.0.0", VersionGrammar::SemVer, false),
+        ("0.1.0", VersionGrammar::Pep440, true),
+        ("0.0.1", VersionGrammar::Pep440, true),
+        ("1.0.0", VersionGrammar::Pep440, false),
+        ("0", VersionGrammar::Pep440, true),
+        ("1!0.1.0", VersionGrammar::Pep440, false),
+    ] {
+        let version = Version::parse(raw, grammar).unwrap();
+        assert_eq!(version.is_pre_one(), expected, "{raw} ({grammar:?})");
+    }
+}
+
+#[test]
 fn contextual_versions_use_native_grammar_without_fallback() {
     let python = Version::parse_for_ecosystem("1.2.3", Ecosystem::Pypi).unwrap();
     assert_eq!(python.grammar(), VersionGrammar::Pep440);

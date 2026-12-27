@@ -118,6 +118,11 @@ impl Version {
         }
     }
 
+    /// Whether this version is below 1.0.0 (epoch 0 and major component 0).
+    pub fn is_pre_one(&self) -> bool {
+        self.epoch() == 0 && self.major() == Some(0)
+    }
+
     pub fn is_prerelease(&self) -> bool {
         match &self.parsed {
             ParsedVersion::SemVer(v) => !v.pre.is_empty(),

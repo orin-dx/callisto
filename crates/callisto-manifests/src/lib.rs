@@ -112,20 +112,12 @@ pub fn read_effective_version<E: From<ManifestError>>(
 /// blob, or a directory-walker's pre-read buffer.
 ///
 /// `path` is used only to build accurate `ManifestError::Parse` locations
-/// on a parse failure; it need not exist on disk. Only the three
-/// canonical-identity formats ([`Ecosystem::CANONICAL`]) are supported --
-/// any other format returns `Err(ManifestError::ReadOnlyFormat)`.
+/// on a parse failure; it need not exist on disk.
 pub fn read_identity(format: ManifestFormat, source: &str, path: &Path) -> Result<ManifestIdentity, ManifestError> {
     match format {
         ManifestFormat::CargoToml => cargo::identity_from_source(source, path),
         ManifestFormat::PackageJson => npm::identity_from_source(source, path),
         ManifestFormat::PyprojectToml => python::identity_from_source(source, path),
-        other => Err(ManifestError::ReadOnlyFormat {
-            path: path.to_path_buf(),
-            format: other,
-            reason: "read_identity only supports the three canonical-identity manifest formats \
-                     (Cargo.toml, package.json, pyproject.toml)",
-        }),
     }
 }
 
@@ -458,23 +450,10 @@ pub(crate) fn record_resolver_persist_call() {
 /// Opens a manifest file matching `decl.format`.
 pub fn open(decl: &ManifestDecl, ctx: &OpenContext<'_>) -> Result<Box<dyn Manifest>, ManifestError> {
     OPEN_CALL_COUNT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    if decl.role == ManifestRole::Lockfile {
-        return Err(ManifestError::ReadOnlyFormat {
-            path: decl.path.clone(),
-            format: decl.format,
-            reason: "lockfiles are regenerated via subprocess, never opened as a Manifest handle",
-        });
-    }
-
     match decl.format {
         ManifestFormat::CargoToml => Ok(Box::new(CargoToml::open(decl, ctx)?)),
         ManifestFormat::PackageJson => Ok(Box::new(PackageJson::open(decl, ctx)?)),
         ManifestFormat::PyprojectToml => Ok(Box::new(PyprojectToml::open(decl, ctx)?)),
-        other => Err(ManifestError::ReadOnlyFormat {
-            path: decl.path.clone(),
-            format: other,
-            reason: "not implemented yet",
-        }),
     }
 }
 

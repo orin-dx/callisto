@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use callisto_model::{BumpReason, ManifestFormat, PackageId, Severity, Version, VersionGrammar};
+use callisto_model::{BumpReason, Ecosystem, ManifestFormat, PackageId, Severity, Version, VersionGrammar};
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
@@ -15,12 +15,20 @@ use crate::error::GraphError;
 use crate::plan::{PlannedBump, VersionPlan, VersionWriteTarget};
 
 pub const RELEASE_PREVIEW_SCHEMA_VERSION: u32 = 1;
-pub const FINDING_MAJOR_BUMP: &str = "major-bump";
-pub const FINDING_RELEASE_BLOCKED: &str = "release-blocked";
-pub const FINDING_BREAKING_MARKER: &str = "breaking-marker";
-pub const FINDING_ACTION_REQUIRED: &str = "action-required";
-pub const FINDING_BREAKING_BUMP_MISMATCH: &str = "breaking-bump-mismatch";
-pub const FINDING_UNRELEASED_CHANGES: &str = "changed-not-releasing";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum FindingId {
+    MajorBump,
+    #[serde(rename = "pre-1.0-minor")]
+    PreOneMinor,
+    Compatible,
+    ReleaseBlocked,
+    BreakingMarker,
+    ActionRequired,
+    BreakingBumpMismatch,
+    ChangedNotReleasing,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -144,7 +152,7 @@ pub enum FindingLevel {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Finding {
-    pub id: String,
+    pub id: FindingId,
     pub level: FindingLevel,
     pub message: String,
     /// The packages the finding is about, when it is about some.
@@ -160,9 +168,22 @@ pub struct UnreleasedChange {
     pub files: usize,
 }
 
+#[derive(Deserialize)]
+struct SchemaVersionProbe {
+    #[serde(rename = "schemaVersion")]
+    schema_version: u32,
+}
+
 impl ReleasePreview {
     /// Reads a preview written by [`ReleasePreview`]'s `Serialize`, refusing one from another schema version.
     pub fn from_json(text: &str) -> Result<Self, String> {
+        let probe: SchemaVersionProbe = serde_json::from_str(text).map_err(|error| error.to_string())?;
+        if probe.schema_version != RELEASE_PREVIEW_SCHEMA_VERSION {
+            return Err(format!(
+                "schemaVersion {} is not the supported {RELEASE_PREVIEW_SCHEMA_VERSION}",
+                probe.schema_version
+            ));
+        }
         let preview: Self = serde_json::from_str(text).map_err(|error| error.to_string())?;
         let reasons = preview
             .packages
@@ -185,12 +206,6 @@ impl ReleasePreview {
                 ));
             }
         }
-        if preview.schema_version != RELEASE_PREVIEW_SCHEMA_VERSION {
-            return Err(format!(
-                "schemaVersion {} is not the supported {RELEASE_PREVIEW_SCHEMA_VERSION}",
-                preview.schema_version
-            ));
-        }
         Ok(preview)
     }
 }
@@ -210,14 +225,21 @@ pub fn build_release_preview(plan: &VersionPlan) -> ReleasePreview {
     sorted.sort_by_key(|bump| std::cmp::Reverse(bump.severity));
     let packages = sorted
         .into_iter()
-        .map(|bump| PackageRelease {
-            name: bump.package.display_name().to_string(),
-            release_id: release_id(bump),
-            ecosystem: ecosystem_label(bump).to_string(),
-            from: bump.from.render().to_string(),
-            to: bump.to.render().to_string(),
-            severity: bump.severity,
-            reason: bump.trigger.clone().map(BumpReason::with_rendered_versions),
+        .map(|bump| {
+            let ecosystem = bump_ecosystem(bump);
+            PackageRelease {
+                name: bump.package.display_name().to_string(),
+                release_id: ecosystem.and_then(|ecosystem| {
+                    callisto_model::ReleasePackageId::new(ecosystem, bump.package.name())
+                        .ok()
+                        .map(|id| id.to_string())
+                }),
+                ecosystem: ecosystem.map_or("unknown", |ecosystem| ecosystem.prefix()).to_string(),
+                from: bump.from.render().to_string(),
+                to: bump.to.render().to_string(),
+                severity: bump.severity,
+                reason: bump.trigger.clone().map(BumpReason::with_rendered_versions),
+            }
         })
         .collect();
 
@@ -255,7 +277,7 @@ impl ReleasePreview {
     pub fn with_unreleased(mut self, unreleased: Vec<UnreleasedChange>) -> Self {
         if !unreleased.is_empty() {
             self.findings.push(Finding {
-                id: FINDING_UNRELEASED_CHANGES.to_owned(),
+                id: FindingId::ChangedNotReleasing,
                 level: FindingLevel::Pause,
                 message: "Source changed since the last release, but this release does not include them. Add a changeset if the changes should ship.".to_owned(),
                 packages: unreleased.iter().map(|change| change.package.clone()).collect(),
@@ -268,11 +290,11 @@ impl ReleasePreview {
     /// The labels Callisto manages on the release PR, each marked with whether it applies. One list of the whole
     /// catalog, so a caller that only adds and removes by the `applied` flag never needs the names.
     pub fn pr_labels(&self) -> Vec<callisto_model::PrLabel> {
-        let has = |id: &str| self.findings.iter().any(|finding| finding.id == id);
+        let has = |id: FindingId| self.findings.iter().any(|finding| finding.id == id);
         let blocked = self.findings.iter().any(|finding| finding.level == FindingLevel::Stop);
-        let breaking = has(FINDING_BREAKING_MARKER) || has(FINDING_MAJOR_BUMP);
-        let action = has(FINDING_ACTION_REQUIRED);
-        let unreleased = has(FINDING_UNRELEASED_CHANGES);
+        let breaking = has(FindingId::BreakingMarker) || has(FindingId::MajorBump);
+        let action = has(FindingId::ActionRequired);
+        let unreleased = has(FindingId::ChangedNotReleasing);
         let highest = self.packages.iter().map(|package| package.severity).max();
         let label = |name: &str, color: &str, description: &str, applied: bool| callisto_model::PrLabel {
             name: name.to_owned(),
@@ -335,7 +357,7 @@ impl ReleasePreview {
                 None => message.clone(),
             };
             self.findings.push(Finding {
-                id: FINDING_RELEASE_BLOCKED.to_owned(),
+                id: FindingId::ReleaseBlocked,
                 level: FindingLevel::Stop,
                 message,
                 packages: Vec::new(),
@@ -417,27 +439,15 @@ pub fn publish_outlook(planned: Result<Option<LocalReleasePlan>, GraphError>) ->
     }
 }
 
-fn release_id(bump: &PlannedBump) -> Option<String> {
-    let ecosystem = callisto_model::Ecosystem::from_prefix(ecosystem_label(bump))?;
-    callisto_model::ReleasePackageId::new(ecosystem, bump.package.name())
-        .ok()
-        .map(|id| id.to_string())
-}
-
 /// A bare package name carries no ecosystem prefix, so fall back to the manifest it is written to.
-fn ecosystem_label(bump: &PlannedBump) -> &'static str {
+fn bump_ecosystem(bump: &PlannedBump) -> Option<Ecosystem> {
     if let Some(ecosystem) = bump.package.ecosystem() {
-        return ecosystem.prefix();
+        return Some(ecosystem);
     }
-    bump.writes
-        .iter()
-        .find_map(|target| match target {
-            VersionWriteTarget::CargoWorkspacePackage { .. } => Some("cargo"),
-            VersionWriteTarget::Manifest(path) => ManifestFormat::from_path(path)
-                .ok()
-                .map(|format| format.ecosystem().prefix()),
-        })
-        .unwrap_or("unknown")
+    bump.writes.iter().find_map(|target| match target {
+        VersionWriteTarget::CargoWorkspacePackage { .. } => Some(Ecosystem::Cargo),
+        VersionWriteTarget::Manifest(path) => ManifestFormat::from_path(path).ok().map(|format| format.ecosystem()),
+    })
 }
 
 /// Identity used to merge one change across every package it bumps. A shared changeset's summary is copied into each
@@ -569,8 +579,8 @@ impl Change {
 fn assess_with_changes(bumps: &[PlannedBump], changes: &[Change]) -> Vec<Finding> {
     let mut findings = assess(bumps);
     let markers = marker_findings(changes);
-    if markers.iter().any(|finding| finding.id == FINDING_BREAKING_MARKER) {
-        findings.retain(|finding| finding.id != "compatible");
+    if markers.iter().any(|finding| finding.id == FindingId::BreakingMarker) {
+        findings.retain(|finding| finding.id != FindingId::Compatible);
     }
     findings.extend(markers);
     findings.extend(marker_bump_findings(bumps, changes));
@@ -595,14 +605,14 @@ fn marker_bump_findings(bumps: &[PlannedBump], changes: &[Change]) -> Vec<Findin
             let Some(bump) = bumps.iter().find(|bump| bump.package.display_name() == member.package) else {
                 continue;
             };
-            let needed = if bump.from.render().starts_with("0.") {
+            let needed = if bump.from.is_pre_one() {
                 Severity::Minor
             } else {
                 Severity::Major
             };
             if member.severity < needed {
                 findings.push(Finding {
-                    id: FINDING_BREAKING_BUMP_MISMATCH.to_owned(),
+                    id: FindingId::BreakingBumpMismatch,
                     level: FindingLevel::Pause,
                     message: format!(
                         "Marked Breaking, but this change bumps only `{}`; a breaking change needs `{needed}`.",
@@ -624,11 +634,11 @@ fn marker_findings(changes: &[Change]) -> Vec<Finding> {
         };
         for marker in extract_markers(summary) {
             let id = match marker.kind {
-                MarkerKind::Breaking => FINDING_BREAKING_MARKER,
-                MarkerKind::Action => FINDING_ACTION_REQUIRED,
+                MarkerKind::Breaking => FindingId::BreakingMarker,
+                MarkerKind::Action => FindingId::ActionRequired,
             };
             findings.push(Finding {
-                id: id.to_owned(),
+                id,
                 level: FindingLevel::Pause,
                 message: marker.text,
                 packages: change.members.iter().map(|member| member.package.clone()).collect(),
@@ -687,7 +697,7 @@ pub fn unreleased_changes<R: callisto_model::CommandRunner, D: crate::resolver::
 pub fn assess(bumps: &[PlannedBump]) -> Vec<Finding> {
     if bumps.iter().any(|bump| bump.severity == Severity::Major) {
         return vec![Finding {
-            id: FINDING_MAJOR_BUMP.to_owned(),
+            id: FindingId::MajorBump,
             level: FindingLevel::Pause,
             message: "This release contains major breaking changes. Review the changes below before merging."
                 .to_owned(),
@@ -696,10 +706,10 @@ pub fn assess(bumps: &[PlannedBump]) -> Vec<Finding> {
     }
     let pre_one_minor = bumps
         .iter()
-        .any(|bump| bump.severity == Severity::Minor && bump.from.render().starts_with("0."));
+        .any(|bump| bump.severity == Severity::Minor && bump.from.is_pre_one());
     if pre_one_minor {
         return vec![Finding {
-            id: "pre-1.0-minor".to_owned(),
+            id: FindingId::PreOneMinor,
             level: FindingLevel::Pause,
             message: "Minor bumps below 1.0.0 can include breaking changes, so read the changes below before merging."
                 .to_owned(),
@@ -707,7 +717,7 @@ pub fn assess(bumps: &[PlannedBump]) -> Vec<Finding> {
         }];
     }
     vec![Finding {
-        id: "compatible".to_owned(),
+        id: FindingId::Compatible,
         level: FindingLevel::Info,
         message: "All changes are backward compatible.".to_owned(),
         packages: Vec::new(),
