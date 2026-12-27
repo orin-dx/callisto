@@ -605,14 +605,14 @@ fn packages_whose_names_flatten_alike_are_packed_sealed_and_published_separately
     }
 }
 
-/// Git is real; every other command is recorded and succeeds, so the `cargo package` calls can be read back.
+/// Git is real; cargo is recorded and succeeds, so the `cargo fetch` and `cargo package` calls can be read back.
 struct CargoPackageRecorder {
     calls: std::sync::Mutex<Vec<(std::path::PathBuf, Vec<String>)>>,
 }
 
 impl CommandRunner for CargoPackageRecorder {
     fn run(&self, program: &str, args: &[&str], cwd: &Path) -> Result<CommandOutput, CommandError> {
-        if program == "cargo" && args.first() == Some(&"package") {
+        if program == "cargo" {
             self.calls.lock().unwrap().push((
                 cwd.canonicalize().unwrap(),
                 args.iter().map(|arg| (*arg).to_owned()).collect(),
@@ -734,12 +734,17 @@ fn package_calls(
         .collect()
 }
 
-fn call(cwd: &str, crates: &[&str]) -> (std::path::PathBuf, Vec<String>) {
-    let mut args = vec!["package".to_owned(), "--locked".to_owned()];
+/// The fetch, then the offline package, that one Cargo workspace gets.
+fn call(cwd: &str, crates: &[&str]) -> [(std::path::PathBuf, Vec<String>); 2] {
+    let mut args = vec!["package".to_owned(), "--locked".to_owned(), "--offline".to_owned()];
     for name in crates {
         args.extend(["-p".to_owned(), (*name).to_owned()]);
     }
-    (std::path::PathBuf::from(cwd), args)
+    let fetch = vec!["fetch".to_owned(), "--locked".to_owned()];
+    [
+        (std::path::PathBuf::from(cwd), fetch),
+        (std::path::PathBuf::from(cwd), args),
+    ]
 }
 
 /// A layout with its Cargo workspace under `native/` and no root manifest packages from there, once, with every
@@ -754,14 +759,14 @@ fn crates_of_a_nested_cargo_workspace_are_packaged_together_from_its_directory()
         ],
         &[],
     );
-    assert_eq!(calls, [call("native", &["alpha", "beta"])]);
+    assert_eq!(calls, call("native", &["alpha", "beta"]));
 }
 
 /// Only crate publishes are packaged: an npm package of the same plan is never handed to cargo.
 #[test]
 fn an_npm_package_in_the_plan_is_not_packaged_with_cargo() {
     let calls = package_calls(&[("Cargo.toml", "\"core\"")], &[("core", "core/Cargo.toml")], &["web"]);
-    assert_eq!(calls, [call("", &["core"])]);
+    assert_eq!(calls, call("", &["core"]));
 }
 
 /// One call per owning workspace, each from its own directory; the common single-workspace layout is one call
@@ -780,14 +785,116 @@ fn each_cargo_workspace_of_a_release_is_packaged_in_its_own_call_from_its_own_di
         ],
         &[],
     );
-    assert_eq!(calls, [call("native", &["alpha", "beta"]), call("tools", &["gamma"])]);
+    assert_eq!(
+        calls,
+        [call("native", &["alpha", "beta"]), call("tools", &["gamma"])].concat()
+    );
 
     let single = package_calls(
         &[("Cargo.toml", "\"a\", \"b\"")],
         &[("a", "a/Cargo.toml"), ("b", "b/Cargo.toml")],
         &[],
     );
-    assert_eq!(single, [call("", &["a", "b"])]);
+    assert_eq!(single, call("", &["a", "b"]));
+}
+
+#[test]
+fn package_cargo_retries_without_offline_only_on_offline_cache_miss() {
+    struct FallbackRunner {
+        offline_stderr: &'static str,
+        calls: std::sync::Mutex<Vec<Vec<String>>>,
+    }
+    impl CommandRunner for FallbackRunner {
+        fn run(&self, program: &str, args: &[&str], cwd: &Path) -> Result<CommandOutput, CommandError> {
+            if program == "cargo" {
+                let recorded: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
+                let is_offline_pkg = recorded.first().map(String::as_str) == Some("package")
+                    && recorded.iter().any(|arg| arg == "--offline");
+                self.calls.lock().unwrap().push(recorded);
+                if is_offline_pkg {
+                    return Ok(CommandOutput {
+                        exit_code: Some(101),
+                        stdout: String::new(),
+                        stderr: self.offline_stderr.to_owned(),
+                    });
+                }
+                return Ok(CommandOutput {
+                    exit_code: Some(0),
+                    stdout: String::new(),
+                    stderr: String::new(),
+                });
+            }
+            RealGitRunner.run(program, args, cwd)
+        }
+
+        fn run_with_timeout_env_filtered(
+            &self,
+            program: &str,
+            args: &[&str],
+            cwd: &Path,
+            _timeout: std::time::Duration,
+            removed: &[&str],
+        ) -> Result<CommandOutput, CommandError> {
+            assert!(
+                removed.contains(&"CARGO_REGISTRY_TOKEN"),
+                "cargo package must withhold Cargo registry tokens on both offline and online fallback: {removed:?}"
+            );
+            self.run(program, args, cwd)
+        }
+
+        fn run_with_stdin(
+            &self,
+            program: &str,
+            args: &[&str],
+            cwd: &Path,
+            stdin: &[u8],
+        ) -> Result<CommandOutput, CommandError> {
+            RealGitRunner.run_with_stdin(program, args, cwd, stdin)
+        }
+    }
+
+    let (dir, _) = fixture();
+    let locator = crate::IgnoreWalkLocator::new(dir.path());
+
+    // Offline cache-miss (e.g. already-published sibling omitted from workspace fetch): retries without `--offline`.
+    let runner = FallbackRunner {
+        offline_stderr: "note: offline mode (via `--offline`) can sometimes cause surprising resolution failures",
+        calls: Default::default(),
+    };
+    let intent = build_release_intent(dir.path(), &locator, &runner, &decision(), None)
+        .unwrap()
+        .0;
+    let validated = validate_release_intent(dir.path(), &locator, &runner, intent).unwrap();
+    let packaged = validated.package_cargo_crates().unwrap();
+    assert_eq!(packaged, ["release-fixture"]);
+    let calls = runner.calls.lock().unwrap().clone();
+    assert_eq!(
+        calls,
+        vec![
+            vec!["fetch", "--locked"],
+            vec!["package", "--locked", "--offline", "-p", "release-fixture"],
+            vec!["package", "--locked", "-p", "release-fixture"],
+        ]
+    );
+
+    // Real compile error: does not retry online.
+    let failing = FallbackRunner {
+        offline_stderr: "error[E0425]: cannot find value `missing` in this scope",
+        calls: Default::default(),
+    };
+    let intent = build_release_intent(dir.path(), &locator, &failing, &decision(), None)
+        .unwrap()
+        .0;
+    let validated = validate_release_intent(dir.path(), &locator, &failing, intent).unwrap();
+    assert!(validated.package_cargo_crates().is_err());
+    let calls = failing.calls.lock().unwrap().clone();
+    assert_eq!(
+        calls,
+        vec![
+            vec!["fetch", "--locked"],
+            vec!["package", "--locked", "--offline", "-p", "release-fixture"],
+        ]
+    );
 }
 
 /// A plan that publishes only a crate has nothing to pack.

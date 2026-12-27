@@ -120,7 +120,7 @@ impl ValidatedReleaseIntent<'_> {
         Ok(packed.into_iter().map(|(name, _)| name).collect())
     }
 
-    /// Packages every crate of the intent with `cargo package --locked`, one call per owning Cargo workspace and run
+    /// Packages every crate of the intent with `cargo package --locked --offline` after `cargo fetch --locked`, per owning Cargo workspace and run
     /// from that workspace's directory, and returns the crates packaged.
     ///
     /// This is the credential-free job's work: the executing job then publishes with `--no-verify`.

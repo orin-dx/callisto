@@ -1134,24 +1134,23 @@ fn publish_to_must_name_a_cargo_registry() {
     }
 }
 
-/// `release package-cargo` runs build scripts and proc macros, so it withholds named Cargo registry tokens alongside
-/// `CARGO_REGISTRY_TOKEN`.
+/// `release package-cargo` fetches dependencies with the registry tokens (a private registry may require them) and then
+/// packages offline, running build scripts and proc macros, with every Cargo registry token withheld.
 #[test]
-fn package_cargo_withholds_named_cargo_registry_tokens() {
+fn package_cargo_fetches_with_tokens_and_packages_offline_without_them() {
     use std::os::unix::fs::PermissionsExt;
 
     let e = cargo_registry_env();
     let bin_dir = e.external.path().join("fake-cargo-bin");
-    let env_dump = e.external.path().join("cargo-package-env.txt");
-    let args_dump = e.external.path().join("cargo-package-args.txt");
+    let dumps = e.external.path().join("cargo-calls");
     fs::create_dir_all(&bin_dir).unwrap();
+    fs::create_dir_all(&dumps).unwrap();
     let fake_cargo = bin_dir.join("cargo");
     fs::write(
         &fake_cargo,
         format!(
-            "#!/bin/sh\nprintf '%s\\n' \"$*\" > \"{}\"\n/usr/bin/env > \"{}\"\n",
-            args_dump.display(),
-            env_dump.display(),
+            "#!/bin/sh\nd=\"{dir}\"\necho \"$1\" >> \"$d/order\"\nprintf '%s\\n' \"$*\" > \"$d/$1-args\"\n/usr/bin/env > \"$d/$1-env\"\n",
+            dir = dumps.display(),
         ),
     )
     .unwrap();
@@ -1170,21 +1169,26 @@ fn package_cargo_withholds_named_cargo_registry_tokens() {
         .unwrap();
     assert!(out.status.success(), "{}", stderr(&out));
 
-    let args = fs::read_to_string(&args_dump).unwrap();
-    assert!(args.starts_with("package --locked"), "unexpected cargo args: {args}");
-    let captured_env = fs::read_to_string(&env_dump).unwrap();
+    let read = |name: &str| fs::read_to_string(dumps.join(name)).unwrap();
+    assert_eq!(read("order"), "fetch\npackage\n");
     assert!(
-        !captured_env.contains("secret-default-token"),
-        "CARGO_REGISTRY_TOKEN leaked into cargo package"
+        read("fetch-args").starts_with("fetch --locked"),
+        "{}",
+        read("fetch-args")
     );
     assert!(
-        !captured_env.contains("secret-named-token"),
-        "CARGO_REGISTRIES_MY_REG_TOKEN leaked into cargo package"
+        read("fetch-env").contains("secret-named-token"),
+        "cargo fetch needs the named token to reach a private registry"
     );
     assert!(
-        !captured_env.contains("secret-lower-token"),
-        "lowercase named Cargo registry token leaked into cargo package"
+        read("package-args").starts_with("package --locked --offline"),
+        "{}",
+        read("package-args")
     );
+    let package_env = read("package-env");
+    for secret in ["secret-default-token", "secret-named-token", "secret-lower-token"] {
+        assert!(!package_env.contains(secret), "{secret} leaked into cargo package");
+    }
 }
 
 /// A crate declaring `publish = ["my-reg"]` in `Cargo.toml` routes observation and publication to `my-reg` without

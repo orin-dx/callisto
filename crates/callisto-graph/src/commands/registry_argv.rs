@@ -171,10 +171,34 @@ fn verify_cargo_ondisk_version(
     Ok(())
 }
 
-/// `cargo package --locked -p <crate>...` for the crates of one Cargo workspace, run from that workspace's directory.
-/// One call for the whole set: a crate cannot resolve an unpublished sibling of the same release on its own.
+/// `cargo fetch --locked` for one Cargo workspace: downloads dependencies, which may need registry tokens, without
+/// running any project code.
+pub fn cargo_fetch_argv(workspace_dir: &Path) -> Argv {
+    Argv {
+        program: "cargo".to_string(),
+        args: vec!["fetch".to_string(), "--locked".to_string()],
+        cwd: workspace_dir.to_path_buf(),
+    }
+}
+
+/// `cargo package --locked --offline -p <crate>...` for the crates of one Cargo workspace, run from that workspace's
+/// directory after [`cargo_fetch_argv`]. One call for the whole set: a crate cannot resolve an unpublished sibling of
+/// the same release on its own.
 pub fn cargo_package_argv(workspace_dir: &Path, crates: &[String]) -> Argv {
+    cargo_package_argv_with_mode(workspace_dir, crates, true)
+}
+
+/// `cargo package --locked -p <crate>...` (without `--offline`), used as a token-free fallback when an independent-versioning
+/// workspace packages a crate that depends on an already-published `{ path, version }` sibling not cached by workspace `cargo fetch`.
+pub fn cargo_package_online_argv(workspace_dir: &Path, crates: &[String]) -> Argv {
+    cargo_package_argv_with_mode(workspace_dir, crates, false)
+}
+
+fn cargo_package_argv_with_mode(workspace_dir: &Path, crates: &[String], offline: bool) -> Argv {
     let mut args = vec!["package".to_string(), "--locked".to_string()];
+    if offline {
+        args.push("--offline".to_string());
+    }
     for name in crates {
         args.push("-p".to_string());
         args.push(name.clone());

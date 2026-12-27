@@ -906,6 +906,16 @@ pub const TOOL_SHAPES: &[ToolShape] = &[
     },
     ToolShape {
         tool: "cargo",
+        subcommand: &["package"],
+        flags: &["--locked", "--offline"],
+    },
+    ToolShape {
+        tool: "cargo",
+        subcommand: &["fetch"],
+        flags: &["--locked"],
+    },
+    ToolShape {
+        tool: "cargo",
         subcommand: &["info"],
         flags: &["--registry", "--config"],
     },
