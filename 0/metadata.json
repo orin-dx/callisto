@@ -1,0 +1,65 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAWBT15SXX9SP63MHYQBKQ4Y",
+  "session_id": "26079f6e-2c56-4550-b38c-1c62934bc6b6",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-27T18:22:09.801412Z",
+  "branch": "wp-ci-macos-intel",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".github/actions/install-workflow-linters/action.yml"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "f3a383653dbe",
+  "previous_checkpoint_id": "",
+  "token_usage": {
+    "input_tokens": 201754,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 712203,
+    "output_tokens": 4317,
+    "api_call_count": 7
+  },
+  "session_token_usage": {
+    "input_tokens": 201754,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 712203,
+    "output_tokens": 4317,
+    "api_call_count": 7
+  },
+  "redaction": {
+    "replacements": 5,
+    "layers": {
+      "betterleaks": 5,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 3,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "summary": {
+    "intent": "Not stated explicitly. The session appears to have been an investigation of a repository's CI/GitHub Actions setup, ending with a change to the install-workflow-linters composite action.",
+    "outcome": "After many file reads and a handful of shell commands, one file was modified: .github/actions/install-workflow-linters/action.yml. The transcript has no tool output or message text, so the nature of the change and whether it was verified is unknown.",
+    "learnings": {
+      "repo": [
+        "The repo has a local composite action at .github/actions/install-workflow-linters/ that installs workflow linters, presumably for CI workflow linting."
+      ],
+      "code": [],
+      "workflow": [
+        "The session read many files before making a single targeted edit, a read-first approach to a small CI change.",
+        "Shell commands were interleaved with batches of file reads, likely to list or search files and check state between batches."
+      ]
+    },
+    "friction": [
+      "The transcript has no tool inputs, outputs or conversation text, so the specific problems, errors and decisions can't be determined."
+    ],
+    "open_items": [
+      "Confirm what changed in .github/actions/install-workflow-linters/action.yml and that the workflows using it still pass.",
+      "The working directory is not a git repository, so the change can't be diffed or reverted through version control."
+    ]
+  }
+}
