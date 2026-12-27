@@ -406,3 +406,22 @@ fn find_section_returns_a_whole_grouped_section_and_stops_at_the_next_version() 
     assert_eq!(find_section(&changelog, &v("1.2.0")), Some(section));
     assert_eq!(find_section(&changelog, &v("1.1.0")), Some("- Old flat entry."));
 }
+
+#[test]
+fn find_section_stops_at_adjacent_heading_without_blank_line() {
+    let v = |s: &str| Version::parse(s, VersionGrammar::SemVer).unwrap();
+    let changelog = "# my-pkg\n\n## 1.1.0\n## 1.0.0\n\n- Old release notes\n";
+    assert_eq!(find_section(changelog, &v("1.1.0")), Some(""));
+    assert_eq!(find_section(changelog, &v("1.0.0")), Some("- Old release notes"));
+}
+
+#[test]
+fn find_section_ignores_headings_inside_fenced_code_blocks_and_handles_bom() {
+    let v = |s: &str| Version::parse(s, VersionGrammar::SemVer).unwrap();
+    let changelog = "\u{FEFF}## 1.2.0\n\n```md\n## 1.1.0\n```\n\n- Real 1.2.0 note\n\n## 1.1.0\n\n- Real 1.1.0 note\n";
+    assert_eq!(find_section(changelog, &v("1.1.0")), Some("- Real 1.1.0 note"));
+    assert_eq!(
+        find_section(changelog, &v("1.2.0")),
+        Some("```md\n## 1.1.0\n```\n\n- Real 1.2.0 note")
+    );
+}

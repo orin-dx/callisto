@@ -212,14 +212,15 @@ fn ignore_set(ignore: &[&str]) -> GlobSet {
     set.build().expect("a set of valid globs builds")
 }
 
-/// Whether `id` is released with `covered`: it is covered itself, or a member of its fixed or linked group is, since a
-/// group moves together.
+/// Whether `id` is released with `covered`: it is covered itself, or a member of its fixed group is. Linked groups
+/// release only their own changed members, so a releasing linked sibling does not cover an unchanged one.
 pub fn is_covered(id: &PackageId, covered: &BTreeSet<PackageId>, groups: &GroupTable) -> bool {
     covered.contains(id)
-        || [(&groups.fixed_of, &groups.fixed), (&groups.linked_of, &groups.linked)]
-            .into_iter()
-            .filter_map(|(of, defs)| of.get(id).and_then(|name| defs.get(name)))
-            .any(|group| group.package_members().any(|member| covered.contains(member)))
+        || groups
+            .fixed_of
+            .get(id)
+            .and_then(|name| groups.fixed.get(name))
+            .is_some_and(|group| group.package_members().any(|member| covered.contains(member)))
 }
 
 /// Packages with a changed source file that nothing releases: not [covered](is_covered).

@@ -810,10 +810,13 @@ fn a_covered_fixed_group_member_covers_its_sibling() {
 }
 
 #[test]
-fn a_covered_linked_group_member_covers_its_sibling() {
+fn a_covered_linked_group_member_does_not_cover_its_sibling() {
     let groups = group_table(&[], &[&["a", "b"]]);
 
-    assert!(uncovered_changes(&change_set(&["b"]), &covered_set(&["a"]), &groups).is_empty());
+    assert_eq!(
+        uncovered_changes(&change_set(&["b"]), &covered_set(&["a"]), &groups),
+        [id("b")]
+    );
 }
 
 #[test]
@@ -860,10 +863,8 @@ mod props {
             for pkg in &out {
                 prop_assert!(changed.contains_key(pkg));
                 prop_assert!(!covered.contains(pkg));
-                for members in [&fixed, &linked] {
-                    if members.iter().any(|m| id(m) == *pkg) {
-                        prop_assert!(!members.iter().any(|m| covered.contains(&id(m))));
-                    }
+                if fixed.iter().any(|m| id(m) == *pkg) {
+                    prop_assert!(!fixed.iter().any(|m| covered.contains(&id(m))));
                 }
             }
         }

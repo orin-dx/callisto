@@ -149,14 +149,16 @@ fn merge_into_groups(kept: &str, extra: &[(Option<usize>, String)]) -> String {
 fn without_boilerplate(section: &str) -> String {
     let mut kept: Vec<&str> = Vec::new();
     let mut skipping = false;
+    let mut fences = crate::changelog::markdown::Fences::default();
     for line in section.lines() {
-        if is_group_boilerplate(line) {
+        let in_code = fences.is_code(line);
+        if !in_code && is_group_boilerplate(line) {
             skipping = true;
-        } else if skipping && line.starts_with(' ') {
+        } else if !in_code && skipping && line.starts_with(' ') {
             continue;
         } else {
             skipping = false;
-            if !(line.is_empty() && kept.last().is_none_or(|last| last.is_empty())) {
+            if !(line.is_empty() && !in_code && kept.last().is_none_or(|last| last.is_empty())) {
                 kept.push(line);
             }
         }

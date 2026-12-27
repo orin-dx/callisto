@@ -38,7 +38,7 @@ pub fn handle(args: SnapshotArgs, global: &GlobalArgs) -> Result<ExitCode, CliEr
             if global.dry_run {
                 emit_line("[DRY-RUN] Snapshot preview (no files modified):")?;
             }
-            render::render_snapshot(&report, &mut crate::output::stdout())?;
+            render::render_snapshot(&report, &ws.config, &mut crate::output::stdout())?;
         }
     }
 
