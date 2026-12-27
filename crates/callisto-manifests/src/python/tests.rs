@@ -25,12 +25,7 @@ fn bin_names_read_project_scripts_keys() {
     let open = |content: &str| {
         fs::write(dir.path().join("pyproject.toml"), content).unwrap();
         let decl = ManifestDecl::new("pyproject.toml", ManifestRole::Canonical, ManifestFormat::PyprojectToml).unwrap();
-        let ctx = OpenContext {
-            workspace_root: dir.path(),
-            cargo_workspace: None,
-            cargo_roots: Default::default(),
-            npm_workspace: false,
-        };
+        let ctx = OpenContext::bare(dir.path());
         PyprojectToml::open(&decl, &ctx).unwrap()
     };
     let project = "[project]\nname = \"tool\"\nversion = \"1.0.0\"\n";
@@ -100,12 +95,7 @@ dependencies = [
         format: ManifestFormat::PyprojectToml,
     };
 
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     assert_eq!(manifest.package_name().unwrap(), "my-python-lib");
@@ -132,12 +122,7 @@ fn write_version_refuses_a_project_key_that_is_not_a_table() {
         role: ManifestRole::Canonical,
         format: ManifestFormat::PyprojectToml,
     };
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     let new_v = Version::parse("1.0.0", VersionGrammar::Pep440).unwrap();
@@ -157,12 +142,7 @@ fn write_version_does_not_touch_disk_until_persist_called() {
         role: ManifestRole::Canonical,
         format: ManifestFormat::PyprojectToml,
     };
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     let new_v = Version::parse("0.3.2", VersionGrammar::Pep440).unwrap();
@@ -190,12 +170,7 @@ fn handles_utf8_bom_pyproject_toml() {
         format: ManifestFormat::PyprojectToml,
     };
 
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     assert_eq!(manifest.package_name().unwrap(), "bom-lib");
@@ -219,12 +194,7 @@ fn preserves_bom_and_crlf_line_endings_on_write() {
         format: ManifestFormat::PyprojectToml,
     };
 
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     assert_eq!(manifest.package_name().unwrap(), "bom-crlf-lib");
@@ -268,12 +238,7 @@ fn preserves_crlf_line_endings_without_bom_on_write() {
         format: ManifestFormat::PyprojectToml,
     };
 
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     assert_eq!(manifest.package_name().unwrap(), "crlf-lib");
@@ -317,12 +282,7 @@ fn preserves_bom_without_crlf_on_write() {
         format: ManifestFormat::PyprojectToml,
     };
 
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     assert_eq!(manifest.package_name().unwrap(), "bom-lf-lib");
@@ -357,12 +317,7 @@ fn empty_pyproject_toml_returns_parse_error_not_panic() {
         format: ManifestFormat::PyprojectToml,
     };
 
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     // An empty TOML document is technically valid (empty table), so this
     // must not panic; the resulting manifest simply lacks required fields.
@@ -382,12 +337,7 @@ fn bom_only_pyproject_toml_returns_parse_error_not_panic() {
         format: ManifestFormat::PyprojectToml,
     };
 
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     // BOM-only content strips down to an empty string, which parses as an
     // empty (valid) TOML document; must not panic.
@@ -407,12 +357,7 @@ fn garbage_pyproject_toml_returns_parse_error_not_panic() {
         format: ManifestFormat::PyprojectToml,
     };
 
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let result = PyprojectToml::open(&decl, &ctx);
     assert!(matches!(result, Err(ManifestError::Parse { .. })));
@@ -435,12 +380,7 @@ fn preserves_tab_indentation_pyproject_toml() {
         format: ManifestFormat::PyprojectToml,
     };
 
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     assert_eq!(manifest.package_name().unwrap(), "tabbed-lib");
@@ -475,12 +415,7 @@ dependencies = [
         format: ManifestFormat::PyprojectToml,
     };
 
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     let deps: Vec<_> = manifest.iter_dependencies().collect();
@@ -628,12 +563,7 @@ fn open_poetry_manifest(dir: &tempfile::TempDir) -> PyprojectToml {
         role: ManifestRole::Canonical,
         format: ManifestFormat::PyprojectToml,
     };
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
     PyprojectToml::open(&decl, &ctx).unwrap()
 }
 
@@ -810,12 +740,7 @@ fn pep621_unparseable_version_spec_appears_as_opaque_not_dropped() {
         role: ManifestRole::Canonical,
         format: ManifestFormat::PyprojectToml,
     };
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
     let manifest = PyprojectToml::open(&decl, &ctx).unwrap();
 
     let deps: Vec<_> = manifest.iter_dependencies().collect();
@@ -850,12 +775,7 @@ dependencies = [
         format: ManifestFormat::PyprojectToml,
     };
 
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     let req = VersionReq::parse(">=0.3.2", Ecosystem::Pypi).unwrap();
@@ -886,12 +806,7 @@ fn update_dependency_spec_does_not_touch_disk_until_persist_called() {
         role: ManifestRole::Canonical,
         format: ManifestFormat::PyprojectToml,
     };
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     let req = VersionReq::parse(">=0.3.2", Ecosystem::Pypi).unwrap();
@@ -928,12 +843,7 @@ fn update_dependency_spec_non_range_variant_is_ok_and_persist_is_a_no_op() {
         role: ManifestRole::Canonical,
         format: ManifestFormat::PyprojectToml,
     };
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     let result = manifest.update_dependency_spec(
@@ -1052,12 +962,7 @@ fn poetry_rewrite(source: &str, dependency: &str, new: &str) -> String {
         role: ManifestRole::Canonical,
         format: ManifestFormat::PyprojectToml,
     };
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     let at = locator_of(&manifest, dependency);
     manifest
@@ -1418,12 +1323,7 @@ dependencies = [
         role: ManifestRole::Canonical,
         format: ManifestFormat::PyprojectToml,
     };
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     let req = VersionReq::parse(">=1.0.0", Ecosystem::Pypi).unwrap();
@@ -1457,12 +1357,7 @@ fn update_dependency_spec_matches_pep503_equivalent_separator_spelling() {
         role: ManifestRole::Canonical,
         format: ManifestFormat::PyprojectToml,
     };
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     let req = VersionReq::parse(">=0.3.2", Ecosystem::Pypi).unwrap();
@@ -1508,12 +1403,7 @@ docs = ["sphinx>=4.0.0"]
         role: ManifestRole::Canonical,
         format: ManifestFormat::PyprojectToml,
     };
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     let new_v = Version::parse("5.0.0", VersionGrammar::Pep440).unwrap();
@@ -1544,12 +1434,7 @@ fn update_optional_dependencies_matches_pep503_equivalent_separator_spelling() {
         role: ManifestRole::Canonical,
         format: ManifestFormat::PyprojectToml,
     };
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     let new_v = Version::parse("5.0.0", VersionGrammar::Pep440).unwrap();
@@ -1579,12 +1464,7 @@ fn update_optional_dependencies_does_not_touch_disk_until_persist_called() {
         role: ManifestRole::Canonical,
         format: ManifestFormat::PyprojectToml,
     };
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     let new_v = Version::parse("5.0.0", VersionGrammar::Pep440).unwrap();
@@ -1633,12 +1513,7 @@ requests = "^2.28.0"
         role: ManifestRole::Canonical,
         format: ManifestFormat::PyprojectToml,
     };
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     assert_eq!(
@@ -1678,12 +1553,7 @@ exclude = ["tests/"]
         role: ManifestRole::Canonical,
         format: ManifestFormat::PyprojectToml,
     };
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     let result = manifest.package_name();
@@ -1725,12 +1595,7 @@ fn open_pyproject(dir: &std::path::Path, content: &str) -> PyprojectToml {
         format: ManifestFormat::PyprojectToml,
         role: callisto_model::ManifestRole::Canonical,
     };
-    let ctx = OpenContext {
-        workspace_root: dir,
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir);
     PyprojectToml::open(&decl, &ctx).unwrap()
 }
 
@@ -1895,12 +1760,7 @@ fn persist_is_exposed_as_a_manifest_trait_method() {
         role: ManifestRole::Canonical,
         format: ManifestFormat::PyprojectToml,
     };
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let mut manifest = PyprojectToml::open(&decl, &ctx).unwrap();
     <PyprojectToml as Manifest>::persist(&mut manifest, &permit()).unwrap();

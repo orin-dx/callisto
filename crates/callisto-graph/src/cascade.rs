@@ -307,13 +307,16 @@ pub fn solve_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Resul
                 if out.severities.get(id).is_none_or(|&sev| sev == Severity::None) {
                     continue;
                 }
-                out.severities.insert(id.clone(), max_sev);
+                let prev_sev = out.severities.insert(id.clone(), max_sev);
                 let target =
                     crate::groups::linked_member_target(&g.name, &members, id, input.base, max_sev, input.pre)?;
-                if targets.get(id) != Some(&target) {
+                let target_changed = targets.get(id) != Some(&target);
+                if target_changed {
                     targets.insert(id.clone(), target);
                     out.reasons
                         .insert(id.clone(), BumpReason::LinkedGroupUnion { group: g.name.clone() });
+                }
+                if target_changed || prev_sev != Some(max_sev) {
                     worklist.insert(id.clone());
                     changed = true;
                 }
@@ -329,12 +332,15 @@ pub fn solve_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Resul
             let members: Vec<PackageId> = g.package_members().cloned().collect();
             let winner = crate::groups::fixed_group_target(&g.name, &members, input.base, max_sev, input.pre)?;
             for id in members {
-                out.severities.insert(id.clone(), max_sev);
-                if targets.get(&id) != Some(&winner) {
+                let prev_sev = out.severities.insert(id.clone(), max_sev);
+                let target_changed = targets.get(&id) != Some(&winner);
+                if target_changed {
                     targets.insert(id.clone(), winner.clone());
                     out.reasons
                         .insert(id.clone(), BumpReason::FixedGroupUnion { group: g.name.clone() });
-                    worklist.insert(id.clone());
+                }
+                if target_changed || prev_sev != Some(max_sev) {
+                    worklist.insert(id);
                     changed = true;
                 }
             }
@@ -573,21 +579,19 @@ pub(crate) fn snapshot_rewrites<D: DependencyResolver>(
     for pkg in graph.packages() {
         for edge in graph.dependencies_of(&pkg.id) {
             if matches!(edge.spec, DepSpec::Catalog(_)) {
-                if matches!(edge.spec, DepSpec::Catalog(_)) {
-                    diagnostics.push(Diagnostic {
-                        code: DiagnosticCode::CatalogSpecNotRewritten,
-                        severity: DiagnosticSeverity::Warning,
-                        message: format!(
-                            "spec `{}` for `{}` could not be tested for coverage",
-                            edge.spec.render(),
-                            edge.to.display_name()
-                        ),
-                        package: Some(edge.from.clone()),
-                        path: Some(edge.from_manifest.clone()),
-                        governed_by: Some(ConfigKey::CASCADE_PRESERVE_NPM_RANGES),
-                        escalated_by: None,
-                    });
-                }
+                diagnostics.push(Diagnostic {
+                    code: DiagnosticCode::CatalogSpecNotRewritten,
+                    severity: DiagnosticSeverity::Warning,
+                    message: format!(
+                        "spec `{}` for `{}` could not be tested for coverage",
+                        edge.spec.render(),
+                        edge.to.display_name()
+                    ),
+                    package: Some(edge.from.clone()),
+                    path: Some(edge.from_manifest.clone()),
+                    governed_by: Some(ConfigKey::CASCADE_PRESERVE_NPM_RANGES),
+                    escalated_by: None,
+                });
                 continue;
             }
             if matches!(edge.spec, DepSpec::Opaque(_)) {

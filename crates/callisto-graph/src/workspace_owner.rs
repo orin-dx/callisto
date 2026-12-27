@@ -12,13 +12,7 @@ use crate::error::GraphError;
 use crate::locate::{declares_npm_workspace, declares_python_workspace};
 
 /// Files that mark a directory as the root of an npm-family project even though no workspace is declared in it.
-pub(crate) const NPM_LOCKFILES: [&str; 5] = [
-    "package-lock.json",
-    "pnpm-lock.yaml",
-    "yarn.lock",
-    "bun.lock",
-    "bun.lockb",
-];
+pub(crate) use callisto_manifests::npm::NPM_LOCKFILES;
 pub(crate) const PYPI_LOCKFILES: [&str; 4] = ["uv.lock", "poetry.lock", "pdm.lock", "Pipfile.lock"];
 
 /// The npm workspace directory, relative to `root`, that owns the package at `package_dir`.

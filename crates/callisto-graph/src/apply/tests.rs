@@ -1438,12 +1438,7 @@ fn apply_version_plan_cargo_bump_produces_byte_identical_output_to_direct_mutate
     let dir_b = tempfile::tempdir().expect("create tempdir");
     std::fs::write(dir_b.path().join("Cargo.toml"), fixture).unwrap();
     let decl = ManifestDecl::new(manifest_rel.clone(), ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir_b.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir_b.path());
     let mut handle = open(&decl, &ctx).unwrap();
     handle.write_version(&cargo_version("1.1.0")).unwrap();
     handle.persist(&permit).unwrap();
@@ -1490,12 +1485,7 @@ fn apply_version_plan_npm_bump_produces_byte_identical_output_to_direct_mutate_t
         ManifestFormat::PackageJson,
     )
     .unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir_b.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir_b.path());
     let mut handle = open(&decl, &ctx).unwrap();
     handle.write_version(&cargo_version("1.1.0")).unwrap();
     handle.persist(&permit).unwrap();
@@ -1517,12 +1507,7 @@ fn bumps_loop_write_version_error_leaves_manifest_untouched_and_skips_persist() 
 
     // Precondition: open and `current_version()` succeed, so a later failure is `write_version`'s own `as_table_mut()` step.
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: root,
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(root);
     let precondition_handle = open(&decl, &ctx).unwrap();
     assert_eq!(
         precondition_handle.current_version().unwrap().render(),

@@ -304,12 +304,7 @@ fn a_target_table_that_names_no_such_dependency_is_an_error_not_a_silent_skip() 
 
     let dir = repository(&[("Cargo.toml", &manifest("[dependencies]\nb = \"=1.0.0\"\n"))]);
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
     let mut cargo = CargoToml::open(&decl, &ctx).unwrap();
     let at = DepLocator::cargo(DepKind::Runtime, Some("cfg(unix)".to_string()));
     let result = cargo.update_dependency_spec("b", DepKind::Runtime, &at, DepSpec::CargoBare(Version::semver(1, 1, 0)));

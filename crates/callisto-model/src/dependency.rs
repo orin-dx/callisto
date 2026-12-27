@@ -96,26 +96,14 @@ impl WorkspaceSpec {
         let Some(range) = self.range() else {
             return Ok(Coverage::Covers);
         };
-        let Some(requirements) = range
-            .split("||")
-            .map(|arm| Self::parse_range_arm(arm.trim()))
-            .collect::<Option<Vec<_>>>()
-        else {
+        let Ok(requirement) = VersionReq::parse(range, Ecosystem::Npm) else {
             return Ok(Coverage::Unknown);
         };
-        for requirement in requirements {
-            if requirement.matches(version)? {
-                return Ok(Coverage::Covers);
-            }
+        if requirement.matches(version)? {
+            Ok(Coverage::Covers)
+        } else {
+            Ok(Coverage::DoesNotCover)
         }
-        Ok(Coverage::DoesNotCover)
-    }
-
-    fn parse_range_arm(range: &str) -> Option<VersionReq> {
-        if range.is_empty() {
-            return None;
-        }
-        VersionReq::parse(range, Ecosystem::Npm).ok()
     }
 
     pub fn with_range(&self, range: &str) -> Self {

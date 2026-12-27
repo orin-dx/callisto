@@ -17,12 +17,7 @@ fn open_dispatches_pyproject_toml_to_python_manifest() {
         role: ManifestRole::Canonical,
         format: ManifestFormat::PyprojectToml,
     };
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
 
     let manifest = open(&decl, &ctx).expect("open() should dispatch PyprojectToml to PyprojectToml::open");
     assert_eq!(manifest.ecosystem(), Ecosystem::Pypi);

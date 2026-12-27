@@ -24,12 +24,7 @@ fn cargo_persist_increments_persist_call_count_on_success() {
     fs::write(&manifest_path, content).unwrap();
 
     let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
     let mut manifest = open(&decl, &ctx).unwrap();
 
     callisto_manifests::reset_persist_call_count();
@@ -56,12 +51,7 @@ fn npm_persist_increments_persist_call_count_on_success() {
     fs::write(&manifest_path, content).unwrap();
 
     let decl = ManifestDecl::new("package.json", ManifestRole::Canonical, ManifestFormat::PackageJson).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
     let mut manifest = open(&decl, &ctx).unwrap();
 
     callisto_manifests::reset_persist_call_count();
@@ -83,12 +73,7 @@ fn python_persist_increments_persist_call_count_on_success() {
     fs::write(&manifest_path, content).unwrap();
 
     let decl = ManifestDecl::new("pyproject.toml", ManifestRole::Canonical, ManifestFormat::PyprojectToml).unwrap();
-    let ctx = OpenContext {
-        workspace_root: dir.path(),
-        cargo_workspace: None,
-        cargo_roots: Default::default(),
-        npm_workspace: false,
-    };
+    let ctx = OpenContext::bare(dir.path());
     let mut manifest = open(&decl, &ctx).unwrap();
 
     callisto_manifests::reset_persist_call_count();
