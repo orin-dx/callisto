@@ -11,7 +11,13 @@ runs:
       shell: bash
       run: | # zizmor: ignore[github-env] the PATH entry is a fixed child of the runner home, not attacker-controlled input.
         v=1.7.12
-        case "$RUNNER_OS" in Linux) t=linux_amd64 ;; macOS) t=darwin_arm64 ;; esac
+        case "$RUNNER_OS:$RUNNER_ARCH" in
+          Linux:X64) t=linux_amd64 ;;
+          Linux:ARM64) t=linux_arm64 ;;
+          macOS:X64) t=darwin_amd64 ;;
+          macOS:ARM64) t=darwin_arm64 ;;
+          *) echo "unsupported runner $RUNNER_OS/$RUNNER_ARCH" >&2; exit 1 ;;
+        esac
         base="https://github.com/rhysd/actionlint/releases/download/v$v"
         curl -fsSLO "$base/actionlint_${v}_$t.tar.gz"
         curl -fsSLO "$base/actionlint_${v}_checksums.txt"
