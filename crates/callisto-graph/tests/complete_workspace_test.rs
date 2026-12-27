@@ -213,12 +213,12 @@ fn a_manifest_that_disappears_after_discovery_is_an_error_for_every_ecosystem() 
         fs::create_dir_all(root.join(name)).unwrap();
         let locator = Fixed(vec![
             ProjectRoot {
-                id: PackageId::Bare("kept".to_string()),
+                id: PackageId::bare("kept").unwrap(),
                 path: PathBuf::from("kept"),
                 ecosystem: Ecosystem::Npm,
             },
             ProjectRoot {
-                id: PackageId::Bare(name.to_string()),
+                id: PackageId::bare(name).unwrap(),
                 path: PathBuf::from(name),
                 ecosystem,
             },
@@ -243,7 +243,7 @@ fn a_root_level_manifest_that_disappears_is_named_once_without_a_dot_prefix() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let locator = Fixed(vec![ProjectRoot {
-        id: PackageId::Bare("root-pkg".to_string()),
+        id: PackageId::bare("root-pkg").unwrap(),
         path: PathBuf::from("."),
         ecosystem: Ecosystem::Npm,
     }]);
@@ -266,12 +266,12 @@ fn an_unreadable_platform_package_candidate_is_an_error() {
     fs::create_dir_all(root.join("platform-linux")).unwrap();
     let locator = WithCandidates(
         vec![ProjectRoot {
-            id: PackageId::Bare("kept".to_string()),
+            id: PackageId::bare("kept").unwrap(),
             path: PathBuf::from("kept"),
             ecosystem: Ecosystem::Npm,
         }],
         vec![ProjectRoot {
-            id: PackageId::Bare("platform-linux".to_string()),
+            id: PackageId::bare("platform-linux").unwrap(),
             path: PathBuf::from("platform-linux"),
             ecosystem: Ecosystem::Npm,
         }],

@@ -2,7 +2,7 @@ use super::*;
 use callisto_model::PackageId;
 
 fn pkg_id(name: &str) -> PackageId {
-    PackageId::Bare(name.to_string())
+    PackageId::bare(name).unwrap()
 }
 
 fn input(name: &str, dir: &std::path::Path) -> MatrixPackageInput {

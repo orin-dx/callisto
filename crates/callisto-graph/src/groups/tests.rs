@@ -31,7 +31,7 @@ fn pre_mutation_checks_calls_napi_drift_for_napi_groups() {
     let root = tmp.path();
 
     let group_name = GroupName("my-lib".to_string());
-    let pkg_id = PackageId::Bare("my-lib".to_string());
+    let pkg_id = PackageId::bare("my-lib").unwrap();
 
     // One platform member with a known triple (darwin/arm64 → aarch64-apple-darwin).
     // We do NOT create a platform manifest on disk, so the only diagnostic emitted
@@ -95,8 +95,8 @@ fn pre_mutation_checks_calls_napi_drift_for_napi_groups() {
 /// A fixed group's alignment base is the highest on-disk member version, not a hardcoded `0.0.0`.
 #[test]
 fn fixed_group_target_base_is_highest_ondisk_not_zero() {
-    let pkg_core = PackageId::Bare("core".to_string());
-    let pkg_app = PackageId::Bare("app".to_string());
+    let pkg_core = PackageId::bare("core").unwrap();
+    let pkg_app = PackageId::bare("app").unwrap();
     let group = GroupName("g".to_string());
 
     let mut base = BTreeMap::new();
@@ -116,7 +116,7 @@ fn fixed_group_target_base_is_highest_ondisk_not_zero() {
 /// Fixed-group alignment must honor the base version's own grammar, not always bump as SemVer.
 #[test]
 fn fixed_group_target_honors_pep440_grammar() {
-    let pkg = PackageId::Bare("pya".to_string());
+    let pkg = PackageId::bare("pya").unwrap();
     let group = GroupName("g".to_string());
 
     let mut base = BTreeMap::new();
@@ -134,7 +134,7 @@ fn fixed_group_target_honors_pep440_grammar() {
 /// Fixed-group alignment must honor pre-release mode via `pre.json`'s `initialVersions`, not finalize to stable.
 #[test]
 fn fixed_group_target_honors_pre_mode() {
-    let pkg = PackageId::Bare("core".to_string());
+    let pkg = PackageId::bare("core").unwrap();
     let group = GroupName("g".to_string());
 
     let mut base = BTreeMap::new();
@@ -163,7 +163,7 @@ fn fixed_group_target_honors_pre_mode() {
 /// A lower severity than the live prerelease carries must not downgrade it.
 #[test]
 fn versioned_bump_in_pre_mode_never_lands_behind_the_live_version() {
-    let pkg = PackageId::Bare("core".to_string());
+    let pkg = PackageId::bare("core").unwrap();
     let mut initial_versions = indexmap::IndexMap::new();
     initial_versions.insert("core".to_string(), Version::semver(1, 0, 0));
     let pre = callisto_model::format::PreState::v2(

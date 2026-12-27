@@ -6,10 +6,7 @@ fn v1() -> Version {
 }
 
 fn pkg(name: &str) -> PackageId {
-    PackageId::Prefixed {
-        ecosystem: Ecosystem::Cargo,
-        name: name.to_string(),
-    }
+    PackageId::prefixed(Ecosystem::Cargo, name).unwrap()
 }
 
 fn make_report(changesets: Vec<Vec<&str>>, diagnostics: Vec<callisto_model::Diagnostic>) -> StatusReport {

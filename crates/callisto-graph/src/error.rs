@@ -87,7 +87,7 @@ pub enum GraphError {
         help("Check the package's name and ecosystem, or that its directory has a manifest callisto discovers.{hint}")
     )]
     UnknownPackage {
-        id: PackageId,
+        id: String,
         /// Empty, or a newline and `did you mean ...?` naming the closest workspace packages.
         hint: String,
         /// The workspace file that names it; `None` when a command-line selector did.
@@ -1018,14 +1018,14 @@ pub enum ReleasePreconditionRequirement {
 }
 
 /// Names compare without the ecosystem prefix, so a wrong ecosystem is caught too; a same-ecosystem match ranks first.
-fn did_you_mean(missing: &PackageId, known: impl IntoIterator<Item = PackageId>) -> String {
-    let wanted = missing.name().to_lowercase();
+fn did_you_mean(name: &str, ecosystem: Option<Ecosystem>, known: impl IntoIterator<Item = PackageId>) -> String {
+    let wanted = name.to_lowercase();
     let limit = (wanted.chars().count() / 3).max(1);
     let mut close: Vec<(usize, bool, String)> = known
         .into_iter()
         .filter_map(|candidate| {
             let distance = edit_distance(&wanted, &candidate.name().to_lowercase());
-            let other_ecosystem = missing.ecosystem().is_some() && missing.ecosystem() != candidate.ecosystem();
+            let other_ecosystem = ecosystem.is_some() && ecosystem != candidate.ecosystem();
             (distance <= limit).then(|| (distance, other_ecosystem, candidate.display_name()))
         })
         .collect();
@@ -1283,8 +1283,22 @@ impl GraphError {
 
     /// E102 for `id`, suggesting up to three of `known` whose names are a small edit away.
     pub fn unknown_package(id: PackageId, known: impl IntoIterator<Item = PackageId>) -> Self {
-        let hint = did_you_mean(&id, known);
-        Self::UnknownPackage { id, hint, path: None }
+        let hint = did_you_mean(id.name(), id.ecosystem(), known);
+        Self::UnknownPackage {
+            id: id.display_name(),
+            hint,
+            path: None,
+        }
+    }
+
+    /// E102 for a raw selector string that could not be parsed as a valid [`PackageId`].
+    pub fn unknown_package_selector(selector: &str, known: impl IntoIterator<Item = PackageId>) -> Self {
+        let hint = did_you_mean(selector, None, known);
+        Self::UnknownPackage {
+            id: selector.to_string(),
+            hint,
+            path: None,
+        }
     }
 
     /// The one filesystem path this error is about, when it carries it as a structured field.

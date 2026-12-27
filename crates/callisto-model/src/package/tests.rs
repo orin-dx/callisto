@@ -36,7 +36,7 @@ fn manifest_decl_new_rejects_platform_role_with_cargo_toml_format() {
 
 fn test_package(manifests: Vec<ManifestDecl>, publish_to: Vec<PublishTarget>) -> Package {
     Package {
-        id: PackageId::Bare("pkg".to_string()),
+        id: PackageId::bare("pkg").unwrap(),
         manifests,
         changelog: None,
         release_trigger: ReleaseTrigger::Changeset,

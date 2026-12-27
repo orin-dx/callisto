@@ -8,10 +8,7 @@ fn v1() -> Version {
 }
 
 fn pkg(name: &str) -> PackageId {
-    PackageId::Prefixed {
-        ecosystem: Ecosystem::Cargo,
-        name: name.to_string(),
-    }
+    PackageId::prefixed(Ecosystem::Cargo, name).unwrap()
 }
 
 fn status_pkg(name: &str, severity: Option<Severity>, changesets: Vec<&str>) -> StatusPackageRecord {
@@ -157,7 +154,7 @@ fn render_matrix_renders_diagnostics_for_unrecognised_triple() {
             code: DiagnosticCode::UnrecognisedPlatformTriple,
             severity: DiagnosticSeverity::Warning,
             message: "package `native-mod` declares unrecognised platform triple `sparc64-unknown-linux-gnu` in `napi.targets`".to_string(),
-            package: Some(PackageId::Bare("native-mod".to_string())),
+            package: Some(PackageId::bare("native-mod").unwrap()),
             path: None,
             escalated_by: None,
             governed_by: None,

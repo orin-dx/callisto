@@ -132,7 +132,7 @@ fn matrix_unknown_package_errors() {
     let err = matrix(&ws, &opts).unwrap_err();
     match err {
         callisto_graph::GraphError::UnknownPackage { id, .. } => {
-            assert_eq!(id.name(), "does-not-exist");
+            assert_eq!(id, "cargo/does-not-exist");
         }
         other => panic!("expected UnknownPackage, got {other:?}"),
     }
@@ -161,14 +161,8 @@ fn write_same_name_cross_ecosystem_fixture(root: &std::path::Path) {
 
 fn same_name_cross_ecosystem_ids() -> (PackageId, PackageId) {
     (
-        PackageId::Prefixed {
-            ecosystem: callisto_model::Ecosystem::Cargo,
-            name: "shared".to_string(),
-        },
-        PackageId::Prefixed {
-            ecosystem: callisto_model::Ecosystem::Npm,
-            name: "shared".to_string(),
-        },
+        PackageId::prefixed(callisto_model::Ecosystem::Cargo, "shared").unwrap(),
+        PackageId::prefixed(callisto_model::Ecosystem::Npm, "shared").unwrap(),
     )
 }
 

@@ -1397,10 +1397,7 @@ fn test_pre_major_inference_rule_for_another_ecosystem_does_not_shadow_the_packa
         )
         .unwrap();
 
-    let pkg_id = PackageId::Prefixed {
-        ecosystem: Ecosystem::Npm,
-        name: "pkg".to_string(),
-    };
+    let pkg_id = PackageId::prefixed(Ecosystem::Npm, "pkg").unwrap();
     let graph = SinglePackageGraph {
         pkg: make_pkg(pkg_id.clone()),
     };

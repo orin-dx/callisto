@@ -121,7 +121,7 @@ fn group_def(name: &str, kind: GroupKind, members: &[&str]) -> GroupDef {
         kind,
         members: members
             .iter()
-            .map(|m| GroupMember::Package(PackageId::Bare((*m).to_string())))
+            .map(|m| GroupMember::Package(PackageId::bare(*m).unwrap()))
             .collect(),
     }
 }
@@ -162,7 +162,7 @@ fn try_from_groups_rejects_a_package_claimed_by_two_fixed_groups() {
 
 fn platform_member(owner: &str, name: &str) -> GroupMember {
     GroupMember::PlatformManifest {
-        owner: PackageId::Bare(owner.to_string()),
+        owner: PackageId::bare(owner).unwrap(),
         role: ManifestRole::Canonical,
         path: PathBuf::from(format!("platform/{name}/package.json")),
         name: name.to_string(),

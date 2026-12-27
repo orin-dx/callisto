@@ -23,10 +23,7 @@ fn test_status_package_record_structure() {
 
 fn make_package(ecosystem: Ecosystem, name: &str) -> Package {
     Package {
-        id: PackageId::Prefixed {
-            ecosystem,
-            name: name.to_string(),
-        },
+        id: PackageId::prefixed(ecosystem, name).unwrap(),
         manifests: Vec::new(),
         changelog: None,
         release_trigger: ReleaseTrigger::Changeset,

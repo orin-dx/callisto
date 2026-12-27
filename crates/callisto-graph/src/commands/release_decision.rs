@@ -162,10 +162,7 @@ fn validate_selections<'s, R: callisto_model::CommandRunner, D: DependencyResolv
     }
     for selection in selections {
         let Some(package) = owners.get(selection) else {
-            let missing = callisto_model::PackageId::Prefixed {
-                ecosystem: selection.ecosystem(),
-                name: selection.name().to_string(),
-            };
+            let missing = callisto_model::PackageId::from(selection);
             return Err(GraphError::unknown_package(
                 missing,
                 workspace.graph.packages().map(Package::canonical_id),

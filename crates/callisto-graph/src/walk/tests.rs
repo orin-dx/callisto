@@ -261,8 +261,8 @@ fn optional_dependency_on_case_d_platform_package_resolves_via_native_index() {
     let runner = NoopRunner;
     let ws = crate::Workspace::load(root.to_path_buf(), &locator, &runner).expect("workspace load must succeed");
 
-    let owning_crate = callisto_model::PackageId::Bare("my-crate".to_string());
-    let consumer = callisto_model::PackageId::Bare("@myorg/consumer".to_string());
+    let owning_crate = callisto_model::PackageId::bare("my-crate").unwrap();
+    let consumer = callisto_model::PackageId::bare("@myorg/consumer").unwrap();
 
     let edge = ws.graph.edges().iter().find(|e| e.from == consumer).expect(
         "consumer's optionalDependencies edge onto the co-located platform package must \
@@ -441,13 +441,13 @@ fn build_leaves_abi_none_when_linux_name_has_no_recognized_suffix_via_npm_role()
 #[test]
 fn claiming_ecosystems_is_name_scoped_not_full_path_ecosystem_set() {
     let list = vec![
-        (Ecosystem::Cargo, PackageId::Bare("native-core".to_string())),
+        (Ecosystem::Cargo, PackageId::bare("native-core").unwrap()),
         (
             Ecosystem::Npm,
-            PackageId::Bare("@myorg/native-core-linux-x64-gnu".to_string()),
+            PackageId::bare("@myorg/native-core-linux-x64-gnu").unwrap(),
         ),
     ];
-    let primary_id = PackageId::Bare("native-core".to_string());
+    let primary_id = PackageId::bare("native-core").unwrap();
     let (claiming, native_keys) = compute_claiming_ecosystems_and_native_keys(&list, &primary_id);
     let mut expected = std::collections::BTreeSet::new();
     expected.insert(Ecosystem::Cargo);
@@ -478,7 +478,7 @@ fn primary_ecosystems_records_the_actual_primary_not_an_arbitrary_set_member() {
     let locator = crate::locate::IgnoreWalkLocator::new(root);
     let runner = NoopRunner;
     let ws = crate::Workspace::load(root.to_path_buf(), &locator, &runner).expect("dual-manifest workspace must load");
-    assert!(ws.graph.get(&PackageId::Bare("foo".to_string())).is_some());
+    assert!(ws.graph.get(&PackageId::bare("foo").unwrap()).is_some());
 }
 
 #[test]
@@ -495,7 +495,7 @@ fn same_ecosystem_collision_still_errors_unchanged() {
     };
     match err {
         GraphError::DuplicatePackage { id, paths } => {
-            assert_eq!(id, PackageId::Bare("dup".to_string()));
+            assert_eq!(id, PackageId::bare("dup").unwrap());
             assert_eq!(paths.len(), 2);
         }
         other => panic!("expected DuplicatePackage, got {other:?}"),
@@ -547,7 +547,7 @@ fn case_d_colliding_with_third_disjoint_ecosystem_still_errors() {
     };
     match err {
         GraphError::DuplicatePackage { id, paths } => {
-            assert_eq!(id, PackageId::Bare("hybrid".to_string()));
+            assert_eq!(id, PackageId::bare("hybrid").unwrap());
             assert_eq!(paths.len(), 2);
         }
         other => panic!("expected DuplicatePackage, got {other:?}"),
@@ -573,7 +573,7 @@ fn duplicate_on_non_primary_native_name_still_errors() {
     };
     match err {
         GraphError::DuplicatePackage { id, paths } => {
-            assert_eq!(id, PackageId::Bare("@x/core".to_string()));
+            assert_eq!(id, PackageId::bare("@x/core").unwrap());
             let paths: std::collections::BTreeSet<_> = paths.into_iter().collect();
             assert_eq!(
                 paths,
@@ -597,14 +597,8 @@ fn disjoint_cross_ecosystem_collision_promotes_instead_of_duplicate_package() {
     let ws = crate::Workspace::load(root.to_path_buf(), &locator, &runner)
         .expect("disjoint cross-ecosystem collision must promote, not DuplicatePackage");
 
-    let cargo_id = PackageId::Prefixed {
-        ecosystem: Ecosystem::Cargo,
-        name: "native-core".to_string(),
-    };
-    let npm_id = PackageId::Prefixed {
-        ecosystem: Ecosystem::Npm,
-        name: "native-core".to_string(),
-    };
+    let cargo_id = PackageId::prefixed(Ecosystem::Cargo, "native-core").unwrap();
+    let npm_id = PackageId::prefixed(Ecosystem::Npm, "native-core").unwrap();
     assert_eq!(ws.graph.packages().count(), 2);
     let cargo_pkg = ws.graph.get(&cargo_id).expect("Cargo-prefixed entry must exist");
     let npm_pkg = ws.graph.get(&npm_id).expect("Npm-prefixed entry must exist");
@@ -630,7 +624,7 @@ fn promotion_changes_the_display_id_but_not_the_key() {
     let before = crate::Workspace::load(root.to_path_buf(), &locator, &runner).expect("load");
     let unique = before
         .graph
-        .get(&PackageId::Bare("native-core".to_string()))
+        .get(&PackageId::bare("native-core").unwrap())
         .expect("bare id")
         .clone();
 
@@ -694,18 +688,12 @@ fn promoted_native_values_point_to_prefixed_ids() {
 
     assert_eq!(
         cargo_native,
-        &PackageId::Prefixed {
-            ecosystem: Ecosystem::Cargo,
-            name: "native-core".to_string(),
-        },
+        &PackageId::prefixed(Ecosystem::Cargo, "native-core").unwrap(),
         "index.native value must point to the promoted Cargo-prefixed ID"
     );
     assert_eq!(
         npm_native,
-        &PackageId::Prefixed {
-            ecosystem: Ecosystem::Npm,
-            name: "native-core".to_string(),
-        },
+        &PackageId::prefixed(Ecosystem::Npm, "native-core").unwrap(),
         "index.native value must point to the promoted Npm-prefixed ID"
     );
 }
@@ -740,10 +728,7 @@ fn promoted_platform_index_value_points_to_prefixed_owner_id() {
 
     assert_eq!(
         platform_entry.0,
-        PackageId::Prefixed {
-            ecosystem: Ecosystem::Cargo,
-            name: "native-core".to_string(),
-        },
+        PackageId::prefixed(Ecosystem::Cargo, "native-core").unwrap(),
         "index.platform's owner id must point to the promoted Cargo-prefixed id, \
              not the stale pre-promotion bare id"
     );
@@ -758,15 +743,12 @@ fn unpromoted_standalone_cargo_package_retains_bare_id() {
     let runner = NoopRunner;
     let ws =
         crate::Workspace::load(root.to_path_buf(), &locator, &runner).expect("standalone package load must succeed");
-    let bare_id = PackageId::Bare("single".to_string());
+    let bare_id = PackageId::bare("single").unwrap();
     assert!(
         ws.graph.get(&bare_id).is_some(),
         "unpromoted single-ecosystem package must register under Bare ID"
     );
-    let prefixed_id = PackageId::Prefixed {
-        ecosystem: Ecosystem::Cargo,
-        name: "single".to_string(),
-    };
+    let prefixed_id = PackageId::prefixed(Ecosystem::Cargo, "single").unwrap();
     assert!(
         ws.graph.get(&prefixed_id).is_none(),
         "unpromoted package must NOT register under Prefixed ID directly"
@@ -1015,7 +997,7 @@ fn case_d_single_path_multi_ecosystem_retains_bare_id_and_preserves_platform() {
     let runner = NoopRunner;
     let ws = crate::Workspace::load(root.to_path_buf(), &locator, &runner).expect("dual-manifest workspace must load");
 
-    let bare_id = PackageId::Bare("hybrid".to_string());
+    let bare_id = PackageId::bare("hybrid").unwrap();
     assert!(
         ws.graph.get(&bare_id).is_some(),
         "dual-manifest primary package must register under Bare ID"
@@ -1046,7 +1028,7 @@ fn tri_fixture_rejects_only_the_offending_member_and_path() {
     };
     match err {
         GraphError::DuplicatePackage { id, paths } => {
-            assert_eq!(id, PackageId::Bare("tri".to_string()));
+            assert_eq!(id, PackageId::bare("tri").unwrap());
             assert!(paths.contains(&PathBuf::from("aaa/tri")));
             assert!(paths.contains(&PathBuf::from("ccc/tri")));
             assert!(
@@ -1070,10 +1052,7 @@ fn third_path_joins_already_promoted_group() {
     let ws = crate::Workspace::load(root.to_path_buf(), &locator, &runner).expect("N=3 promotion must succeed");
     assert_eq!(ws.graph.packages().count(), 3);
     for eco in [Ecosystem::Cargo, Ecosystem::Npm, Ecosystem::Pypi] {
-        let id = PackageId::Prefixed {
-            ecosystem: eco,
-            name: "multi".to_string(),
-        };
+        let id = PackageId::prefixed(eco, "multi").unwrap();
         let pkg = ws.graph.get(&id).unwrap_or_else(|| panic!("{eco:?} entry must exist"));
         assert_eq!(
             pkg.manifests.len(),
@@ -1101,10 +1080,7 @@ fn third_path_joins_already_promoted_group_reverse_iteration_order() {
 fn assert_three_promoted_singletons(ws: &crate::Workspace<NoopRunner>, name: &str) {
     assert_eq!(ws.graph.packages().count(), 3);
     for eco in [Ecosystem::Cargo, Ecosystem::Npm, Ecosystem::Pypi] {
-        let id = PackageId::Prefixed {
-            ecosystem: eco,
-            name: name.to_string(),
-        };
+        let id = PackageId::prefixed(eco, name).unwrap();
         let pkg = ws.graph.get(&id).unwrap_or_else(|| panic!("{eco:?} entry must exist"));
         assert_eq!(
             pkg.manifests.len(),
@@ -1125,17 +1101,11 @@ fn maturin_pyo3_layout_promotes_cargo_and_pypi_siblings() {
     let ws = crate::Workspace::load(root.to_path_buf(), &locator, &runner).expect("Cargo/Pypi promotion must succeed");
     let cargo_pkg = ws
         .graph
-        .get(&PackageId::Prefixed {
-            ecosystem: Ecosystem::Cargo,
-            name: "mylib".to_string(),
-        })
+        .get(&PackageId::prefixed(Ecosystem::Cargo, "mylib").unwrap())
         .expect("Cargo entry must exist");
     let pypi_pkg = ws
         .graph
-        .get(&PackageId::Prefixed {
-            ecosystem: Ecosystem::Pypi,
-            name: "mylib".to_string(),
-        })
+        .get(&PackageId::prefixed(Ecosystem::Pypi, "mylib").unwrap())
         .expect("Pypi entry must exist");
     assert_eq!(cargo_pkg.manifests.len(), 1);
     assert_eq!(cargo_pkg.manifests[0].path, PathBuf::from("bindings/rust/Cargo.toml"));
@@ -1162,7 +1132,7 @@ fn case_d_package_with_no_collision_stays_bare() {
     assert_eq!(ws.graph.packages().count(), 1);
     let pkg = ws
         .graph
-        .get(&PackageId::Bare("foo".to_string()))
+        .get(&PackageId::bare("foo").unwrap())
         .expect("single Bare(foo) entry must exist, unpromoted");
     assert_eq!(
         pkg.manifests.len(),
@@ -1186,7 +1156,7 @@ fn npm_consumer_depending_on_cargo_only_name_gets_no_edge_and_diagnostic() {
     let runner = NoopRunner;
     let ws = crate::Workspace::load(root.to_path_buf(), &locator, &runner)
         .expect("load must succeed even with an unresolved dependency name");
-    let cargo_foo = PackageId::Bare("foo".to_string());
+    let cargo_foo = PackageId::bare("foo").unwrap();
     assert!(
         !ws.graph.edges().iter().any(|e| e.to == cargo_foo),
         "no DepEdge must be created to the Cargo foo id from an npm consumer's same-name miss"
@@ -1218,7 +1188,7 @@ fn npm_consumer_depending_on_serde_with_cargo_serde_present_gets_no_edge_and_dia
     let locator = crate::locate::IgnoreWalkLocator::new(root);
     let runner = NoopRunner;
     let ws = crate::Workspace::load(root.to_path_buf(), &locator, &runner).expect("load must succeed");
-    let cargo_serde = PackageId::Bare("serde".to_string());
+    let cargo_serde = PackageId::bare("serde").unwrap();
     assert!(!ws.graph.edges().iter().any(|e| e.to == cargo_serde));
     let diag = ws
         .graph
@@ -1278,17 +1248,11 @@ fn prefixed_package_rules_still_apply_correctly_to_promoted_siblings() {
         .expect("prefixed rules must not trigger the ambiguity check");
     let cargo_pkg = ws
         .graph
-        .get(&PackageId::Prefixed {
-            ecosystem: Ecosystem::Cargo,
-            name: "native-core".to_string(),
-        })
+        .get(&PackageId::prefixed(Ecosystem::Cargo, "native-core").unwrap())
         .unwrap();
     let npm_pkg = ws
         .graph
-        .get(&PackageId::Prefixed {
-            ecosystem: Ecosystem::Npm,
-            name: "native-core".to_string(),
-        })
+        .get(&PackageId::prefixed(Ecosystem::Npm, "native-core").unwrap())
         .unwrap();
     assert_eq!(cargo_pkg.release_trigger, ReleaseTrigger::Changeset);
     assert_eq!(npm_pkg.release_trigger, ReleaseTrigger::Auto);
@@ -1319,10 +1283,7 @@ fn promoted_platform_index_value_follows_the_later_path_too() {
         .expect("platform entry must exist");
     assert_eq!(
         platform_entry.0,
-        PackageId::Prefixed {
-            ecosystem: Ecosystem::Cargo,
-            name: "native-core".to_string(),
-        }
+        PackageId::prefixed(Ecosystem::Cargo, "native-core").unwrap()
     );
     assert_eq!(
         platform_entry.1,
@@ -1452,7 +1413,7 @@ fn an_inherited_cargo_dependency_missing_from_the_workspace_table_still_makes_an
 
 fn npm_package_at(dir: &str) -> callisto_model::Package {
     callisto_model::Package {
-        id: PackageId::Bare(dir.rsplit('/').next().unwrap().to_string()),
+        id: PackageId::bare(dir.rsplit('/').next().unwrap()).unwrap(),
         manifests: vec![ManifestDecl::new(
             format!("{dir}/package.json"),
             ManifestRole::Canonical,
@@ -1479,7 +1440,7 @@ fn a_relative_workspace_path_names_the_package_there_or_nothing() {
             .lookup(packages.iter(), Path::new("packages/a/package.json"), relative)
             .unwrap()
     };
-    assert_eq!(find("../b"), Some(PackageId::Bare("b".to_string())));
+    assert_eq!(find("../b"), Some(PackageId::bare("b").unwrap()));
     assert_eq!(find("../missing"), None, "absent is not an error");
     assert_eq!(find("../../.."), None, "a path that leaves the workspace names nothing");
 }
