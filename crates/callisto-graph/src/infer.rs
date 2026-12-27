@@ -109,11 +109,8 @@ impl SeverityInference for CommitInference {
             }
             out
         } else {
-            let bounds: Vec<(Option<&str>, Vec<usize>)> = by_bound
-                .into_iter()
-                .map(|(since, members)| (since.map(CommitSha::as_str), members))
-                .collect();
-            let refs: Vec<Option<&str>> = bounds.iter().map(|(since, _)| *since).collect();
+            let bounds: Vec<(Option<&CommitSha>, Vec<usize>)> = by_bound.into_iter().collect();
+            let refs: Vec<Option<&CommitSha>> = bounds.iter().map(|(since, _)| *since).collect();
             let raw_batches = git.commits_since_many(&refs, &union)?;
             let mut parsed_cache: std::collections::HashMap<CommitSha, ParsedCommit> = std::collections::HashMap::new();
             bounds

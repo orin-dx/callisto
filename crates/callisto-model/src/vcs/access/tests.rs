@@ -1255,13 +1255,34 @@ fn paths_differing_between_batch_and_commits_since_many_match_individual_queries
     }
 
     let many = git
-        .commits_since_many(&[Some(older.as_str()), Some(parent.as_str()), None], &[])
+        .commits_since_many(&[Some(&older), Some(&parent), Some(&head), Some(&older), None], &[])
         .unwrap();
-    for (since, batched) in [Some(older.as_str()), Some(parent.as_str()), None]
-        .into_iter()
-        .zip(many)
+    for (since, batched) in [
+        Some(older.as_str()),
+        Some(parent.as_str()),
+        Some(head.as_str()),
+        Some(older.as_str()),
+        None,
+    ]
+    .into_iter()
+    .zip(many)
     {
         let single = git.commits_since(since, &[]).unwrap();
         assert_eq!(batched, single, "since={since:?}");
     }
+
+    // Annotated tag object SHA peels cleanly to its target commit.
+    assert!(RealGit
+        .run("git", &["tag", "-a", "-m", "v1", "v1", parent.as_str()], &root)
+        .unwrap()
+        .success());
+    let tag_sha = CommitSha::parse(
+        RealGit
+            .run("git", &["rev-parse", "v1"], &root)
+            .unwrap()
+            .stdout_trimmed(),
+    )
+    .unwrap();
+    let peeled = git.commits_since_many(&[Some(&tag_sha)], &[]).unwrap();
+    assert_eq!(peeled[0], git.commits_since(Some(parent.as_str()), &[]).unwrap());
 }

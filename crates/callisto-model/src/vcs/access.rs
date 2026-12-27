@@ -1106,13 +1106,14 @@ impl GitAccess<'_> {
     }
 
     /// Lists non-merge commits reachable from `HEAD` for multiple `since_refs` in two Git processes (`rev-list --parents`
-    /// plus one bounded `git log`), returning results aligned with `since_refs`.
+    /// plus one bounded `git log`), returning results aligned with `since_refs`. Uses a dense topological bitset pass so
+    /// memory and CPU stay bounded even with hundreds of distinct tag commits across deep histories.
     pub fn commits_since_many(
         &self,
-        since_refs: &[Option<&str>],
+        since_refs: &[Option<&CommitSha>],
         pathspecs: &[PathBuf],
     ) -> Result<Vec<Vec<GitCommit>>, VcsError> {
-        use std::collections::{HashMap, HashSet, VecDeque};
+        use std::collections::HashMap;
 
         if since_refs.is_empty() {
             return Ok(Vec::new());
@@ -1120,33 +1121,33 @@ impl GitAccess<'_> {
         let Some(head) = self.resolve_commit("HEAD")? else {
             return Ok(vec![Vec::new(); since_refs.len()]);
         };
-        let unique_refs: Vec<&str> = {
-            let mut seen = HashSet::new();
-            since_refs
-                .iter()
-                .flatten()
-                .copied()
-                .filter(|r| seen.insert(*r))
-                .collect()
-        };
+        let mut unique_refs: Vec<&CommitSha> = Vec::new();
+        let mut ref_index: HashMap<&str, usize> = HashMap::new();
+        for sha in since_refs.iter().flatten().copied() {
+            if !ref_index.contains_key(sha.as_str()) {
+                let idx = unique_refs.len();
+                ref_index.insert(sha.as_str(), idx);
+                unique_refs.push(sha);
+            }
+        }
         let mut rev_stdin = String::from(head.as_str());
         rev_stdin.push('\n');
-        for r in &unique_refs {
-            rev_stdin.push_str(r);
+        for sha in &unique_refs {
+            rev_stdin.push_str(sha.as_str());
             rev_stdin.push('\n');
         }
         let rev_out = match GitStdout::of(self.runner.run_with_stdin(
             "git",
-            &["rev-list", "--parents", "--stdin"],
+            &["rev-list", "--parents", "--topo-order", "--stdin"],
             &self.root,
             rev_stdin.as_bytes(),
         )?) {
             Ok(out) => out,
             Err(output) => {
-                for r in &unique_refs {
-                    if self.resolve_commit(r)?.is_none() {
+                for sha in &unique_refs {
+                    if self.resolve_commit(sha.as_str())?.is_none() {
                         return Err(VcsError::RefNotFound {
-                            ref_name: (*r).to_string(),
+                            ref_name: sha.as_str().to_string(),
                         });
                     }
                 }
@@ -1158,81 +1159,88 @@ impl GitAccess<'_> {
             }
         };
 
-        let mut parents: HashMap<&str, Vec<&str>> = HashMap::new();
+        // `--topo-order` emits every child strictly before all of its parents, so one forward pass propagates all
+        // reachability bitsets without per-ref HashSet allocations.
+        let mut nodes: Vec<(&str, Vec<&str>)> = Vec::new();
+        let mut sha_to_idx: HashMap<&str, usize> = HashMap::new();
         for line in rev_out.lines() {
             let mut parts = line.split_whitespace();
             if let Some(sha) = parts.next() {
-                parents.insert(sha, parts.collect());
+                let idx = nodes.len();
+                sha_to_idx.insert(sha, idx);
+                nodes.push((sha, parts.collect()));
             }
         }
 
-        fn collect_ancestors<'a>(
-            start: &str,
-            parents: &HashMap<&'a str, Vec<&'a str>>,
-            filter: Option<&HashSet<&'a str>>,
-        ) -> HashSet<&'a str> {
-            let mut visited = HashSet::new();
-            let mut queue = VecDeque::new();
-            if let Some((&canonical, _)) = parents.get_key_value(start)
-                && visited.insert(canonical)
-            {
-                queue.push_back(canonical);
-            }
-            while let Some(node) = queue.pop_front() {
-                if let Some(ps) = parents.get(node) {
-                    for &p in ps {
-                        if visited.insert(p) {
-                            queue.push_back(p);
-                        }
+        let k_count = unique_refs.len();
+        let words = (1 + k_count).div_ceil(64);
+        let mut masks = vec![0u64; nodes.len() * words];
+        let set_bit = |masks: &mut [u64], node: usize, bit: usize| {
+            masks[node * words + (bit / 64)] |= 1u64 << (bit % 64);
+        };
+        let has_bit = |masks: &[u64], node: usize, bit: usize| -> bool {
+            (masks[node * words + (bit / 64)] & (1u64 << (bit % 64))) != 0
+        };
+
+        if let Some(&head_idx) = sha_to_idx.get(head.as_str()) {
+            set_bit(&mut masks, head_idx, 0);
+        }
+        for (k, sha) in unique_refs.iter().enumerate() {
+            let target_idx = match sha_to_idx.get(sha.as_str()).copied() {
+                Some(idx) => Some(idx),
+                // An annotated tag object SHA peels to its commit in `rev-list` output.
+                None => self
+                    .resolve_commit(sha.as_str())?
+                    .and_then(|peeled| sha_to_idx.get(peeled.as_str()).copied()),
+            };
+            let Some(idx) = target_idx else {
+                return Err(VcsError::RefNotFound {
+                    ref_name: sha.as_str().to_string(),
+                });
+            };
+            set_bit(&mut masks, idx, 1 + k);
+        }
+
+        for (idx, (_, parent_shas)) in nodes.iter().enumerate() {
+            let src = idx * words;
+            for &parent_sha in parent_shas {
+                if let Some(&parent_idx) = sha_to_idx.get(parent_sha) {
+                    let dst = parent_idx * words;
+                    for w in 0..words {
+                        masks[dst + w] |= masks[src + w];
                     }
                 }
             }
-            match filter {
-                Some(keep) => visited.into_iter().filter(|n| keep.contains(n)).collect(),
-                None => visited,
-            }
-        }
-
-        let head_reachable = collect_ancestors(head.as_str(), &parents, None);
-        let mut excluded_by_ref: HashMap<&str, HashSet<&str>> = HashMap::with_capacity(unique_refs.len());
-        let mut excluded_counts: HashMap<&str, usize> = HashMap::new();
-        for &r in &unique_refs {
-            let excluded = collect_ancestors(r, &parents, Some(&head_reachable));
-            for &sha in &excluded {
-                *excluded_counts.entry(sha).or_insert(0) += 1;
-            }
-            excluded_by_ref.insert(r, excluded);
         }
 
         let has_full_history = since_refs.iter().any(Option::is_none);
-        let common_excluded: HashSet<&str> = if has_full_history || unique_refs.is_empty() {
-            HashSet::new()
-        } else {
-            let total = unique_refs.len();
-            excluded_counts
-                .into_iter()
-                .filter_map(|(sha, count)| (count == total).then_some(sha))
-                .collect()
+        let mut all_refs_mask = vec![0u64; words];
+        for bit in 0..=k_count {
+            all_refs_mask[bit / 64] |= 1u64 << (bit % 64);
+        }
+        let is_common_excluded = |node: usize| -> bool {
+            !has_full_history
+                && k_count > 0
+                && (0..words).all(|w| (masks[node * words + w] & all_refs_mask[w]) == all_refs_mask[w])
         };
 
-        let needed: HashSet<&str> = head_reachable
-            .iter()
-            .copied()
-            .filter(|sha| !common_excluded.contains(sha))
-            .collect();
-        if needed.is_empty() {
-            return Ok(vec![Vec::new(); since_refs.len()]);
-        }
-
+        let mut any_needed = false;
         let mut stops = std::collections::BTreeSet::new();
-        for &sha in &needed {
-            if let Some(ps) = parents.get(sha) {
-                for &p in ps {
-                    if common_excluded.contains(p) {
-                        stops.insert(p);
-                    }
+        for (idx, (_, parent_shas)) in nodes.iter().enumerate() {
+            if !has_bit(&masks, idx, 0) || is_common_excluded(idx) {
+                continue;
+            }
+            any_needed = true;
+            for &parent_sha in parent_shas {
+                if let Some(&parent_idx) = sha_to_idx.get(parent_sha)
+                    && is_common_excluded(parent_idx)
+                {
+                    stops.insert(parent_sha);
                 }
             }
+        }
+        if !any_needed {
+            return Ok(vec![Vec::new(); since_refs.len()]);
         }
 
         let mut log_stdin = String::from(head.as_str());
@@ -1289,12 +1297,16 @@ impl GitAccess<'_> {
         for since_ref in since_refs {
             match since_ref {
                 None => results.push(all_commits.clone()),
-                Some(r) => {
-                    let excluded = &excluded_by_ref[r];
+                Some(sha) => {
+                    let bit = 1 + ref_index[sha.as_str()];
                     results.push(
                         all_commits
                             .iter()
-                            .filter(|commit| !excluded.contains(commit.sha.as_str()))
+                            .filter(|commit| {
+                                sha_to_idx
+                                    .get(commit.sha.as_str())
+                                    .is_none_or(|&idx| !has_bit(&masks, idx, bit))
+                            })
                             .cloned()
                             .collect(),
                     );
