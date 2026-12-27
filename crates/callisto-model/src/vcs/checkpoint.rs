@@ -1,7 +1,7 @@
 //! A checkpoint records a local command's inputs before its first write, so an interrupted run can be resumed from
 //! them or undone ([ADR 13](../../../../docs/adr/0013-interrupted-version-runs-resume-from-a-checkpoint-ref.md)).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
@@ -154,6 +154,18 @@ impl GitAccess<'_> {
             .map(|listed| listed.fields().next().is_some())
     }
 
+    /// The subset of `paths` (relative to this root) that have an entry in the index, in one `git ls-files` process.
+    pub fn staged_paths_in(&self, paths: &[PathBuf]) -> Result<std::collections::BTreeSet<PathBuf>, VcsError> {
+        if paths.is_empty() {
+            return Ok(std::collections::BTreeSet::new());
+        }
+        let rendered: Vec<Pathspec> = paths.iter().map(|path| Pathspec::literal(path)).collect();
+        let mut args = vec!["ls-files", "-z", "--"];
+        args.extend(rendered.iter().map(Pathspec::as_str));
+        let listed = self.git_stdout(&args)?;
+        Ok(listed.fields().map(PathBuf::from).collect())
+    }
+
     /// The object id of `path` (relative to this root) in `rev`'s tree, or `None` when it is absent there.
     pub fn blob_hash_at(&self, rev: &str, path: &Path) -> Result<Option<String>, VcsError> {
         if !self.path_exists_at(rev, path)? {
@@ -178,6 +190,69 @@ impl GitAccess<'_> {
                 .line()
                 .to_owned(),
         ))
+    }
+
+    /// Batched [`Self::file_hash`] over `paths` in one `git hash-object --stdin-paths` process for normal paths,
+    /// returning `None` for missing or non-regular paths.
+    pub fn file_hashes(
+        &self,
+        paths: &[PathBuf],
+    ) -> Result<std::collections::BTreeMap<PathBuf, Option<String>>, VcsError> {
+        if paths.is_empty() {
+            return Ok(std::collections::BTreeMap::new());
+        }
+        // `git hash-object --stdin-paths` resolves relative paths from the repository toplevel, not cwd.
+        let prefix = self.root_prefix()?;
+        let mut results = std::collections::BTreeMap::new();
+        let mut batchable: Vec<(&PathBuf, String)> = Vec::new();
+        for path in paths {
+            let full = self.root().join(path);
+            if !full.is_file() {
+                results.insert(path.clone(), None);
+                continue;
+            }
+            let repo_rel = if prefix.as_os_str().is_empty() {
+                path.to_string_lossy().into_owned()
+            } else {
+                prefix.join(path).to_string_lossy().into_owned()
+            };
+            if super::access::is_stdin_path_safe(&repo_rel) {
+                batchable.push((path, repo_rel));
+            } else {
+                results.insert(path.clone(), self.file_hash(path)?);
+            }
+        }
+        if batchable.is_empty() {
+            return Ok(results);
+        }
+        let mut stdin = String::new();
+        for (_, text) in &batchable {
+            stdin.push_str(text);
+            stdin.push('\n');
+        }
+        let output =
+            self.runner()
+                .run_with_stdin("git", &["hash-object", "--stdin-paths"], self.root(), stdin.as_bytes())?;
+        if !output.success() {
+            return Err(git_failed(
+                &["hash-object", "--stdin-paths"],
+                self.root(),
+                &output.stderr,
+            ));
+        }
+        let shas: Vec<&str> = output.stdout.lines().collect();
+        if shas.len() != batchable.len() {
+            return Err(VcsError::Git(format!(
+                "`git hash-object --stdin-paths` returned {} hashes for {} paths in `{}`",
+                shas.len(),
+                batchable.len(),
+                self.root().display()
+            )));
+        }
+        for ((path, _), sha) in batchable.into_iter().zip(shas) {
+            results.insert(path.clone(), Some(sha.trim().to_owned()));
+        }
+        Ok(results)
     }
 
     /// Checks the checkpoint at `name` out at `dir` (which must not exist) with `HEAD` on the commit the run started

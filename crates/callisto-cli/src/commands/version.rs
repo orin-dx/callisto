@@ -181,9 +181,16 @@ pub fn handle(args: VersionArgs, global: &GlobalArgs) -> Result<ExitCode, CliErr
     let applying = !has_errors && permit.is_some();
     // A plan that writes nothing has nothing to resume or discard.
     let writes = !callisto_graph::apply::written_paths(&plan).is_empty();
+    let mut validated = None;
     if let (true, true, None, Some(facts), Some(permit)) = (applying, writes, &checkpoint, &facts, permit.as_ref()) {
         // A run that cannot start must leave no checkpoint behind, or the fix its error asks for is never honoured.
-        callisto_graph::apply::validate_plan(&ws.root, &plan, &apply_opts, permit, &runner)?;
+        validated = Some(callisto_graph::apply::validate_plan(
+            &ws.root,
+            &plan,
+            &apply_opts,
+            permit,
+            &runner,
+        )?);
         git.create_checkpoint(VERSION_CHECKPOINT, facts, &date)
             .map_err(GraphError::from)?;
     }
@@ -191,9 +198,12 @@ pub fn handle(args: VersionArgs, global: &GlobalArgs) -> Result<ExitCode, CliErr
     let outcome = if has_errors {
         ApplyOutcome::default()
     } else {
-        match permit.as_ref() {
-            Some(permit) => apply_version_plan(&ws.root, &plan, &runner, &apply_opts, permit)?,
-            None => ApplyOutcome::default(),
+        match (permit.as_ref(), validated) {
+            (Some(permit), Some(validated)) => {
+                callisto_graph::apply::apply_validated_plan(&ws.root, &plan, &runner, &apply_opts, permit, validated)?
+            }
+            (Some(permit), None) => apply_version_plan(&ws.root, &plan, &runner, &apply_opts, permit)?,
+            (None, _) => ApplyOutcome::default(),
         }
     };
 

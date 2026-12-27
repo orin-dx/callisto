@@ -2440,10 +2440,10 @@ fn active_inference_needing_full_history_fails_in_a_shallow_clone() {
     assert_eq!(inference.calls.load(Ordering::SeqCst), 0);
 }
 
-/// Auto packages sharing a lower bound share one history walk, and each still counts only the commits under its own
-/// directory: two untagged packages and a tagged one cost two `git log` walks, not three.
+/// Auto packages across distinct lower bounds share one batched `git log` walk, and each still counts only the commits
+/// under its own directory: two untagged packages and a tagged one cost one `git log` walk, not two or three.
 #[test]
-fn test_aggregate_walks_history_once_per_lower_bound() {
+fn test_aggregate_walks_history_once_across_lower_bounds() {
     struct CountingWalks(AtomicUsize);
     impl CommandRunner for CountingWalks {
         fn run(&self, program: &str, args: &[&str], cwd: &Path) -> Result<CommandOutput, CommandError> {
@@ -2460,6 +2460,9 @@ fn test_aggregate_walks_history_once_per_lower_bound() {
             cwd: &Path,
             stdin: &[u8],
         ) -> Result<CommandOutput, CommandError> {
+            if args.first() == Some(&"log") {
+                self.0.fetch_add(1, Ordering::SeqCst);
+            }
             RealGitRunner.run_with_stdin(program, args, cwd, stdin)
         }
     }
@@ -2522,7 +2525,11 @@ fn test_aggregate_walks_history_once_per_lower_bound() {
     )
     .unwrap();
 
-    assert_eq!(runner.0.load(Ordering::SeqCst), 2, "one walk per distinct lower bound");
+    assert_eq!(
+        runner.0.load(Ordering::SeqCst),
+        1,
+        "one batched git log walk across all lower bounds"
+    );
     let subjects = |name: &str| -> Vec<String> {
         agg.inference_commits[&PackageId::parse(name).unwrap()]
             .iter()

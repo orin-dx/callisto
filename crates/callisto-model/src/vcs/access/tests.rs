@@ -878,8 +878,9 @@ fn staged_changes_since_reads_worktree_bytes_and_marks_deletions() {
             ["diff", "--cached", "--raw", "-z", "--no-renames", "--no-abbrev", sha] if sha == &"0".repeat(40) => {
                 Ok(ok(raw.clone()))
             }
-            ["hash-object", "--no-filters", "--", "VERSION"] => Ok(ok(format!("{}\n", "1".repeat(40)))),
-            ["hash-object", "--no-filters", "--", "pkg/binary.bin"] => Ok(ok(format!("{}\n", "2".repeat(40)))),
+            ["hash-object", "--no-filters", "--stdin-paths"] => {
+                Ok(ok(format!("{}\n{}\n", "1".repeat(40), "2".repeat(40))))
+            }
             other => panic!("unexpected command: {other:?}"),
         }),
     };
@@ -925,7 +926,7 @@ fn staged_changes_since_rejects_a_worktree_blob_mismatch() {
                 Ok(ok(raw.clone()))
             }
             // A different sha than the `--raw` entry claims: the worktree read does not match the staged content.
-            ["hash-object", "--no-filters", "--", "VERSION"] => Ok(ok(format!("{}\n", "9".repeat(40)))),
+            ["hash-object", "--no-filters", "--stdin-paths"] => Ok(ok(format!("{}\n", "9".repeat(40)))),
             other => panic!("unexpected command: {other:?}"),
         }),
     };
@@ -1184,4 +1185,101 @@ fn read_index_tree_entry_names_and_staged_paths_work_against_real_git() {
         git.staged_paths_differing_from("HEAD", &[]).unwrap(),
         vec![PathBuf::from("a.txt")]
     );
+}
+
+#[test]
+fn staged_changes_since_verifies_multiple_files_in_one_hash_object_call() {
+    let (_dir, root) = merge_history();
+    let head = GitAccess::new(&root, &RealGit).resolve_commit("HEAD").unwrap().unwrap();
+    for i in 0..5 {
+        let name = format!("f{i}.txt");
+        std::fs::write(root.join(&name), format!("content {i}\n")).unwrap();
+        GitAccess::new(&root, &RealGit)
+            .stage_paths(&[Path::new(&name)], &permit())
+            .unwrap();
+    }
+
+    struct CountingRealGit(Mutex<Vec<Vec<String>>>);
+    impl CommandRunner for CountingRealGit {
+        fn run(&self, program: &str, args: &[&str], cwd: &Path) -> Result<CommandOutput, CommandError> {
+            self.0
+                .lock()
+                .unwrap()
+                .push(args.iter().map(|s| (*s).to_owned()).collect());
+            RealGit.run(program, args, cwd)
+        }
+        fn run_with_stdin(
+            &self,
+            program: &str,
+            args: &[&str],
+            cwd: &Path,
+            stdin: &[u8],
+        ) -> Result<CommandOutput, CommandError> {
+            self.0
+                .lock()
+                .unwrap()
+                .push(args.iter().map(|s| (*s).to_owned()).collect());
+            RealGit.run_with_stdin(program, args, cwd, stdin)
+        }
+    }
+
+    let runner = CountingRealGit(Mutex::new(Vec::new()));
+    let git = GitAccess::new(&root, &runner);
+    let changes = git.staged_changes_since(&head).unwrap();
+    assert_eq!(changes.len(), 5);
+    let hash_object_calls = runner
+        .0
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|args| args.first().map(String::as_str) == Some("hash-object"))
+        .count();
+    assert_eq!(hash_object_calls, 1, "expected 1 batched hash-object call");
+}
+
+#[test]
+fn paths_differing_between_batch_and_commits_since_many_match_individual_queries() {
+    let (_dir, root) = merge_history();
+    let git = GitAccess::new(&root, &RealGit);
+    let head = git.resolve_commit("HEAD").unwrap().unwrap();
+    let parent = git.resolve_commit("HEAD~1").unwrap().unwrap();
+    let older = git.resolve_commit("HEAD~2").unwrap().unwrap();
+
+    let batch = git
+        .paths_differing_between_batch(&[older.as_str(), parent.as_str(), head.as_str()], head.as_str())
+        .unwrap();
+    for base in [&older, &parent, &head] {
+        let single = git.paths_differing_from(base.as_str(), &[]).unwrap();
+        let batched = batch.get(base.as_str()).cloned().unwrap_or_default();
+        assert_eq!(batched, single, "base={}", base.as_str());
+    }
+
+    let many = git
+        .commits_since_many(&[Some(&older), Some(&parent), Some(&head), Some(&older), None], &[])
+        .unwrap();
+    for (since, batched) in [
+        Some(older.as_str()),
+        Some(parent.as_str()),
+        Some(head.as_str()),
+        Some(older.as_str()),
+        None,
+    ]
+    .into_iter()
+    .zip(many)
+    {
+        let single = git.commits_since(since, &[]).unwrap();
+        assert_eq!(batched, single, "since={since:?}");
+    }
+
+    // Annotated tag object SHA peels cleanly to its target commit.
+    real_git(&root, &["tag", "-a", "-m", "v1", "v1", parent.as_str()]);
+    let tag_sha = CommitSha::parse(
+        RealGit
+            .run("git", &["rev-parse", "v1"], &root)
+            .unwrap()
+            .stdout_trimmed(),
+    )
+    .unwrap();
+    let peeled = git.commits_since_many(&[Some(&tag_sha)], &[]).unwrap();
+    assert_eq!(peeled[0], git.commits_since(Some(parent.as_str()), &[]).unwrap());
 }

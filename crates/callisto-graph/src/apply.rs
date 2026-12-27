@@ -125,6 +125,13 @@ fn path_exists(root: &Path, path: &Path) -> Result<bool, GraphError> {
     })
 }
 
+/// Proof that [`validate_plan`] passed, carrying the resolved Cargo workspaces and lockfile directories so
+/// [`apply_validated_plan`] skips a second preflight pass.
+pub struct ValidatedApply {
+    cargo_workspaces: BTreeSet<PathBuf>,
+    lockfile_dirs: LockfileDirs,
+}
+
 /// Writes `plan` to disk and stages the touched paths in git.
 ///
 /// Every side effect here is unconditional -- whether to apply at all is
@@ -147,20 +154,28 @@ pub fn apply_version_plan<R: CommandRunner>(
     opts: &ApplyOptions,
     permit: &ApplyPermit,
 ) -> Result<ApplyOutcome, GraphError> {
+    let validated = validate_plan(root, plan, opts, permit, runner)?;
+    apply_validated_plan(root, plan, runner, opts, permit, validated)
+}
+
+/// Applies `plan` using the proof and workspace resolution already produced by [`validate_plan`].
+pub fn apply_validated_plan<R: CommandRunner>(
+    root: &Path,
+    plan: &VersionPlan,
+    runner: &R,
+    opts: &ApplyOptions,
+    permit: &ApplyPermit,
+    validated: ValidatedApply,
+) -> Result<ApplyOutcome, GraphError> {
     let mut outcome = ApplyOutcome::default();
     let mut modified_paths = Vec::new();
     let mut deferred_deletions = Vec::new();
 
     let ctx = OpenContext::for_workspace_root(root)?;
-    preflight::check(root, plan, opts, permit, runner)?;
-    let active_ecosystems = active_ecosystems(plan);
-    // Resolved before the first write, so a workspace that cannot be found stops the run with nothing changed.
-    let cargo_workspaces = if active_ecosystems.contains(&Ecosystem::Cargo) {
-        touched_cargo_workspaces(root, plan)?
-    } else {
-        BTreeSet::new()
-    };
-    let lockfile_dirs = lockfile_dirs(root, plan, &active_ecosystems)?;
+    let ValidatedApply {
+        cargo_workspaces,
+        lockfile_dirs,
+    } = validated;
     let pypi_refreshes = if opts.refresh_lockfiles {
         pypi_lockfile_refreshes(runner, root, &lockfile_dirs)?
     } else {
@@ -325,14 +340,19 @@ pub fn validate_plan<R: CommandRunner>(
     opts: &ApplyOptions,
     permit: &ApplyPermit,
     runner: &R,
-) -> Result<(), GraphError> {
+) -> Result<ValidatedApply, GraphError> {
     preflight::check(root, plan, opts, permit, runner)?;
     let active = active_ecosystems(plan);
-    if active.contains(&Ecosystem::Cargo) {
-        touched_cargo_workspaces(root, plan)?;
-    }
-    lockfile_dirs(root, plan, &active)?;
-    Ok(())
+    let cargo_workspaces = if active.contains(&Ecosystem::Cargo) {
+        touched_cargo_workspaces(root, plan)?
+    } else {
+        BTreeSet::new()
+    };
+    let lockfile_dirs = lockfile_dirs(root, plan, &active)?;
+    Ok(ValidatedApply {
+        cargo_workspaces,
+        lockfile_dirs,
+    })
 }
 
 fn lockfile_candidate_paths(dirs: &LockfileDirs, cargo_workspaces: &BTreeSet<PathBuf>) -> Vec<PathBuf> {

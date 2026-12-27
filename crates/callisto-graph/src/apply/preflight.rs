@@ -1,7 +1,7 @@
 //! Proves, before the first write, that every file a version plan touches can be written and committed, so a bad
 //! target stops the run with nothing changed instead of leaving earlier manifests rewritten.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 
 use callisto_model::vcs::GitAccess;
@@ -97,10 +97,12 @@ pub(super) fn check<R: CommandRunner>(
     runner: &R,
 ) -> Result<(), GraphError> {
     let targets = targets(plan, opts);
+    let mut probed_dirs: BTreeMap<PathBuf, Option<String>> = BTreeMap::new();
     let mut problems: Vec<String> = targets
         .iter()
         .filter_map(|(path, target)| {
-            problem(root, path, *target, permit).map(|reason| format!("`{}`: {reason}", path.display()))
+            problem(root, path, *target, permit, &mut probed_dirs)
+                .map(|reason| format!("`{}`: {reason}", path.display()))
         })
         .collect();
     if !opts.transient {
@@ -133,29 +135,16 @@ pub(super) fn ignored_paths<R: CommandRunner>(
     root: &Path,
     paths: &[PathBuf],
 ) -> Result<BTreeSet<PathBuf>, GraphError> {
-    if paths.is_empty() {
-        return Ok(BTreeSet::new());
-    }
-    // One quiet run answers the usual "none ignored"; only when something is does each path get asked, so no output
-    // needs parsing (git quotes unusual names).
-    if !any_ignored(runner, root, paths)? {
-        return Ok(BTreeSet::new());
-    }
-    let mut ignored = BTreeSet::new();
-    for path in paths {
-        if any_ignored(runner, root, std::slice::from_ref(path))? {
-            ignored.insert(path.clone());
-        }
-    }
-    Ok(ignored)
+    Ok(GitAccess::new(root, runner).ignored_paths(paths)?)
 }
 
-/// Whether `git check-ignore` names at least one of `paths` as ignored (it prints what it matched, `-q` taking one path only).
-fn any_ignored<R: CommandRunner>(runner: &R, root: &Path, paths: &[PathBuf]) -> Result<bool, GraphError> {
-    Ok(GitAccess::new(root, runner).any_ignored(paths)?)
-}
-
-fn problem(root: &Path, relative: &Path, target: Target, permit: &ApplyPermit) -> Option<String> {
+fn problem(
+    root: &Path,
+    relative: &Path,
+    target: Target,
+    permit: &ApplyPermit,
+    probed_dirs: &mut BTreeMap<PathBuf, Option<String>>,
+) -> Option<String> {
     if relative.is_absolute()
         || relative
             .components()
@@ -195,9 +184,15 @@ fn problem(root: &Path, relative: &Path, target: Target, permit: &ApplyPermit) -
         }
         Err(error) => return Some(format!("cannot be inspected: {error}")),
     }
-    callisto_model::atomic::probe_atomic_write(&path, permit)
-        .err()
-        .map(|error| format!("cannot be written: {error}"))
+    let parent = path.parent().unwrap_or(root).to_path_buf();
+    probed_dirs
+        .entry(parent)
+        .or_insert_with(|| {
+            callisto_model::atomic::probe_atomic_write(&path, permit)
+                .err()
+                .map(|error| format!("cannot be written: {error}"))
+        })
+        .clone()
 }
 
 #[cfg(test)]

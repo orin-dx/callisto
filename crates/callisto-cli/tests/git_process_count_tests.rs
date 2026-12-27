@@ -479,3 +479,154 @@ fn prerelease_history_starts_no_git_process_per_package() {
         "git processes for 2 packages and for 6: {counts:#?}"
     );
 }
+
+/// `crates` Cargo crates each tagged at its own distinct commit, followed by a `feat:` commit touching every crate.
+fn crates_with_distinct_tag_commits(crates: usize, trigger: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let git = |args: &[&str]| {
+        let status = git_command().args(args).current_dir(root).status().unwrap();
+        assert!(status.success(), "git {args:?}");
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["config", "user.email", "t@example.test"]);
+    git(&["config", "user.name", "t"]);
+    git(&["config", "commit.gpgsign", "false"]);
+    git(&["config", "tag.gpgsign", "false"]);
+    let members: Vec<String> = (0..crates).map(|i| format!("\"c{i}\"")).collect();
+    std::fs::write(
+        root.join("Cargo.toml"),
+        format!("[workspace]\nmembers = [{}]\nresolver = \"2\"\n", members.join(", ")),
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("callisto.toml"),
+        format!("[[package]]\nmatch = \"cargo/*\"\nrelease-trigger = \"{trigger}\"\n"),
+    )
+    .unwrap();
+    for i in 0..crates {
+        let crate_dir = root.join(format!("c{i}"));
+        std::fs::create_dir_all(crate_dir.join("src")).unwrap();
+        std::fs::write(
+            crate_dir.join("Cargo.toml"),
+            format!("[package]\nname = \"c{i}\"\nversion = \"1.0.0\"\nedition = \"2021\"\n"),
+        )
+        .unwrap();
+        std::fs::write(crate_dir.join("src/lib.rs"), "pub fn v0() {}\n").unwrap();
+    }
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "chore: init"]);
+    for i in 0..crates {
+        std::fs::write(
+            root.join(format!("c{i}/src/lib.rs")),
+            format!("pub fn tag_{i}() {{}}\n"),
+        )
+        .unwrap();
+        git(&["add", "-A"]);
+        git(&["commit", "-q", "-m", &format!("chore: release c{i}")]);
+        git(&["tag", &format!("c{i}@1.0.0")]);
+    }
+    for i in 0..crates {
+        std::fs::write(
+            root.join(format!("c{i}/src/lib.rs")),
+            format!("pub fn feat_{i}() {{}}\n"),
+        )
+        .unwrap();
+    }
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "feat: update crates"]);
+    dir
+}
+
+/// Commit inference (`release-trigger = "auto"`) with a distinct last-tag commit per package batches its history read.
+#[test]
+fn auto_inference_with_distinct_tag_commits_starts_no_git_process_per_package() {
+    let small = crates_with_distinct_tag_commits(3, "auto");
+    let large = crates_with_distinct_tag_commits(12, "auto");
+    for args in [&["status"][..], &["--dry-run", "version"][..]] {
+        let few = git_processes_in(small.path(), args);
+        let many = git_processes_in(large.path(), args);
+        assert_eq!(
+            few, many,
+            "`callisto {args:?}` with distinct tag commits started {few} git processes for 3 crates and {many} for 12"
+        );
+    }
+}
+
+/// Release previews (`version --dry-run --emit-preview`) diff all distinct tag commits in one batched `diff-tree`.
+#[test]
+fn emit_preview_with_distinct_tag_commits_starts_no_git_process_per_package() {
+    let small = crates_with_distinct_tag_commits(3, "changeset");
+    let large = crates_with_distinct_tag_commits(12, "changeset");
+    for dir in [&small, &large] {
+        std::fs::create_dir_all(dir.path().join(".changeset")).unwrap();
+        std::fs::write(
+            dir.path().join(".changeset/c0.md"),
+            "---\n\"c0\": patch\n---\n\nPatch c0.\n",
+        )
+        .unwrap();
+    }
+    let out_small = tempfile::tempdir().unwrap();
+    let out_large = tempfile::tempdir().unwrap();
+    let p_small = out_small.path().join("preview.json");
+    let p_large = out_large.path().join("preview.json");
+    let few = git_processes_in(
+        small.path(),
+        &[
+            "version",
+            "--no-refresh-lockfiles",
+            "--emit-preview",
+            p_small.to_str().unwrap(),
+        ],
+    );
+    let many = git_processes_in(
+        large.path(),
+        &[
+            "version",
+            "--no-refresh-lockfiles",
+            "--emit-preview",
+            p_large.to_str().unwrap(),
+        ],
+    );
+    assert_eq!(
+        few, many,
+        "`version --emit-preview` started {few} git processes for 3 crates and {many} for 12"
+    );
+}
+
+/// Preflight reports all gitignored targets in one `git check-ignore -z --stdin` process, regardless of package count.
+#[test]
+fn preflight_with_gitignored_targets_starts_one_check_ignore_process() {
+    let count_check_ignores = |crates: usize| -> usize {
+        let dir = crates_with_distinct_tag_commits(crates, "changeset");
+        std::fs::write(dir.path().join(".gitignore"), "CHANGELOG.md\n").unwrap();
+        std::fs::create_dir_all(dir.path().join(".changeset")).unwrap();
+        let entries: String = (0..crates).map(|i| format!("\"c{i}\": patch\n")).collect();
+        std::fs::write(
+            dir.path().join(".changeset/all.md"),
+            format!("---\n{entries}---\n\nPatch all.\n"),
+        )
+        .unwrap();
+        let trace_dir = tempfile::tempdir().unwrap();
+        let trace = trace_dir.path().join("trace.json");
+        let output = callisto_fixtures::git::fixture_command(env!("CARGO_BIN_EXE_callisto"))
+            .arg("--cwd")
+            .arg(dir.path())
+            .args(["version", "--no-refresh-lockfiles"])
+            .env("GIT_TRACE2_EVENT", &trace)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .output()
+            .unwrap();
+        assert!(
+            !output.status.success(),
+            "expected preflight failure on gitignored changelogs"
+        );
+        std::fs::read_to_string(&trace)
+            .unwrap()
+            .lines()
+            .filter(|line| line.contains("\"event\":\"start\"") && line.contains("\"check-ignore\""))
+            .count()
+    };
+    assert_eq!(count_check_ignores(3), 1);
+    assert_eq!(count_check_ignores(12), 1);
+}
