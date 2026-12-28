@@ -1,0 +1,29 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZ7A7XFKHRH2B99DSXZFB7M",
+  "strategy": "manual-commit",
+  "branch": "wp-user-docs-and-error-help",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "crates/callisto-cli/src/error.rs",
+    "crates/callisto-cli/tests/release_command_e2e_tests.rs",
+    "docs/how-callisto-works.md",
+    "docs/releasing.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 18,
+    "cache_creation_tokens": 11467,
+    "cache_read_tokens": 2504095,
+    "output_tokens": 3298,
+    "api_call_count": 9
+  },
+  "written_by_commits": [
+    "8bffab5baece8f0d130a43fc55ac880e5baee746"
+  ]
+}
