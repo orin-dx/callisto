@@ -518,3 +518,65 @@ fn finding_id_serializes_to_exact_kebab_case_wire_strings() {
         );
     }
 }
+
+#[test]
+fn synthetic_entries_for_distinct_packages_do_not_collide() {
+    let make_bump = |name: &str, commits: usize| {
+        let pkg = PackageId::parse(name).unwrap();
+        let bump = PlannedBump {
+            package: pkg.clone(),
+            writes: vec![VersionWriteTarget::Manifest(std::path::PathBuf::from(format!(
+                "{name}/Cargo.toml"
+            )))],
+            trigger: Some(BumpReason::Inference {
+                commits,
+                remapped: false,
+            }),
+            ..bump(Severity::Patch)
+        };
+        let write = crate::plan::ChangelogWrite {
+            changelog_path: std::path::PathBuf::from(format!("{name}/CHANGELOG.md")),
+            input: crate::changelog::ChangelogInput {
+                package: pkg,
+                to: Some(Version::semver(1, 0, 1)),
+                entries: vec![crate::changelog::ChangelogEntry {
+                    severity: Severity::Patch,
+                    source: crate::changelog::ChangeSource::Synthetic {
+                        summary: format!("Inferred version bump ({commits} commit(s))"),
+                    },
+                }],
+                style: Default::default(),
+            },
+        };
+        (bump, write)
+    };
+    let (bump_a, write_a) = make_bump("alpha", 1);
+    let (bump_b, write_b) = make_bump("beta", 3);
+    let plan = VersionPlan {
+        bumps: vec![bump_a, bump_b],
+        rewrites: vec![],
+        platform_writes: vec![],
+        optional_dep_updates: vec![],
+        changelog_writes: vec![write_a, write_b],
+        consumed_changesets: vec![],
+        archived_changesets: Vec::new(),
+        inferred: Default::default(),
+        pre_state_update: None,
+        pre_json_path: std::path::PathBuf::new(),
+        pre_json_original_text: None,
+        delete_pre_json: None,
+        diagnostics: vec![],
+    };
+
+    let preview = build_release_preview(&plan);
+    assert_eq!(
+        preview.changes.len(),
+        2,
+        "synthetic entries must stay per-package fallbacks: {:?}",
+        preview.changes
+    );
+    assert!(preview
+        .changes
+        .iter()
+        .all(|c| matches!(c.kind, ChangeKind::Fallback { .. }) && c.members.len() == 1));
+}

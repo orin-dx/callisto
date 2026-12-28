@@ -432,7 +432,7 @@ pub(crate) fn read_npm_membership(root: &Path) -> Result<NpmMembership, LocateEr
     };
     let hybrid_root = manifest.as_ref().is_some_and(|value| value.get("name").is_some());
 
-    let pnpm = root.join("pnpm-workspace.yaml");
+    let pnpm = root.join(crate::workspace_owner::PNPM_WORKSPACE_MANIFEST);
     if let Some(packages) = read_pnpm_packages(&pnpm)? {
         return Ok(NpmMembership {
             globs: Some(compile_globs(&pnpm, "packages", &packages)?),

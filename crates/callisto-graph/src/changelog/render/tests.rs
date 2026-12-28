@@ -265,7 +265,7 @@ fn legacy_render(input: &ChangelogInput) -> String {
     let mut dep_updates = Vec::new();
     for entry in &input.entries {
         match &entry.source {
-            ChangeSource::Changeset { summary, .. } => {
+            ChangeSource::Changeset { summary, .. } | ChangeSource::Synthetic { summary } => {
                 if let Some(indented) = indent_changeset_summary(summary) {
                     out.push_str(&format!("- {indented}\n"));
                 }

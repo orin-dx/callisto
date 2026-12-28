@@ -256,17 +256,19 @@ pub fn detect_npm_package_manager(workspace_dir: &Path) -> Result<NpmPackageMana
             message: error.to_string(),
         })
     };
-    Ok(if present("pnpm-lock.yaml")? || present("pnpm-workspace.yaml")? {
-        NpmPackageManager::Pnpm
-    } else if present("yarn.lock")? {
-        NpmPackageManager::Yarn
-    } else if present("bun.lockb")? || present("bun.lock")? {
-        // bun.lockb is the legacy binary lockfile format; bun.lock (text) is
-        // written by Bun >= 1.1.1. Both signal a bun-managed workspace.
-        NpmPackageManager::Bun
-    } else {
-        NpmPackageManager::Npm
-    })
+    Ok(
+        if present("pnpm-lock.yaml")? || present(crate::workspace_owner::PNPM_WORKSPACE_MANIFEST)? {
+            NpmPackageManager::Pnpm
+        } else if present("yarn.lock")? {
+            NpmPackageManager::Yarn
+        } else if present("bun.lockb")? || present("bun.lock")? {
+            // bun.lockb is the legacy binary lockfile format; bun.lock (text) is
+            // written by Bun >= 1.1.1. Both signal a bun-managed workspace.
+            NpmPackageManager::Bun
+        } else {
+            NpmPackageManager::Npm
+        },
+    )
 }
 
 /// Refuses a registry set where only yarn or bun reads it. The publish is `npm publish <tarball>`, which ignores

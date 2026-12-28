@@ -86,7 +86,7 @@ fn is_workspace_root(dir: &Path) -> Result<bool, LocateError> {
         }
     }
 
-    Ok(path_exists(&dir.join("pnpm-workspace.yaml"))?
+    Ok(path_exists(&dir.join(crate::workspace_owner::PNPM_WORKSPACE_MANIFEST))?
         || dir.join(".moon").is_dir()
         || path_exists(&dir.join(crate::config::resolve::CONFIG_FILE))?)
 }

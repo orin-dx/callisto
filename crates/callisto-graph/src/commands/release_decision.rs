@@ -642,19 +642,13 @@ fn require_manifests_match_decision<R: CommandRunner, D: DependencyResolver>(
     Ok(())
 }
 
-/// The lockfiles Callisto refreshes after it writes versions.
-const VERSION_LOCKFILES: &[&str] = &[
-    "Cargo.lock",
-    "package-lock.json",
-    "npm-shrinkwrap.json",
-    "pnpm-lock.yaml",
-    "yarn.lock",
-    "bun.lock",
-    "bun.lockb",
-    "uv.lock",
-    "poetry.lock",
-    "pdm.lock",
-];
+/// Whether `file_name` is a lockfile Callisto refreshes after writing versions.
+fn is_version_lockfile(file_name: &str) -> bool {
+    file_name == crate::workspace_owner::CARGO_LOCKFILE
+        || file_name == "npm-shrinkwrap.json"
+        || crate::workspace_owner::NPM_LOCKFILES.contains(&file_name)
+        || crate::workspace_owner::PYPI_REFRESH_LOCKFILES.contains(&file_name)
+}
 
 /// Whether a version commit may change `path`: a manifest or lockfile anywhere, a package's changelog, the decision
 /// file, a changeset, or the changesets directory's `pre.json`.
@@ -673,7 +667,7 @@ fn is_version_commit_path(
     path == decision_path
         || path == pre_json
         || ManifestFormat::from_path(std::path::Path::new(file_name)).is_ok()
-        || VERSION_LOCKFILES.contains(&file_name)
+        || is_version_lockfile(file_name)
         || changelogs.contains(path)
         || is_changeset_path(path, changeset_dir)
 }
