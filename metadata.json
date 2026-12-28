@@ -5,6 +5,7 @@
   "branch": "worktree-wp-mit-license",
   "checkpoints_count": 6,
   "files_touched": [
+    ".changeset/calm-lions-swim.md",
     "AGENTS.md",
     "ARCHITECTURE.md",
     "CONTRIBUTING.md",
@@ -52,6 +53,7 @@
     }
   },
   "written_by_commits": [
-    "86431ef36454477945112d9673fc579720a5da11"
+    "86431ef36454477945112d9673fc579720a5da11",
+    "a8d50d9604a5127d052bb657085f78a4fe2bc2d7"
   ]
 }
