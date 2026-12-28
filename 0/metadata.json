@@ -1,0 +1,88 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZ52BFFZD6RFKVM4C7989EY",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T20:22:10.81384Z",
+  "branch": "wp-actions-and-ci-security",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/vivid-foxes-hunt.md",
+    ".github/actions/callisto-action/action.yml",
+    ".github/actions/callisto-action/scripts/create-or-update-release-pr.sh",
+    ".github/actions/callisto-action/tests/test_release_pr_contract.sh",
+    ".github/actions/setup-callisto/action.yml",
+    ".github/actions/setup-callisto/tests/test_action_ref_version_resolution.sh",
+    "crates/callisto-graph/src/commands/init.rs",
+    "crates/callisto-graph/src/commands/init/snapshots/callisto_graph__commands__init__tests__rendered_matrix_workflow_bytes_are_pinned.snap",
+    "crates/callisto-graph/src/commands/init/snapshots/callisto_graph__commands__init__tests__rendered_simple_workflow_bytes_are_pinned.snap",
+    "crates/callisto-graph/src/commands/init/tests.rs",
+    "crates/callisto-graph/src/templates/matrix_workflow.tmpl",
+    "crates/callisto-graph/src/templates/simple_workflow.tmpl"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "fd1cdb0ff4d8",
+  "previous_checkpoint_id": "",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 38,
+    "cache_creation_tokens": 109795,
+    "cache_read_tokens": 1548957,
+    "output_tokens": 9853,
+    "api_call_count": 19
+  },
+  "session_token_usage": {
+    "input_tokens": 38,
+    "cache_creation_tokens": 109795,
+    "cache_read_tokens": 1548957,
+    "output_tokens": 9853,
+    "api_call_count": 19
+  },
+  "redaction": {
+    "replacements": 4,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 4,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 1
+  },
+  "summary": {
+    "intent": "Gauge the state of the current work by reviewing the latest Antigravity (agy/Gemini) sessions, worktrees, branches and PRs.",
+    "outcome": "Found that Gemini's Wave 1 is one-quarter shipped: track 1D is pushed as PR #740 with CI mostly green, while tracks 1A, 1B and 1C are finished but uncommitted and unpushed in their worktrees. Wave 2 is planned but not started and waits on three user decisions. Nothing was changed; the session only read files, fetched from origin and queried GitHub.",
+    "learnings": {
+      "repo": [
+        "Gemini's Antigravity work lives under ~/.gemini/antigravity-cli/ (brain dirs, conversation DB, worktrees). The Wave 1 plan is in brain/7201d860…/deep_review_9c6b39f03.md.",
+        "Wave 1 has four parallel tracks that share no files: 1A wp-actions-and-ci-security, 1B wp-security-runner-and-bugs, 1C wp-simplify-apply-walk-perf, 1D wp-user-docs-and-error-help. All three uncommitted tracks are based on origin/main 9c6b39f03 and do not overlap PR #740.",
+        "Wave 2 covers 2A (model and contract cleanup before 1.0), 2B (test suite upgrade) and 2C (moving checkpoint and artifact code from the CLI crate into the graph crate). It is meant to start after Wave 1 merges.",
+        "Wave 2A needs three user decisions: whether forge-repository changes where GitHub releases are created or only the compare link; whether JSON schemaVersion stays per command or is normalized before 1.0; and whether generated workflows use uv publish or twine with a hash pin.",
+        "Project gate sequence before pushing is `just pre-push && just doc-check && just test`. User-visible changes need a changeset, commits are signed, and each change gets a trail (#604 is the trail for 1D).",
+        "Generated workflow templates are pinned by insta snapshot tests in crates/callisto-graph/src/commands/init, so template changes require snapshot updates."
+      ],
+      "code": [],
+      "workflow": null
+    },
+    "friction": [
+      "Gemini ran out of quota right after publishing the first track, leaving three finished tracks uncommitted.",
+      "Finding the relevant agy sessions took many exploratory commands because the conversation DB schema, brain dirs and CLI history are spread over several locations.",
+      "Several searches for a Wave 2 plan returned little directly, so the plan had to be pieced together from the deep review and execution plan files.",
+      "Only track 1A had a local gate run (exit 0). 1B and 1C have no gate result, so their finished status is unverified."
+    ],
+    "open_items": [
+      "Review, gate, commit, push and create a trail for 1A, then 1B, then 1C, one at a time, adding changesets where users will notice the change.",
+      "Wait for the macOS tests and Entire Gates on PR #740 to finish, then merge it.",
+      "Get the user's answers to the three Wave 2A questions before starting Wave 2.",
+      "Delete Gemini's nine empty subagent worktrees under ~/.gemini/antigravity-cli/worktrees/.",
+      "Start Wave 2 (2A, 2B, 2C) after Wave 1 merges."
+    ]
+  }
+}
