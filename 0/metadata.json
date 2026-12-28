@@ -1,0 +1,172 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZ5YESZFYYWXJVZ832BY5EC",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T20:37:37.676245Z",
+  "branch": "wp-security-runner-and-bugs",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    ".changeset/radiant-badgers-run.md",
+    "crates/callisto-cli/src/runner.rs",
+    "crates/callisto-cli/src/runner/tests.rs",
+    "crates/callisto-graph/src/cascade.rs",
+    "crates/callisto-graph/src/cascade/tests.rs",
+    "crates/callisto-graph/src/changed.rs",
+    "crates/callisto-graph/src/changed/tests.rs",
+    "crates/callisto-graph/src/changelog/render.rs",
+    "crates/callisto-graph/src/changelog/render/tests.rs",
+    "crates/callisto-graph/src/changeset_prs.rs",
+    "crates/callisto-graph/src/changeset_prs/tests.rs",
+    "crates/callisto-graph/src/commands/release/provider/pypi_files.rs",
+    "crates/callisto-graph/src/commands/release/provider/pypi_files/tests.rs",
+    "crates/callisto-graph/src/commands/release_decision.rs",
+    "crates/callisto-graph/src/commands/release_decision/tests.rs",
+    "crates/callisto-graph/src/groups.rs",
+    "crates/callisto-graph/src/groups/tests.rs",
+    "crates/callisto-graph/src/infer.rs",
+    "crates/callisto-graph/src/infer/tests.rs",
+    "crates/callisto-graph/src/tags.rs",
+    "crates/callisto-graph/src/tags/tests.rs",
+    "crates/callisto-manifests/src/python.rs",
+    "crates/callisto-manifests/src/python/tests.rs",
+    "crates/callisto-model/src/exec.rs",
+    "crates/callisto-model/src/exec/tests.rs",
+    "crates/callisto-model/src/registry.rs",
+    "crates/callisto-model/src/registry/tests.rs",
+    "crates/callisto-model/src/runner.rs",
+    "crates/callisto-model/src/runner/tests.rs",
+    "crates/callisto-model/src/vcs/access.rs",
+    "crates/callisto-model/src/vcs/access/tests.rs",
+    "crates/callisto-model/src/vcs/boundary.rs",
+    "crates/callisto-model/src/vcs/boundary/tests.rs"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "93273269e1b6",
+  "previous_checkpoint_id": "01MAZ56WYY6JTCT7ZGBDQPNZM7",
+  "checkpoint_transcript_start": 332,
+  "transcript_lines_at_start": 332,
+  "compact_transcript_start": 22,
+  "token_usage": {
+    "input_tokens": 152,
+    "cache_creation_tokens": 127938,
+    "cache_read_tokens": 13908916,
+    "output_tokens": 34076,
+    "api_call_count": 76,
+    "subagent_tokens": {
+      "input_tokens": 112,
+      "cache_creation_tokens": 331655,
+      "cache_read_tokens": 5455543,
+      "output_tokens": 31443,
+      "api_call_count": 56
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 190,
+    "cache_creation_tokens": 237733,
+    "cache_read_tokens": 15457873,
+    "output_tokens": 43929,
+    "api_call_count": 95,
+    "subagent_tokens": {
+      "input_tokens": 112,
+      "cache_creation_tokens": 331655,
+      "cache_read_tokens": 5455543,
+      "output_tokens": 31443,
+      "api_call_count": 56
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 39,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 39,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 2
+  },
+  "summary": {
+    "intent": "Resume a multi-part effort reviewing, gating, and landing work-package branches (1A CI/security, A2 self-release split, 1B runner/security/bug fixes, 1C) as signed commits with Entire trails and changesets.",
+    "outcome": "1A was committed, signed, pushed and opened as trail #605. The self-release changes were split out as A2, pushed and given a trail. 1B had two review findings fixed (first-PR-wins attribution restored, typed full-capture truncation check), passed its gate (3,038 tests) and was committed and pushed. 1C review findings remain unchecked.",
+    "learnings": {
+      "repo": [
+        "Gate for a work package is `just pre-push`, `doc-check`, `workflow-contracts` and `test`. Signed test commits and PTY tests need to run outside the sandbox.",
+        "Repo rule: no session links (`Claude-Session` trailer) in commit messages in this public repo. Auto mode blocks such commits.",
+        "Commits must be signed. GitHub signature validity is verified after push.",
+        "Changes to Callisto's own CI (A2) get no changeset, while user-facing changes (1A, 1B) do.",
+        "`$/` local action refs are an existing style on main. actionlint must be run the way CI runs it, since the local default flags those refs.",
+        "Repo rules from review: tests live in `tests.rs` files, no new `unwrap` outside tests, comments are one short line, unify N copies of logic, and prefer types over runtime checks or string sentinels.",
+        "nextest stops at the first failure, so a single failing test may hide others and the full suite must be rerun.",
+        "A subagent working in a pinned worktree had Bash blocked, so its reviews were partial (no git diff, grep, or tests)."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-model/src/exec.rs",
+          "line": 141,
+          "finding": "`stdout_truncated()` detected truncation by checking whether stdout ends with the marker text. A file ending with that text would be misread as truncated. Fixed by requiring a full capture."
+        },
+        {
+          "path": "crates/callisto-graph/src/changeset_prs.rs",
+          "line": 32,
+          "end_line": 38,
+          "finding": "The B2 `strip_prefix` matching broke `pre_v3_tests` and risked losing PR links for absolute or `./` changesets dirs. Attribution was reverted to main's first-PR-wins rule."
+        },
+        {
+          "path": "crates/callisto-model/src/vcs/access.rs",
+          "line": 450,
+          "finding": "`reject_flag_rev` is a runtime check duplicated across eight functions. A `Rev` newtype would enforce it at compile time. `resolve_commit`, `symbolic_ref` and `remote_head_ref` still accept a leading `-`."
+        },
+        {
+          "path": "crates/callisto-model/src/registry.rs",
+          "line": 228,
+          "finding": "npm also reads `npm_config_//registry.npmjs.org/:_authToken` from the environment. It is not in the exact-match credential list, so it is neither stripped nor redacted."
+        },
+        {
+          "path": "crates/callisto-manifests/src/python.rs",
+          "line": 437,
+          "end_line": 500,
+          "finding": "The order of which table owns the version is duplicated in `python_version` (line 94) and `write_version`, along with the poetry and flit lookups."
+        },
+        {
+          "path": "crates/callisto-graph/src/groups.rs",
+          "line": 172,
+          "finding": "`fixed_group_target` is now a pass-through to `group_target`, and `cascade.rs` calls both. A linked member's `VersionRegression` error now names the group's highest-version member (line 168)."
+        }
+      ],
+      "workflow": [
+        "Check subagent review claims against the code before acting, since subagent reports are not user instructions.",
+        "Save a patch durably, for example under `.git/`, before splitting changes into a separate worktree or branch.",
+        "Create a fresh worktree from origin/main for each split-out change and apply the saved patch there.",
+        "Run `cargo fmt` after edits, since `pre-push` fails on formatting alone."
+      ]
+    },
+    "friction": [
+      "Auto mode blocked the first signed commit because of the `Claude-Session` trailer, so it had to be redone without it.",
+      "Subagent review of 1B and 1C only partly ran because Bash was blocked in their pinned worktrees.",
+      "The first 1A gate run failed under the sandbox and had to be rerun outside it.",
+      "The 1B gate first failed on `pre_v3_tests` and then on formatting before passing.",
+      "Switching worktrees needed repeated EnterWorktree and ExitWorktree calls."
+    ],
+    "open_items": [
+      "Review 1C. Check the `ignore_walk.rs` symlink rejection and the loss of gitignored manifests inside non-ignored dirs.",
+      "Ask the user to confirm the new 300-second cap on lockfile refreshes in 1C.",
+      "Check whether the default-failing runner method used for lockfile refreshes breaks other runners in 1C.",
+      "Unverified 1B items: B4 `after.authority`, S5 `pypi_files`, P1 `commits_since_many` call sites, and the S6 sweep for `GitStdout::of(..).expect/.ok/.unwrap_or` sites.",
+      "1B cleanups deferred: the `Rev` newtype, the leading-`-` checks in `resolve_commit`, `symbolic_ref` and `remote_head_ref`, npm env credential suffix matching, python table-ownership dedup, removing the `fixed_group_target` pass-through, the `VersionRegression` package name, and the two-line comment in `changeset_prs.rs`.",
+      "The S6 misleading error for a truncated but successful `git log` (`access.rs:1109-1126`) was not confirmed as addressed.",
+      "The B3 stdin-writer channel carries an `io::Result` that is discarded, so a plain `()` signal would do.",
+      "Create the Entire trail for 1B and verify its signature on GitHub, as was done for 1A and A2."
+    ]
+  }
+}

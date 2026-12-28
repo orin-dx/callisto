@@ -1,0 +1,83 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZ5YESZFYYWXJVZ832BY5EC",
+  "strategy": "manual-commit",
+  "branch": "wp-security-runner-and-bugs",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/radiant-badgers-run.md",
+    "crates/callisto-cli/src/runner.rs",
+    "crates/callisto-cli/src/runner/tests.rs",
+    "crates/callisto-graph/src/cascade.rs",
+    "crates/callisto-graph/src/cascade/tests.rs",
+    "crates/callisto-graph/src/changed.rs",
+    "crates/callisto-graph/src/changed/tests.rs",
+    "crates/callisto-graph/src/changelog/render.rs",
+    "crates/callisto-graph/src/changelog/render/tests.rs",
+    "crates/callisto-graph/src/changeset_prs.rs",
+    "crates/callisto-graph/src/changeset_prs/tests.rs",
+    "crates/callisto-graph/src/commands/release/provider/pypi_files.rs",
+    "crates/callisto-graph/src/commands/release/provider/pypi_files/tests.rs",
+    "crates/callisto-graph/src/commands/release_decision.rs",
+    "crates/callisto-graph/src/commands/release_decision/tests.rs",
+    "crates/callisto-graph/src/groups.rs",
+    "crates/callisto-graph/src/groups/tests.rs",
+    "crates/callisto-graph/src/infer.rs",
+    "crates/callisto-graph/src/infer/tests.rs",
+    "crates/callisto-graph/src/tags.rs",
+    "crates/callisto-graph/src/tags/tests.rs",
+    "crates/callisto-manifests/src/python.rs",
+    "crates/callisto-manifests/src/python/tests.rs",
+    "crates/callisto-model/src/exec.rs",
+    "crates/callisto-model/src/exec/tests.rs",
+    "crates/callisto-model/src/registry.rs",
+    "crates/callisto-model/src/registry/tests.rs",
+    "crates/callisto-model/src/runner.rs",
+    "crates/callisto-model/src/runner/tests.rs",
+    "crates/callisto-model/src/vcs/access.rs",
+    "crates/callisto-model/src/vcs/access/tests.rs",
+    "crates/callisto-model/src/vcs/boundary.rs",
+    "crates/callisto-model/src/vcs/boundary/tests.rs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 152,
+    "cache_creation_tokens": 127938,
+    "cache_read_tokens": 13908916,
+    "output_tokens": 34076,
+    "api_call_count": 76,
+    "subagent_tokens": {
+      "input_tokens": 112,
+      "cache_creation_tokens": 331655,
+      "cache_read_tokens": 5455543,
+      "output_tokens": 31443,
+      "api_call_count": 56
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 39,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 39,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "842b3a73c69c3e485c4e148f25cbbe7f292a514d"
+  ]
+}

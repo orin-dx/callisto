@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_016ajfxj5eLHVaRo6bGfQr1S",
+  "agent_id": "ae92460e94de613e8",
+  "subagent_type": "bug-hunter",
+  "task_description": "Review agy 1C diff",
+  "token_usage": {
+    "input_tokens": 52,
+    "cache_creation_tokens": 146202,
+    "cache_read_tokens": 2205099,
+    "output_tokens": 15165,
+    "api_call_count": 26
+  },
+  "started_at": "2026-12-28T12:25:57.461159-08:00",
+  "completed_at": "2026-12-28T12:29:05.353138-08:00"
+}
