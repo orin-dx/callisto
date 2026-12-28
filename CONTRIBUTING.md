@@ -36,7 +36,7 @@ just ci      # the local part of CI; see the PR checklist for what only CI runs
 | `just test` | `just nextest` (`cargo nextest run --workspace`) then `just doctest` (`cargo test --doc --workspace`); CI runs it on macOS |
 | `just lint` | `cargo clippy --workspace --all-targets --locked -- -D warnings`; `unwrap()` is denied in the shipped crates outside tests |
 | `just fmt-check` / `just fmt` | `cargo fmt --all -- --check` / `cargo fmt --all` |
-| `just audit` | `just license-boundary` then `cargo deny check` (advisories, bans, licenses, sources); FSL is allowed only for Callisto's own FSL crates |
+| `just audit` | `cargo deny check` (advisories, bans, licenses, sources) |
 | `just doc-check` | `cargo doc --no-deps --workspace` with warnings as errors |
 | `just coverage [threshold]` | `cargo llvm-cov nextest` over the workspace, report to `lcov.info`; `just coverage 90` is what CI's Linux `test` job and `just ci` both call, so a coverage failure always reproduces locally |
 | `just coverage-per-crate [threshold]` | Same profile data, gated per crate instead of workspace-total; CI runs it blocking at 90 |

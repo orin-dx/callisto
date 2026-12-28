@@ -71,7 +71,7 @@ pub(super) fn output_with_stdin(
     })
 }
 
-/// A child that ignores global, system and command-line git config; the model crate cannot use the FSL fixtures helper.
+/// A child that ignores global, system and command-line git config; the model crate cannot use the fixtures helper.
 pub(super) fn hermetic(program: &str) -> std::process::Command {
     let mut command = std::process::Command::new(program);
     command

@@ -7,14 +7,6 @@ allow = ["MIT", "Apache-2.0", "Zlib", "Unicode-3.0", "Unicode-DFS-2016", "BSL-1.
 confidence-threshold = 0.8
 unused-allowed-license = "allow"
 
-# FSL is allowed for Callisto's own FSL crates only; a third-party FSL dependency fails.
-exceptions = [
-    { crate = "callisto-cli", allow = ["FSL-1.1-MIT"] },
-    { crate = "callisto-fixtures", allow = ["FSL-1.1-MIT"] },
-    { crate = "callisto-graph", allow = ["FSL-1.1-MIT"] },
-    { crate = "callisto-manifests", allow = ["FSL-1.1-MIT"] },
-]
-
 [advisories]
 ignore = [
     { id = "RUSTSEC-2026-0542", reason = "humantime is unmaintained with no safe upgrade; dev-only, reached through trycmd 1.2.1 (humantime-serde), no newer trycmd drops it" },
