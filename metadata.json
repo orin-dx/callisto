@@ -1,0 +1,75 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZBFKWRD7881FJV5V9TT2QM",
+  "strategy": "manual-commit",
+  "branch": "worktree-wp-changelog-repository",
+  "checkpoints_count": 6,
+  "files_touched": [
+    ".changeset/clear-hawks-link.md",
+    ".changeset/keen-wolves-surge.md",
+    "crates/callisto-cli/src/commands/init/tests.rs",
+    "crates/callisto-cli/src/commands/release.rs",
+    "crates/callisto-cli/src/error.rs",
+    "crates/callisto-cli/src/error/tests.rs",
+    "crates/callisto-cli/tests/cli_tests.rs",
+    "crates/callisto-cli/tests/common/release_harness.rs",
+    "crates/callisto-cli/tests/durable_release_e2e_tests.rs",
+    "crates/callisto-cli/tests/release_artifact_owner_tests.rs",
+    "crates/callisto-cli/tests/release_forge_repository_tests.rs",
+    "crates/callisto-cli/tests/release_hardening_tests.rs",
+    "crates/callisto-graph/src/commands/init/tests.rs",
+    "crates/callisto-graph/src/commands/release/derive.rs",
+    "crates/callisto-graph/src/commands/release/derive/tests.rs",
+    "crates/callisto-graph/src/commands/release/local.rs",
+    "crates/callisto-graph/src/commands/release/local/tests.rs",
+    "crates/callisto-graph/src/commands/release/pending.rs",
+    "crates/callisto-graph/src/commands/version.rs",
+    "crates/callisto-graph/src/commands/version/tests.rs",
+    "crates/callisto-graph/src/config/raw.rs",
+    "crates/callisto-graph/src/config/resolve.rs",
+    "crates/callisto-graph/src/config/resolve/tests.rs",
+    "crates/callisto-graph/src/error.rs",
+    "crates/callisto-graph/src/lib.rs",
+    "crates/callisto-graph/tests/matrix_tests.rs",
+    "crates/callisto-graph/tests/release_config_hardening_tests.rs",
+    "crates/callisto-model/src/diagnostic.rs",
+    "docs/config.md",
+    "docs/errors.md",
+    "docs/specs/cli.json",
+    "docs/specs/release.json",
+    "docs/specs/versioning.json"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 36,
+    "cache_creation_tokens": 39905,
+    "cache_read_tokens": 2824281,
+    "output_tokens": 6666,
+    "api_call_count": 18
+  },
+  "redaction": {
+    "replacements": 87,
+    "layers": {
+      "betterleaks": 2,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 85,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "ab03fe214e2854bcd8bcbb7750e2659568ad4f90"
+  ]
+}
