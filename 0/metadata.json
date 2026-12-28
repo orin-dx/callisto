@@ -1,0 +1,61 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAXCRCP2GCXV8GNBR5CF5521",
+  "session_id": "7201d860-5cbf-4e1f-b2f7-802c063a6ec5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T03:57:56.955593Z",
+  "branch": "wp-dx-changelog-diff-init",
+  "checkpoints_count": 6,
+  "save_step_count": 16,
+  "files_touched": [],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "c83202c1981c",
+  "previous_checkpoint_id": "01MAXCMD1NC4STKE9QWVM8YDAG",
+  "checkpoint_transcript_start": 2021,
+  "transcript_lines_at_start": 2021,
+  "token_usage": {
+    "input_tokens": 179833,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 0,
+    "output_tokens": 547,
+    "api_call_count": 1
+  },
+  "session_token_usage": {
+    "input_tokens": 5895938,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 187227775,
+    "output_tokens": 509349,
+    "api_call_count": 695
+  },
+  "redaction": {
+    "replacements": 113,
+    "layers": {
+      "betterleaks": 22,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 5,
+      "entropy": 90,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 32
+  },
+  "summary": {
+    "intent": "Unknown from the transcript: only two tool calls (manage_task and run_command) are listed, with no inputs, outputs, or user messages.",
+    "outcome": "Cannot be determined; the transcript contains no results or content showing what was achieved.",
+    "learnings": {
+      "repo": [],
+      "code": [],
+      "workflow": []
+    },
+    "friction": [
+      "The transcript lacks tool inputs, outputs, and conversation text, so the session cannot be analyzed meaningfully."
+    ],
+    "open_items": []
+  }
+}
