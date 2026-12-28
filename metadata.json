@@ -1,0 +1,57 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZBSGST88XSPEP0P9PJ2G0E",
+  "strategy": "manual-commit",
+  "branch": "worktree-wp-mit-license",
+  "checkpoints_count": 6,
+  "files_touched": [
+    "AGENTS.md",
+    "ARCHITECTURE.md",
+    "CONTRIBUTING.md",
+    "Cargo.toml",
+    "LICENSE",
+    "README.md",
+    "crates/callisto-cli/Cargo.toml",
+    "crates/callisto-cli/LICENSE",
+    "crates/callisto-cli/README.md",
+    "crates/callisto-fixtures/Cargo.toml",
+    "crates/callisto-fixtures/LICENSE",
+    "crates/callisto-fixtures/README.md",
+    "crates/callisto-graph/Cargo.toml",
+    "crates/callisto-graph/LICENSE",
+    "crates/callisto-graph/README.md",
+    "crates/callisto-manifests/Cargo.toml",
+    "crates/callisto-manifests/LICENSE",
+    "crates/callisto-manifests/README.md",
+    "crates/callisto-model/Cargo.toml",
+    "crates/callisto-model/src/vcs/tests.rs",
+    "deny.toml",
+    "justfile"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "redaction": {
+    "replacements": 72,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 72,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "86431ef36454477945112d9673fc579720a5da11"
+  ]
+}
