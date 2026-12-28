@@ -39,16 +39,21 @@ enum Indent {
 
 impl PackageJson {
     pub fn open(decl: &ManifestDecl, ctx: &OpenContext<'_>) -> Result<Self, ManifestError> {
+        let abs_path = ctx.workspace_root.join(&decl.path);
+        let content = fs::read_to_string(&abs_path).map_err(|e| ManifestError::Read {
+            path: decl.path.clone(),
+            message: e.to_string(),
+        })?;
+        Self::from_source(decl, &content, ctx)
+    }
+
+    /// Parses a `package.json` manifest from in-memory `content` without reading disk.
+    pub fn from_source(decl: &ManifestDecl, content: &str, ctx: &OpenContext<'_>) -> Result<Self, ManifestError> {
         let rel_path = decl.path.clone();
         let abs_path = ctx.workspace_root.join(&rel_path);
 
-        let content = fs::read_to_string(&abs_path).map_err(|e| ManifestError::Read {
-            path: rel_path.clone(),
-            message: e.to_string(),
-        })?;
-
-        let common_fp = crate::common::FormatFingerprint::detect(&content);
-        let clean_content = without_bom(&content);
+        let common_fp = crate::common::FormatFingerprint::detect(content);
+        let clean_content = without_bom(content);
         let fingerprint = detect_fingerprint(clean_content, common_fp);
 
         let doc: Map<String, Value> = serde_json::from_str(clean_content).map_err(|e| ManifestError::Parse {
@@ -71,22 +76,42 @@ impl PackageJson {
         })
     }
 
-    /// Writes `text` (without its byte order mark, which is put back when the file had one) and remembers it as the
-    /// file's content, so the next change is measured against what is now on disk.
-    fn write_text(&mut self, text: String, permit: &ApplyPermit) -> Result<(), ManifestError> {
-        let on_disk = if self.fingerprint.common.has_bom {
-            format!("\u{FEFF}{text}")
-        } else {
-            text.clone()
+    fn render_without_bom(&self) -> Result<String, ManifestError> {
+        // A version or dependency range is a string, so the usual change is the same file with a few literals replaced.
+        // The result must parse to exactly the document being written, or the whole file is written instead.
+        let in_place = crate::json_text::string_edits(&self.source_doc, &self.doc)
+            .and_then(|edits| crate::json_text::replace_strings(&self.source, &edits))
+            .filter(|text| serde_json::from_str::<Map<String, Value>>(text).is_ok_and(|parsed| parsed == self.doc));
+        if let Some(text) = in_place {
+            return Ok(text);
+        }
+        let indent_str = match self.fingerprint.indent {
+            Indent::Spaces(n) => " ".repeat(n as usize),
+            Indent::Tabs => "\t".to_string(),
+            Indent::DefaultTwoSpaces => "  ".to_string(),
         };
-        callisto_model::atomic::atomic_write(&self.absolute, &on_disk, permit).map_err(|e| ManifestError::Write {
-            path: self.path.clone(),
-            message: e.to_string(),
-        })?;
-        crate::record_persist_call();
-        self.source = text;
-        self.source_doc = self.doc.clone();
-        Ok(())
+
+        let mut map = IndexMap::new();
+        for (k, v) in &self.doc {
+            map.insert(k, v);
+        }
+
+        let mut out = format_json_pretty(&map, &indent_str)?;
+        if self.fingerprint.common.line_ending == crate::common::LineEnding::CrLf {
+            out = out.replace("\r\n", "\n").replace('\n', "\r\n");
+        }
+
+        // Trim the trailing newline after line-ending conversion and before the BOM prepend,
+        // so it cannot go through `common::FormatFingerprint::apply`'s combined step.
+        if !self.fingerprint.trailing_newline && out.ends_with('\n') {
+            if out.ends_with("\r\n") {
+                out.truncate(out.len() - 2);
+            } else {
+                out.truncate(out.len() - 1);
+            }
+        }
+
+        Ok(out)
     }
 
     fn dependency_target(&self, name: &str, spec: &DepSpec) -> String {
@@ -318,42 +343,29 @@ fn napi_linux_abi_from_package_name(name: &str) -> Option<String> {
 }
 
 impl Manifest for PackageJson {
+    fn render(&self) -> Result<String, ManifestError> {
+        let text = self.render_without_bom()?;
+        if self.fingerprint.common.has_bom {
+            Ok(format!("\u{FEFF}{text}"))
+        } else {
+            Ok(text)
+        }
+    }
+
     fn persist(&mut self, permit: &ApplyPermit) -> Result<(), ManifestError> {
-        // A version or dependency range is a string, so the usual change is the same file with a few literals replaced.
-        // The result must parse to exactly the document being written, or the whole file is written instead.
-        let in_place = crate::json_text::string_edits(&self.source_doc, &self.doc)
-            .and_then(|edits| crate::json_text::replace_strings(&self.source, &edits))
-            .filter(|text| serde_json::from_str::<Map<String, Value>>(text).is_ok_and(|parsed| parsed == self.doc));
-        if let Some(text) = in_place {
-            return self.write_text(text, permit);
-        }
-        let indent_str = match self.fingerprint.indent {
-            Indent::Spaces(n) => " ".repeat(n as usize),
-            Indent::Tabs => "\t".to_string(),
-            Indent::DefaultTwoSpaces => "  ".to_string(),
+        let on_disk = self.render()?;
+        callisto_model::atomic::atomic_write(&self.absolute, &on_disk, permit).map_err(|e| ManifestError::Write {
+            path: self.path.clone(),
+            message: e.to_string(),
+        })?;
+        crate::record_persist_call();
+        self.source = if self.fingerprint.common.has_bom {
+            without_bom(&on_disk).to_owned()
+        } else {
+            on_disk
         };
-
-        let mut map = IndexMap::new();
-        for (k, v) in &self.doc {
-            map.insert(k, v);
-        }
-
-        let mut out = format_json_pretty(&map, &indent_str)?;
-        if self.fingerprint.common.line_ending == crate::common::LineEnding::CrLf {
-            out = out.replace("\r\n", "\n").replace('\n', "\r\n");
-        }
-
-        // Trim the trailing newline after line-ending conversion and before the BOM prepend,
-        // so it cannot go through `common::FormatFingerprint::apply`'s combined step.
-        if !self.fingerprint.trailing_newline && out.ends_with('\n') {
-            if out.ends_with("\r\n") {
-                out.truncate(out.len() - 2);
-            } else {
-                out.truncate(out.len() - 1);
-            }
-        }
-
-        self.write_text(out, permit)
+        self.source_doc = self.doc.clone();
+        Ok(())
     }
 
     fn path(&self) -> &Path {

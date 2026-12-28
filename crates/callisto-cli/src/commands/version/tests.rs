@@ -354,6 +354,7 @@ fn handle_dry_run_text_output_carries_the_dry_run_marker_and_writes_nothing() {
         strict: false,
         allow_empty_changesets: true,
         no_refresh_lockfiles: true,
+        diff: false,
         emit_decision: None,
         emit_preview: None,
     };

@@ -162,6 +162,36 @@ fn handle_enter_after_exit_succeeds_and_keeps_changesets() {
     assert_eq!(state.initial_versions().unwrap()["a"].raw(), "1.0.0");
 }
 
+/// Resuming an exited `pre.json` with `pre enter` preserves its BOM, CRLF line endings, indentation, and v3 shape.
+#[test]
+fn handle_enter_resume_preserves_bom_crlf_indent_and_v3_shape() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    let root = tmp.path();
+    callisto_fixtures::git::init_repo(root);
+    std::fs::write(root.join("Cargo.toml"), "[workspace]\nmembers = []\nresolver = \"2\"\n").unwrap();
+    std::fs::write(root.join("callisto.toml"), "").unwrap();
+    std::fs::create_dir_all(root.join(".changeset")).unwrap();
+    let original = "\u{FEFF}{\r\n    \"mode\": \"exit\",\r\n    \"tag\": \"beta\"\r\n}\r\n";
+    std::fs::write(root.join(".changeset/pre.json"), original).unwrap();
+
+    let global = GlobalArgs {
+        format: OutputFormat::Text,
+        cwd: root.to_path_buf(),
+        dry_run: false,
+    };
+
+    assert_eq!(
+        handle(PreArgs::Enter { tag: "rc".to_string() }, &global).unwrap(),
+        std::process::ExitCode::SUCCESS
+    );
+
+    let written = std::fs::read_to_string(root.join(".changeset/pre.json")).unwrap();
+    assert_eq!(
+        written,
+        "\u{FEFF}{\r\n    \"mode\": \"pre\",\r\n    \"tag\": \"rc\"\r\n}\r\n"
+    );
+}
+
 /// `pre enter` while `pre.json`'s mode is already `pre` must fail with the typed
 /// `PreAlreadyActive` diagnostic, not a raw string error.
 #[test]

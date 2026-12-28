@@ -95,7 +95,7 @@ pub fn handle(args: PreArgs, global: &GlobalArgs) -> Result<ExitCode, CliError> 
                 source,
                 path: Some(pre_path.clone()),
             })?;
-            let pre_state = if let Some(existing_text) = existing_text {
+            let text = if let Some(existing_text) = existing_text {
                 let existing = parse_existing_pre_json(&existing_text)?;
                 if existing.mode == PreMode::Pre {
                     return Err(CliError::PreAlreadyActive);
@@ -103,20 +103,21 @@ pub fn handle(args: PreArgs, global: &GlobalArgs) -> Result<ExitCode, CliError> 
                 let existing = ws.resolve_pre_state_from_json(existing, &existing_text)?;
                 // Re-entering after `exit` carries the same initial-versions baseline and recorded
                 // changesets forward under the new tag, matching a resumed rather than a fresh cycle.
-                PreState {
+                let pre_state = PreState {
                     mode: PreMode::Pre,
                     tag: tag.clone(),
                     ..existing
-                }
+                };
+                write_pre_json_preserving(&pre_state, &existing_text)
             } else {
                 let initial = ws.initial_versions()?;
                 let mut snapshot = indexmap::IndexMap::new();
                 for (k, v) in initial {
                     snapshot.insert(k, v);
                 }
-                PreState::entering(tag.clone(), snapshot)
+                let pre_state = PreState::entering(tag.clone(), snapshot);
+                write_pre_json(&pre_state)
             };
-            let text = write_pre_json(&pre_state);
 
             let Some(permit) = permit else {
                 preview(global, "pre", &tag, &rel_pre_path, &text)?;

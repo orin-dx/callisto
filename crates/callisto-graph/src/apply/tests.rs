@@ -2991,3 +2991,199 @@ fn an_archive_move_already_made_is_accepted_only_for_the_planned_note() {
         );
     }
 }
+
+#[test]
+fn preview_version_plan_computes_exact_diffs_in_memory_without_disk_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+
+    // Mixed Cargo root: both a [workspace] with [workspace.dependencies] and a root [package].
+    let root_cargo = "[workspace]\nmembers = [\"crates/lib\"]\nresolver = \"2\"\n\n\
+        [workspace.dependencies]\nlib = { path = \"crates/lib\", version = \"^1.0.0\" }\n\n\
+        [package]\nname = \"app\"\nversion = \"1.0.0\"\nedition = \"2021\"\n\n\
+        [dependencies]\nlib = { workspace = true }\n";
+    let lib_cargo = "[package]\nname = \"lib\"\nversion = \"1.0.0\"\nedition = \"2021\"\n";
+    let changeset = "---\ncargo/app: minor\ncargo/lib: minor\n---\n\nAdd feature.\n";
+    let archived_note = "---\ncargo/lib: patch\n---\n\nPre fix.\n";
+    let pre_json = "{\r\n    \"mode\": \"pre\",\r\n    \"tag\": \"beta\",\r\n    \"initialVersions\": {},\r\n    \"changesets\": []\r\n}\r\n";
+
+    std::fs::create_dir_all(root.join("crates/lib")).unwrap();
+    std::fs::create_dir_all(root.join(".changeset")).unwrap();
+    std::fs::write(root.join("Cargo.toml"), root_cargo).unwrap();
+    std::fs::write(root.join("crates/lib/Cargo.toml"), lib_cargo).unwrap();
+    std::fs::write(root.join(".changeset/feat.md"), changeset).unwrap();
+    std::fs::write(root.join(".changeset/pre-fix.md"), archived_note).unwrap();
+    std::fs::write(root.join(".changeset/pre.json"), pre_json).unwrap();
+
+    let mut pre_state = callisto_model::format::parse_pre_json(pre_json).unwrap();
+    pre_state.changesets_mut().unwrap().push("feat".to_string());
+
+    let plan = VersionPlan {
+        bumps: vec![
+            PlannedBump {
+                package: PackageId::parse("cargo:app").unwrap(),
+                from: cargo_version("1.0.0"),
+                to: cargo_version("1.1.0"),
+                severity: Severity::Minor,
+                governed_by: None,
+                trigger: None,
+                writes: vec![VersionWriteTarget::Manifest(PathBuf::from("Cargo.toml"))],
+            },
+            PlannedBump {
+                package: PackageId::parse("cargo:lib").unwrap(),
+                from: cargo_version("1.0.0"),
+                to: cargo_version("1.1.0"),
+                severity: Severity::Minor,
+                governed_by: None,
+                trigger: None,
+                writes: vec![VersionWriteTarget::Manifest(PathBuf::from("crates/lib/Cargo.toml"))],
+            },
+        ],
+        rewrites: vec![crate::cascade::SpecRewrite {
+            key: crate::cascade::RewriteKey {
+                locator: Default::default(),
+                target: DepWriteTarget::CargoWorkspaceDependency {
+                    root_manifest: PathBuf::from("Cargo.toml"),
+                },
+                name: "lib".to_string(),
+                kind: Some(DepKind::Runtime),
+            },
+            dependency: PackageId::parse("cargo:lib").unwrap(),
+            from: callisto_model::DepSpec::Range(
+                callisto_model::VersionReq::parse("^1.0.0", Ecosystem::Cargo).unwrap(),
+                "^1.0.0".to_string(),
+            ),
+            to: callisto_model::DepSpec::Range(
+                callisto_model::VersionReq::parse("^1.1.0", Ecosystem::Cargo).unwrap(),
+                "^1.1.0".to_string(),
+            ),
+        }],
+        changelog_writes: vec![crate::plan::ChangelogWrite {
+            changelog_path: PathBuf::from("CHANGELOG.md"),
+            input: crate::changelog::ChangelogInput {
+                package: PackageId::parse("cargo:app").unwrap(),
+                to: Some(cargo_version("1.1.0")),
+                entries: vec![crate::changelog::ChangelogEntry {
+                    severity: Severity::Minor,
+                    source: crate::changelog::ChangeSource::Changeset {
+                        filename: "feat".to_string(),
+                        summary: "Add feature.".to_string(),
+                    },
+                }],
+                style: Default::default(),
+            },
+        }],
+        consumed_changesets: vec![PathBuf::from(".changeset/feat.md")],
+        archived_changesets: vec![crate::plan::ArchivedChangeset {
+            from: PathBuf::from(".changeset/pre-fix.md"),
+            to: PathBuf::from(".changeset/pre/pre-fix.md"),
+            duplicate: false,
+            text: archived_note.to_string(),
+        }],
+        pre_state_update: Some(pre_state),
+        pre_json_path: PathBuf::from(".changeset/pre.json"),
+        pre_json_original_text: Some(pre_json.to_string()),
+        ..Default::default()
+    };
+
+    let diffs = preview_version_plan(root, &plan).expect("preview must succeed");
+
+    let paths: Vec<&Path> = diffs.iter().map(|d| d.path.as_path()).collect();
+    assert_eq!(
+        paths,
+        vec![
+            Path::new(".changeset/feat.md"),
+            Path::new(".changeset/pre/pre-fix.md"),
+            Path::new(".changeset/pre-fix.md"),
+            Path::new(".changeset/pre.json"),
+            Path::new("CHANGELOG.md"),
+            Path::new("Cargo.toml"),
+            Path::new("crates/lib/Cargo.toml"),
+        ]
+    );
+
+    let by_path = |p: &str| diffs.iter().find(|d| d.path == Path::new(p)).unwrap();
+
+    // Mixed root Cargo.toml reflects BOTH the member version bump AND the workspace dependency rewrite.
+    let root_diff = by_path("Cargo.toml");
+    assert!(
+        root_diff.proposed.contains("version = \"1.1.0\""),
+        "{}",
+        root_diff.proposed
+    );
+    assert!(
+        root_diff.proposed.contains("version = \"^1.1.0\""),
+        "{}",
+        root_diff.proposed
+    );
+
+    // Consumed changeset is deleted; archived note is moved.
+    assert_eq!(by_path(".changeset/feat.md").proposed, "");
+    assert_eq!(by_path(".changeset/pre-fix.md").proposed, "");
+    assert_eq!(by_path(".changeset/pre/pre-fix.md").original, "");
+    assert_eq!(by_path(".changeset/pre/pre-fix.md").proposed, archived_note);
+
+    // Pre state preserves CRLF and 4-space indentation.
+    assert!(by_path(".changeset/pre.json")
+        .proposed
+        .contains("\r\n    \"changesets\": [\r\n"));
+
+    // Disk must remain completely untouched.
+    assert_eq!(std::fs::read_to_string(root.join("Cargo.toml")).unwrap(), root_cargo);
+    assert_eq!(
+        std::fs::read_to_string(root.join("crates/lib/Cargo.toml")).unwrap(),
+        lib_cargo
+    );
+    assert!(!root.join("CHANGELOG.md").exists());
+    assert!(root.join(".changeset/feat.md").exists());
+    assert!(!root.join(".changeset/pre/pre-fix.md").exists());
+}
+
+#[test]
+fn preview_version_plan_omits_unchanged_files_and_handles_delete_pre_json() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+
+    let cargo = "[package]\nname = \"a\"\nversion = \"1.1.0\"\nedition = \"2021\"\n";
+    let changelog = "# a\n\n## 1.1.0\n\n- Already there.\n";
+    let pre_json = "{\"mode\":\"exit\",\"tag\":\"beta\",\"initialVersions\":{},\"changesets\":[]}\n";
+    std::fs::create_dir_all(root.join(".changeset")).unwrap();
+    std::fs::write(root.join("Cargo.toml"), cargo).unwrap();
+    std::fs::write(root.join("CHANGELOG.md"), changelog).unwrap();
+    std::fs::write(root.join(".changeset/pre.json"), pre_json).unwrap();
+
+    let plan = VersionPlan {
+        bumps: vec![PlannedBump {
+            package: PackageId::parse("cargo:a").unwrap(),
+            from: cargo_version("1.0.0"),
+            to: cargo_version("1.1.0"),
+            severity: Severity::Minor,
+            governed_by: None,
+            trigger: None,
+            writes: vec![VersionWriteTarget::Manifest(PathBuf::from("Cargo.toml"))],
+        }],
+        changelog_writes: vec![crate::plan::ChangelogWrite {
+            changelog_path: PathBuf::from("CHANGELOG.md"),
+            input: crate::changelog::ChangelogInput {
+                package: PackageId::parse("cargo:a").unwrap(),
+                to: Some(cargo_version("1.1.0")),
+                entries: vec![crate::changelog::ChangelogEntry {
+                    severity: Severity::Minor,
+                    source: crate::changelog::ChangeSource::Changeset {
+                        filename: "x".to_string(),
+                        summary: "Already there.".to_string(),
+                    },
+                }],
+                style: Default::default(),
+            },
+        }],
+        delete_pre_json: Some(PathBuf::from(".changeset/pre.json")),
+        ..Default::default()
+    };
+
+    let diffs = preview_version_plan(root, &plan).expect("preview must succeed");
+    assert_eq!(diffs.len(), 1);
+    assert_eq!(diffs[0].path, PathBuf::from(".changeset/pre.json"));
+    assert_eq!(diffs[0].original, pre_json);
+    assert_eq!(diffs[0].proposed, "");
+}

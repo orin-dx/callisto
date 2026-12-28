@@ -215,6 +215,9 @@ pub struct VersionArgs {
     /// Allow versioning to proceed even if no changesets are pending.
     #[arg(long)]
     pub allow_empty_changesets: bool,
+    /// Print a unified diff preview of planned file edits (requires --dry-run, text format only).
+    #[arg(long)]
+    pub diff: bool,
     /// Writes the exact release decision this version plan authorizes --
     /// package, target version, and inclusion reason (changeset, fixed
     /// group, linked group, dependency cascade, or pre-release policy) --

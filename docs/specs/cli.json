@@ -29,10 +29,11 @@
     },
     {
       "name": "version",
-      "signature": "callisto version [--no-refresh-lockfiles] [--strict] [--allow-empty-changesets] [--emit-decision <PATH>] [--emit-preview <PATH>]",
-      "description": "Consumes pending changesets and applies the planned version bumps. `--emit-decision` and `--emit-preview` are release-workflow plumbing, hidden from help.",
+      "signature": "callisto version [--no-refresh-lockfiles] [--strict] [--allow-empty-changesets] [--diff] [--emit-decision <PATH>] [--emit-preview <PATH>]",
+      "description": "Consumes pending changesets and applies the planned version bumps. `--diff` requires `--dry-run` and prints unified diffs of planned file edits in text format. `--emit-decision` and `--emit-preview` are release-workflow plumbing, hidden from help.",
       "error_conditions": [
-        "With --strict, no pending changesets exits 1 with an error diagnostic."
+        "With --strict, no pending changesets exits 1 with an error diagnostic.",
+        "`--diff` without `--dry-run` (usage error, exit 2)."
       ]
     },
     {
@@ -281,7 +282,7 @@
     },
     {
       "id": "CLI-INIT-14",
-      "criterion": "When `.changeset/config.json` is a JSON object, init translates `fixed` into `[[fixed-group]]` entries named `fixed-<n>`, with each member pattern of a group that uses only names, `*` and `?` matched as a glob against npm package names (a package's npm name, whatever its primary id) and written as the packages that exist now. A group with a `!`, `{`, `[` or `(` in any pattern is not written: its warning names the group and carries the `[[fixed-group]]` block, with today's members, to paste after review. Init also generates the workflow's branch filter from `baseBranch` in place of the detected default branch. Every other key it does not carry over (`linked`, `ignore`, `updateInternalDependencies`, `changelog`, `commit` and any unknown key, but not `$schema`, and not an empty `fixed`, `linked` or `ignore`) gets one `changesets-config-key-dropped` warning diagnostic naming the key. The `fixed` warning says packages created later must be added by hand and names each pattern that matched no npm package. The `linked` warning says to write a `[[linked-group]]` with the same members by hand. With `--versioning fixed` the translated groups are dropped and a warning says so. A `baseBranch` with no generated workflow gets a warning."
+      "criterion": "When `.changeset/config.json` is a JSON object (a leading UTF-8 BOM is ignored), init translates `fixed` into `[[fixed-group]]` entries named `fixed-<n>` and `linked` into `[[linked-group]]` entries named `linked-<n>`, with each member pattern of a group that uses only names, `*` and `?` matched as a glob against npm package names (a package's npm name, whatever its primary id) and written as the packages that exist now. A group with a `!`, `{`, `[` or `(` in any pattern is not written: its warning names the group and carries the `[[fixed-group]]` or `[[linked-group]]` block, with today's members, to paste after review. If a `linked` group shares a member with a `fixed` group, that conflicting `linked` group is held back with a warning instead of writing an invalid configuration. Init also generates the workflow's branch filter from `baseBranch` in place of the detected default branch. Every other key it does not carry over (`ignore`, `updateInternalDependencies`, `changelog`, `commit` and any unknown key, but not `$schema`, and not an empty `fixed`, `linked` or `ignore`) gets one `changesets-config-key-dropped` warning diagnostic naming the key. The `fixed` and `linked` warnings say packages created later must be added by hand and name each pattern that matched no npm package. With `--versioning fixed` both translated `fixed` and `linked` groups are dropped and warnings say so. A `baseBranch` with no generated workflow gets a warning."
     },
     {
       "id": "CLI-INIT-15",
@@ -331,7 +332,7 @@
     },
     {
       "id": "CLI-PRE-01",
-      "criterion": "`callisto pre enter <tag>` writes .changeset/pre.json with mode `pre`, the tag and each package's initial version; `callisto pre exit` sets its mode to `exit`. When pre.json already exists with mode `exit`, `pre enter` resumes the cycle: it keeps the existing `initialVersions` and `changesets` and only updates `mode` to `pre` and `tag` to the new value."
+      "criterion": "`callisto pre enter <tag>` writes .changeset/pre.json with mode `pre`, the tag and each package's initial version; `callisto pre exit` sets its mode to `exit`. When pre.json already exists with mode `exit`, `pre enter` resumes the cycle: it keeps the existing `initialVersions` and `changesets` (or the minimal Changesets v3 shape), preserves the file's BOM, line endings and indentation, and only updates `mode` to `pre` and `tag` to the new value."
     },
     {
       "id": "CLI-PRE-02",

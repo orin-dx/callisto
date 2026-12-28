@@ -255,7 +255,7 @@ fn run_queued<'a, R: CommandRunner>(
     }
     let mut answers = collect_answers(&args, &facts, &requested, prompting, prompter)?;
 
-    notes.items.extend(migration.apply_fixed_groups(&mut answers));
+    notes.items.extend(migration.apply_groups(&mut answers));
     if facts.origin.is_none() {
         notes.items.push(callisto_model::Diagnostic {
             code: callisto_model::DiagnosticCode::InitOriginMissing,
@@ -693,6 +693,7 @@ fn collect_answers(
         versioning,
         binaries: None,
         fixed_groups: Vec::new(),
+        linked_groups: Vec::new(),
     };
 
     let binaries: Vec<&InitPackage> = facts.binary_packages().collect();
@@ -743,6 +744,7 @@ fn collect_answers(
             targets,
         }),
         fixed_groups: Vec::new(),
+        linked_groups: Vec::new(),
     })
 }
 

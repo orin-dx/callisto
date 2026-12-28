@@ -61,9 +61,9 @@ fn migrate_in(root: &Path) -> Migration {
     migrate(root, &detect_in(root).unwrap())
 }
 
-/// The warning `init` gives under independent versioning, for tests that need no answers back.
-fn apply(migration: &Migration) -> Option<Diagnostic> {
-    migration.apply_fixed_groups(&mut InitAnswers { ..INDEPENDENT })
+/// The warnings `init` gives under independent versioning, for tests that need no answers back.
+fn apply(migration: &Migration) -> Vec<Diagnostic> {
+    migration.apply_groups(&mut InitAnswers { ..INDEPENDENT })
 }
 
 fn messages(migration: &Migration) -> Vec<&str> {
@@ -88,22 +88,24 @@ fn v2_config_expands_fixed_globs_and_flags_access_and_reports_ignored_keys() {
     let migration = migrate_in(dir.path());
 
     let mut answers = INDEPENDENT;
-    migration.apply_fixed_groups(&mut answers);
+    let applied = migration.apply_groups(&mut answers);
     assert_eq!(
         answers.fixed_groups,
-        vec![FixedGroup {
+        vec![MigratedGroup {
             name: "fixed-1".to_owned(),
             members: ["npm/@acme/cli", "npm/@acme/core", "npm/@acme/site", "npm/@acme/utils"]
                 .map(str::to_owned)
                 .to_vec(),
         }]
     );
+    assert!(answers.linked_groups.is_empty());
     assert_eq!(migration.base_branch.as_ref().map(BranchName::as_str), Some("main"));
     assert_eq!(
         migration.public_scoped,
         ["npm/@acme/cli", "npm/@acme/core", "npm/@acme/utils"]
     );
-    let fixed = apply(&migration).unwrap();
+    assert_eq!(applied.len(), 1);
+    let fixed = &applied[0];
     assert!(
         fixed.message.contains("add packages created later by hand"),
         "{}",
@@ -126,24 +128,66 @@ fn v2_config_expands_fixed_globs_and_flags_access_and_reports_ignored_keys() {
     }));
 }
 
-// A v3 config: public access is no hazard, `linked` and `ignore` are reported without translation, and the keys
-// only 3.x writes are reported like any other.
+// A v3 config: public access is no hazard, `linked` translates to `[[linked-group]]`, `ignore` is warned, and the
+// keys only 3.x writes are reported like any other.
 #[test]
-fn v3_config_warns_linked_and_ignore_and_writes_no_groups() {
+fn v3_config_translates_linked_groups_and_warns_ignore_and_other_keys() {
     let dir = npm_workspace(Some(CHANGESETS_V3));
-    let migration = migrate_in(dir.path());
+    let facts = detect_in(dir.path()).unwrap();
+    let migration = migrate(dir.path(), &facts);
 
-    assert!(apply(&migration).is_none());
+    let mut answers = INDEPENDENT;
+    let applied = migration.apply_groups(&mut answers);
+    assert!(answers.fixed_groups.is_empty());
+    assert_eq!(
+        answers.linked_groups,
+        vec![MigratedGroup {
+            name: "linked-1".to_owned(),
+            members: ["npm/@acme/cli", "npm/tool"].map(str::to_owned).to_vec(),
+        }]
+    );
+    assert_eq!(applied.len(), 1);
+    assert!(
+        applied[0]
+            .message
+            .contains("`linked` became `[[linked-group]]` (linked-1)"),
+        "{}",
+        applied[0].message
+    );
+    let config = parse(&render_config(&facts, &answers));
+    let linked_groups = config["linked-group"].as_array().unwrap();
+    assert_eq!(linked_groups.len(), 1);
+    assert_eq!(linked_groups[0]["name"].as_str(), Some("linked-1"));
+    assert_eq!(
+        linked_groups[0]["members"],
+        toml::Value::Array(vec!["npm/@acme/cli".into(), "npm/tool".into()])
+    );
+
     assert!(migration.public_scoped.is_empty());
     assert_eq!(migration.base_branch.as_ref().map(BranchName::as_str), Some("release"));
-    let linked = message_for(&migration, "linked");
-    assert!(linked.contains("[[linked-group]]"), "{linked}");
     let ignore = message_for(&migration, "ignore");
     assert!(ignore.contains("still versioned"), "{ignore}");
     for key in ["changelog", "commit", "updateInternalDependencies", "privatePackages"] {
         message_for(&migration, key);
     }
-    assert_eq!(migration.diagnostics.len(), 6, "{:?}", messages(&migration));
+    assert_eq!(migration.diagnostics.len(), 5, "{:?}", messages(&migration));
+}
+
+// A UTF-8 BOM on `.changeset/config.json` is stripped cleanly before parsing.
+#[test]
+fn bom_prefixed_changesets_config_is_parsed() {
+    let bom_config = format!("\u{FEFF}{CHANGESETS_V3}");
+    let dir = npm_workspace(Some(&bom_config));
+    let migration = migrate_in(dir.path());
+    let mut answers = INDEPENDENT;
+    migration.apply_groups(&mut answers);
+    assert_eq!(answers.linked_groups.len(), 1);
+    assert_eq!(answers.linked_groups[0].name, "linked-1");
+    assert_eq!(migration.base_branch.as_ref().map(BranchName::as_str), Some("release"));
+    assert_eq!(
+        base_branch(dir.path()).as_ref().map(BranchName::as_str),
+        Some("release")
+    );
 }
 
 // The hazard names only packages that would change visibility: an explicit `publishConfig.access`, an unscoped
@@ -181,7 +225,8 @@ fn fixed_patterns_matching_nothing_are_named_and_write_no_group() {
     let dir = npm_workspace(Some(r#"{"fixed":[["@other/*","missing"]],"access":"public"}"#));
     let migration = migrate_in(dir.path());
     let mut answers = INDEPENDENT;
-    let fixed = migration.apply_fixed_groups(&mut answers).unwrap().message;
+    let applied = migration.apply_groups(&mut answers);
+    let fixed = &applied[0].message;
     assert!(answers.fixed_groups.is_empty());
     assert!(fixed.contains("@other/*") && fixed.contains("missing"), "{fixed}");
     assert!(
@@ -198,7 +243,7 @@ fn fixed_globs_match_names_the_way_changesets_does() {
     ));
     let migration = migrate_in(dir.path());
     let mut answers = INDEPENDENT;
-    migration.apply_fixed_groups(&mut answers);
+    migration.apply_groups(&mut answers);
     let groups: Vec<(&str, Vec<&str>)> = answers
         .fixed_groups
         .iter()
@@ -218,14 +263,14 @@ fn fixed_globs_match_names_the_way_changesets_does() {
 #[test]
 fn groups_with_extglob_negation_brace_or_class_patterns_are_held_back_with_a_paste_block() {
     let dir = npm_workspace(Some(
-        r#"{"fixed":[["@acme/@(cli|core)"],["!@acme/utils"],["@acme/{cli,core}"],["@acme/[cu]*"],["@acme/utils","tool"]],"access":"public"}"#,
+        r#"{"fixed":[["@acme/@(cli|core)"],["!@acme/utils"],["@acme/{cli,core}"],["@acme/[cu]*"],["@acme/utils","tool"]],"linked":[["!@acme/site"]],"access":"public"}"#,
     ));
     let migration = migrate_in(dir.path());
     let mut answers = INDEPENDENT;
-    migration.apply_fixed_groups(&mut answers);
+    migration.apply_groups(&mut answers);
     assert_eq!(
         answers.fixed_groups,
-        vec![FixedGroup {
+        vec![MigratedGroup {
             name: "fixed-5".to_owned(),
             members: ["npm/@acme/utils", "npm/tool"].map(str::to_owned).to_vec(),
         }]
@@ -256,6 +301,11 @@ fn groups_with_extglob_negation_brace_or_class_patterns_are_held_back_with_a_pas
         "{}",
         held[2]
     );
+    let linked_held = message_for(&migration, "linked");
+    assert!(
+        linked_held.contains("[[linked-group]]\nname = \"linked-1\""),
+        "{linked_held}"
+    );
 }
 
 // `?` stands for one character in both matchers, so a group using only it translates.
@@ -263,7 +313,7 @@ fn groups_with_extglob_negation_brace_or_class_patterns_are_held_back_with_a_pas
 fn a_question_mark_pattern_translates() {
     let dir = npm_workspace(Some(r#"{"fixed":[["@acme/co?e","tool"]],"access":"public"}"#));
     let mut answers = INDEPENDENT;
-    migrate_in(dir.path()).apply_fixed_groups(&mut answers);
+    migrate_in(dir.path()).apply_groups(&mut answers);
     assert_eq!(answers.fixed_groups[0].members, ["npm/@acme/core", "npm/tool"]);
 }
 
@@ -304,7 +354,7 @@ fn colocated_cargo_and_npm_packages_are_found_by_their_npm_name() {
 
     let migration = migrate(dir.path(), &facts);
     let mut answers = INDEPENDENT;
-    migration.apply_fixed_groups(&mut answers);
+    migration.apply_groups(&mut answers);
     assert_eq!(
         answers.fixed_groups[0].members,
         ["cargo/native-lib", "npm/@scope/other"]
@@ -317,7 +367,7 @@ fn colocated_cargo_and_npm_packages_are_found_by_their_npm_name() {
 fn no_changesets_config_object_migrates_nothing() {
     let dir = npm_workspace(None);
     let migration = migrate_in(dir.path());
-    assert!(apply(&migration).is_none() && migration.public_scoped.is_empty());
+    assert!(apply(&migration).is_empty() && migration.public_scoped.is_empty());
     assert!(migration.diagnostics.is_empty() && migration.base_branch.is_none());
 
     std::fs::create_dir_all(dir.path().join(".changeset")).unwrap();
@@ -328,40 +378,116 @@ fn no_changesets_config_object_migrates_nothing() {
 // A malformed value is reported, not translated or guessed at.
 #[test]
 fn malformed_values_are_reported_and_not_translated() {
-    let dir = npm_workspace(Some(r#"{"fixed":"@acme/*","baseBranch":7,"access":"public"}"#));
+    let dir = npm_workspace(Some(
+        r#"{"fixed":"@acme/*","linked":42,"baseBranch":7,"access":"public"}"#,
+    ));
     let migration = migrate_in(dir.path());
-    assert!(apply(&migration).is_none() && migration.base_branch.is_none());
+    assert!(apply(&migration).is_empty() && migration.base_branch.is_none());
     assert!(message_for(&migration, "fixed").contains("list of lists"));
+    assert!(message_for(&migration, "linked").contains("list of lists"));
     assert!(message_for(&migration, "baseBranch").contains("not a branch name"));
 }
 
-// Fixed versioning already groups everything; carried-over groups are dropped and the drop is reported.
+// Fixed versioning already groups everything; both fixed and linked carried-over groups are dropped with warnings.
 #[test]
-fn fixed_versioning_drops_carried_over_groups_with_a_warning() {
-    let dir = npm_workspace(Some(CHANGESETS_V2));
+fn fixed_versioning_drops_carried_over_fixed_and_linked_groups_with_warnings() {
+    let dir = npm_workspace(Some(
+        r#"{"fixed":[["@acme/cli","@acme/core"]],"linked":[["@acme/utils","tool"]],"access":"public"}"#,
+    ));
     let migration = migrate_in(dir.path());
     let facts = detect_in(dir.path()).unwrap();
 
     let mut independent = INDEPENDENT;
-    let carried = migration.apply_fixed_groups(&mut independent).unwrap();
-    assert!(carried.message.contains("became"), "{}", carried.message);
+    let carried = migration.apply_groups(&mut independent);
+    assert_eq!(carried.len(), 2, "{carried:?}");
     let config = parse(&render_config(&facts, &independent));
-    let groups = config["fixed-group"].as_array().unwrap();
-    assert_eq!(groups.len(), 1);
-    assert_eq!(groups[0]["name"].as_str(), Some("fixed-1"));
-    assert_eq!(groups[0]["members"].as_array().unwrap().len(), 4);
+    assert_eq!(config["fixed-group"].as_array().unwrap().len(), 1);
+    assert_eq!(config["fixed-group"][0]["name"].as_str(), Some("fixed-1"));
+    assert_eq!(config["linked-group"].as_array().unwrap().len(), 1);
+    assert_eq!(config["linked-group"][0]["name"].as_str(), Some("linked-1"));
 
     let mut fixed = InitAnswers {
         versioning: Versioning::Fixed,
         ..INDEPENDENT
     };
-    let dropped = migration.apply_fixed_groups(&mut fixed).unwrap();
-    assert!(dropped.message.contains("`fixed`") && dropped.message.contains("--versioning fixed"));
+    let dropped = migration.apply_groups(&mut fixed);
+    assert_eq!(dropped.len(), 2, "{dropped:?}");
+    assert!(dropped
+        .iter()
+        .any(|d| d.message.contains("`fixed`") && d.message.contains("--versioning fixed")));
+    assert!(dropped
+        .iter()
+        .any(|d| d.message.contains("`linked`") && d.message.contains("--versioning fixed")));
     let config = parse(&render_config(&facts, &fixed));
     assert_eq!(config["fixed-group"][0]["name"].as_str(), Some("all"));
+    assert!(config.get("linked-group").is_none());
 
     let none = migrate_in(npm_workspace(None).path());
-    assert!(none.apply_fixed_groups(&mut fixed).is_none(), "nothing to drop");
+    assert!(none.apply_groups(&mut fixed).is_empty(), "nothing to drop");
+}
+
+// If `.changeset/config.json` places the same package in both `fixed` and `linked`, hold back the conflicting linked
+// group with a warning so the generated `callisto.toml` stays valid.
+#[test]
+fn linked_group_overlapping_fixed_group_is_held_back_with_warning() {
+    let dir = npm_workspace(Some(
+        r#"{"fixed":[["@acme/cli","@acme/core"]],"linked":[["@acme/cli","tool"],["@acme/utils","@acme/site"]],"access":"public"}"#,
+    ));
+    let facts = detect_in(dir.path()).unwrap();
+    let migration = migrate(dir.path(), &facts);
+    let mut answers = INDEPENDENT;
+    let warnings = migration.apply_groups(&mut answers);
+
+    assert_eq!(answers.fixed_groups.len(), 1);
+    assert_eq!(
+        answers.linked_groups,
+        vec![MigratedGroup {
+            name: "linked-2".to_owned(),
+            members: ["npm/@acme/utils", "npm/@acme/site"].map(str::to_owned).to_vec(),
+        }]
+    );
+    assert!(
+        warnings
+            .iter()
+            .any(|d| d.message.contains("linked-1") && d.message.contains("npm/@acme/cli")),
+        "{warnings:?}"
+    );
+    // Rendered config must resolve cleanly without E109 group-conflict errors.
+    let rendered = render_config(&facts, &answers);
+    let raw = crate::config::resolve::parse_raw(&dir.path().join("callisto.toml"), &rendered).unwrap();
+    assert!(crate::config::resolve(dir.path(), raw).is_ok());
+}
+
+// Two `linked` groups that share a member cannot both be written without triggering E249; keep the first and hold back
+// the overlapping later group with a warning so the generated config resolves cleanly.
+#[test]
+fn overlapping_linked_groups_hold_back_later_group_with_warning() {
+    let dir = npm_workspace(Some(
+        r#"{"linked":[["@acme/c*","tool"],["@acme/core","@acme/utils"]],"access":"public"}"#,
+    ));
+    let facts = detect_in(dir.path()).unwrap();
+    let migration = migrate(dir.path(), &facts);
+    let mut answers = INDEPENDENT;
+    let warnings = migration.apply_groups(&mut answers);
+
+    assert_eq!(
+        answers.linked_groups,
+        vec![MigratedGroup {
+            name: "linked-1".to_owned(),
+            members: ["npm/@acme/cli", "npm/@acme/core", "npm/tool"]
+                .map(str::to_owned)
+                .to_vec(),
+        }]
+    );
+    assert!(
+        warnings
+            .iter()
+            .any(|d| d.message.contains("linked-2") && d.message.contains("npm/@acme/core")),
+        "{warnings:?}"
+    );
+    let rendered = render_config(&facts, &answers);
+    let raw = crate::config::resolve::parse_raw(&dir.path().join("callisto.toml"), &rendered).unwrap();
+    assert!(crate::config::resolve(dir.path(), raw).is_ok());
 }
 
 // `baseBranch` has no config key; it is reported only when no workflow consumes it.

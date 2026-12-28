@@ -2204,8 +2204,23 @@ fn plan_version_takes_the_flat_layout_from_config() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     style_repo(root, Some("[changelog]\nlayout = \"flat\"\n"), None);
-    assert_eq!(
-        planned_style(root, Some("2026-11-08")).layout,
-        crate::changelog::ChangelogLayout::Flat
-    );
+    let style = planned_style(root, Some("2026-11-08"));
+    assert_eq!(style.layout, crate::changelog::ChangelogLayout::Flat);
+    assert!(style.changeset_prs.is_empty());
+}
+
+#[test]
+fn plan_version_populates_changeset_pr_attribution_for_grouped_layout() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    git_init_with_commit(root);
+    write_pkg_a(root, "1.0.0");
+    std::fs::write(root.join("callisto.toml"), RELEASE_CONFIG).unwrap();
+    commit_all(root, "add pkg-a");
+    write_changeset(root, "a.md");
+    commit_all(root, "feat: add a (#77)");
+
+    let style = planned_style(root, Some("2026-11-08"));
+    assert_eq!(style.repository.as_deref(), Some("acme/widgets"));
+    assert_eq!(style.changeset_prs.get("a"), Some(&77));
 }

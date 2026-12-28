@@ -334,6 +334,7 @@ fn styled(
             layout,
             date: date.map(str::to_owned),
             compare_url: url.map(str::to_owned),
+            ..Default::default()
         },
     }
 }
@@ -512,4 +513,92 @@ fn grouped_header_line_shows_whichever_facts_are_known() {
         "_[compare](https://x/compare/a...b)_"
     );
     assert_eq!(line(None, None), "### Patch Changes");
+}
+
+#[test]
+fn grouped_layout_appends_pr_links_to_headline_only_and_handles_archived_ids() {
+    use std::collections::BTreeMap;
+
+    let mut prs = BTreeMap::new();
+    prs.insert("feat-one".to_string(), 42);
+    prs.insert("archived-two".to_string(), 99);
+
+    let entries = vec![
+        entry(
+            Severity::Minor,
+            ChangeSource::Changeset {
+                filename: "feat-one".to_string(),
+                summary: "**New feature.** Adds widgets.\n\n- Detail line.\n\n**Breaking:** Old flag removed."
+                    .to_string(),
+            },
+        ),
+        entry(
+            Severity::Patch,
+            ChangeSource::Changeset {
+                filename: format!("{}archived-two", crate::aggregate::ARCHIVED_ID_PREFIX),
+                summary: "Fix edge case.".to_string(),
+            },
+        ),
+        entry(
+            Severity::Patch,
+            ChangeSource::Changeset {
+                filename: "untracked".to_string(),
+                summary: "Direct push fix.".to_string(),
+            },
+        ),
+    ];
+
+    let with_repo = ChangelogInput {
+        package: PackageId::parse("my-pkg").unwrap(),
+        to: Some(Version::parse("1.2.0", VersionGrammar::SemVer).unwrap()),
+        entries: entries.clone(),
+        style: ChangelogStyle {
+            layout: ChangelogLayout::Grouped,
+            date: None,
+            compare_url: None,
+            repository: Some("orin-dx/callisto".to_string()),
+            changeset_prs: prs.clone(),
+        },
+    };
+    let rendered = render_section(&with_repo).unwrap();
+    assert_eq!(
+        rendered,
+        "## 1.2.0\n\n\
+         ### Minor Changes\n\n\
+         - **New feature.** Adds widgets. ([#42](https://github.com/orin-dx/callisto/pull/42))\n\n  \
+         - Detail line.\n\n  \
+         **Breaking:** Old flag removed.\n\n\
+         ### Patch Changes\n\n\
+         - Fix edge case. ([#99](https://github.com/orin-dx/callisto/pull/99))\n\
+         - Direct push fix.\n"
+    );
+
+    let without_repo = ChangelogInput {
+        style: ChangelogStyle {
+            repository: None,
+            ..with_repo.style.clone()
+        },
+        ..with_repo.clone()
+    };
+    let rendered_no_repo = render_section(&without_repo).unwrap();
+    assert!(rendered_no_repo.contains("- **New feature.** Adds widgets. (#42)\n"));
+    assert!(rendered_no_repo.contains("- Fix edge case. (#99)\n"));
+    assert!(!rendered_no_repo.contains("https://github.com/"));
+
+    let flat = ChangelogInput {
+        style: ChangelogStyle {
+            layout: ChangelogLayout::Flat,
+            ..with_repo.style
+        },
+        ..with_repo
+    };
+    let rendered_flat = render_section(&flat).unwrap();
+    assert!(
+        !rendered_flat.contains("#42"),
+        "flat layout must stay unchanged:\n{rendered_flat}"
+    );
+    assert!(
+        !rendered_flat.contains("#99"),
+        "flat layout must stay unchanged:\n{rendered_flat}"
+    );
 }

@@ -21,16 +21,21 @@ pub struct PyprojectToml {
 
 impl PyprojectToml {
     pub fn open(decl: &ManifestDecl, ctx: &OpenContext<'_>) -> Result<Self, ManifestError> {
+        let abs_path = ctx.workspace_root.join(&decl.path);
+        let content = fs::read_to_string(&abs_path).map_err(|e| ManifestError::Read {
+            path: decl.path.clone(),
+            message: e.to_string(),
+        })?;
+        Self::from_source(decl, &content, ctx)
+    }
+
+    /// Parses a `pyproject.toml` manifest from in-memory `content` without reading disk.
+    pub fn from_source(decl: &ManifestDecl, content: &str, ctx: &OpenContext<'_>) -> Result<Self, ManifestError> {
         let rel_path = decl.path.clone();
         let abs_path = ctx.workspace_root.join(&rel_path);
 
-        let content = fs::read_to_string(&abs_path).map_err(|e| ManifestError::Read {
-            path: rel_path.clone(),
-            message: e.to_string(),
-        })?;
-
-        let fingerprint = crate::common::FormatFingerprint::detect(&content);
-        let clean_content = content.strip_prefix('\u{FEFF}').unwrap_or(&content);
+        let fingerprint = crate::common::FormatFingerprint::detect(content);
+        let clean_content = content.strip_prefix('\u{FEFF}').unwrap_or(content);
 
         let doc: toml_edit::DocumentMut =
             clean_content
@@ -48,10 +53,6 @@ impl PyprojectToml {
             document: doc,
             fingerprint,
         })
-    }
-
-    fn render(&self) -> String {
-        self.fingerprint.apply(&self.document.to_string())
     }
 }
 
@@ -370,8 +371,12 @@ fn normalize_poetry_version_spec(raw: &str) -> String {
 }
 
 impl Manifest for PyprojectToml {
+    fn render(&self) -> Result<String, ManifestError> {
+        Ok(self.fingerprint.apply(&self.document.to_string()))
+    }
+
     fn persist(&mut self, permit: &ApplyPermit) -> Result<(), ManifestError> {
-        let content = self.render();
+        let content = self.render()?;
         atomic_write(&self.absolute, &content, permit).map_err(|e| ManifestError::Write {
             path: self.path.clone(),
             message: e.to_string(),

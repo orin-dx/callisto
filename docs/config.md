@@ -54,7 +54,7 @@ preserve-npm-ranges = true
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `layout` | string (`"grouped"` \| `"flat"`) | `"grouped"` | `grouped` writes a date line (with a compare link when the repository is known, from `[release] forge-repository` or else the GitHub `origin` remote, and the previous version has a tag), then `### Major Changes`, `### Minor Changes` and `### Patch Changes` groups, omitting empty ones; dependency updates sit under Patch Changes; a package that only released with its group has no groups, just that line. `flat` writes one bullet list under the version heading, as before layouts existed. Sections already in a changelog are never rewritten. |
+| `layout` | string (`"grouped"` \| `"flat"`) | `"grouped"` | `grouped` writes a date line (with a compare link when the repository is known, from `[release] forge-repository` or else the GitHub `origin` remote, and the previous version has a tag), then `### Major Changes`, `### Minor Changes` and `### Patch Changes` groups, omitting empty ones; changeset headlines gain a `([#N](https://github.com/<owner>/<repo>/pull/N))` link when the adding commit names a PR and the repository is known (or `(#N)` without a repository); dependency updates sit under Patch Changes; a package that only released with its group has no groups, just that line. `flat` writes one bullet list under the version heading with no date line or PR links, as before layouts existed. Sections already in a changelog are never rewritten. |
 
 Example: `layout = "flat"`.
 
@@ -178,7 +178,7 @@ members = ["cargo/callisto-model", "cargo/callisto-manifests", "cargo/callisto-g
 | Changesets key | `init` does |
 | --- | --- |
 | `fixed` | Writes `[[fixed-group]]` entries named `fixed-<n>`. Names are npm package names. Globs expand to the npm packages that exist now, so add packages created later by hand. A group using `!`, `{`, `[` or `(` (negation, braces, classes, extglobs) is not written: the warning gives the block to paste once you have checked its members. |
-| `linked` | Warns and writes nothing. Write a `[[linked-group]]` with the same members by hand; it releases as Changesets does. |
+| `linked` | Writes `[[linked-group]]` entries named `linked-<n>` with the same npm glob expansion and hold-back rules as `fixed`. A linked group that overlaps a `fixed` group is held back with a warning so the generated config stays valid; under `--versioning fixed`, both `fixed` and `linked` groups are dropped with warnings. |
 | `ignore` | Warns and writes nothing. An ignored package is still versioned; `publish-to = ["none"]` stops its publishing. |
 | `access` | Writes nothing. Without `--yes`, `init` refuses (E342) when `access` is `restricted` or absent and a scoped npm package has no `publishConfig.access`, because callisto publishes it as public. Set `publishConfig.access` in each package.json, or pass `--yes`. |
 | `baseBranch` | Sets the branch filter of the generated workflow. |

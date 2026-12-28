@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use callisto_model::{CommitSha, DepKind, GroupKind, GroupName, PackageId, Severity, Version};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,6 +24,10 @@ pub struct ChangelogStyle {
     /// `YYYY-MM-DD`.
     pub date: Option<String>,
     pub compare_url: Option<String>,
+    /// GitHub `owner/repo` slug for pull request links.
+    pub repository: Option<String>,
+    /// Changeset id to the pull request number that added it.
+    pub changeset_prs: BTreeMap<String, u64>,
 }
 
 impl Default for ChangelogStyle {
@@ -31,6 +37,8 @@ impl Default for ChangelogStyle {
             layout: ChangelogLayout::Flat,
             date: None,
             compare_url: None,
+            repository: None,
+            changeset_prs: BTreeMap::new(),
         }
     }
 }

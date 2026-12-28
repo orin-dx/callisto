@@ -1,7 +1,7 @@
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use crate::changelog::{ChangeSource, ChangelogEntry, ChangelogInput, ChangelogStyle};
+use crate::changelog::{ChangeSource, ChangelogEntry, ChangelogInput, ChangelogLayout, ChangelogStyle};
 use callisto_manifests::{open, OpenContext};
 use callisto_model::{BumpReason, CommandRunner, GroupKind, ManifestRole, Severity};
 
@@ -103,6 +103,10 @@ fn encode_ref(reference: &str) -> String {
 }
 
 /// The header facts for `id`'s section. A compare link needs a known repository and a tag on the previous version.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "pure section-style assembly from precomputed plan facts"
+)]
 fn changelog_style<R: CommandRunner, D: DependencyResolver>(
     ws: &Workspace<'_, R, D>,
     repository: Option<&callisto_model::GitHubRepository>,
@@ -111,6 +115,7 @@ fn changelog_style<R: CommandRunner, D: DependencyResolver>(
     from: &callisto_model::Version,
     to: &callisto_model::Version,
     date: Option<&str>,
+    changeset_prs: &BTreeMap<String, u64>,
 ) -> ChangelogStyle {
     let compare_url = repository
         .zip(crate::commands::release_decision::tag_of_version(tags, id, from))
@@ -127,6 +132,8 @@ fn changelog_style<R: CommandRunner, D: DependencyResolver>(
         layout: ws.config.changelog_layout,
         date: date.map(str::to_owned),
         compare_url,
+        repository: repository.map(|repo| repo.as_slug().to_owned()),
+        changeset_prs: changeset_prs.clone(),
     }
 }
 
@@ -209,6 +216,13 @@ pub fn plan_version_dated<R: CommandRunner, D: DependencyResolver, I: SeverityIn
         pre_state.as_ref(),
         inference,
     )?;
+
+    // One git log per version plan when grouped changelogs have pending changesets; zero otherwise.
+    let changeset_prs = if ws.config.changelog_layout == ChangelogLayout::Grouped && !agg.changelog_inputs.is_empty() {
+        crate::changeset_prs::changeset_pull_requests(ws.git_access(), &ws.config.changesets_dir)?
+    } else {
+        BTreeMap::new()
+    };
 
     let mut seed = agg.severities();
     let mut reasons = agg.reasons();
@@ -336,7 +350,7 @@ pub fn plan_version_dated<R: CommandRunner, D: DependencyResolver, I: SeverityIn
                 }
             };
 
-            input.style = changelog_style(ws, repository.as_ref(), tags, id, &from, &to, date);
+            input.style = changelog_style(ws, repository.as_ref(), tags, id, &from, &to, date, &changeset_prs);
 
             if let Some(group_name) = group_check
                 .new_members
