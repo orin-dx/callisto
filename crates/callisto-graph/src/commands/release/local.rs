@@ -199,8 +199,16 @@ fn first_release_packages<R: CommandRunner, D: DependencyResolver>(
     workspace: &Workspace<'_, R, D>,
     decision: &callisto_model::ReleaseDecisionV1,
 ) -> Result<std::collections::BTreeSet<ReleasePackageId>, GraphError> {
-    let tags = workspace.tags()?;
     let owners = crate::commands::release_decision::ReleaseOwners::of(workspace)?;
+    first_release_packages_with_owners(workspace, decision, &owners)
+}
+
+fn first_release_packages_with_owners<R: CommandRunner, D: DependencyResolver>(
+    workspace: &Workspace<'_, R, D>,
+    decision: &callisto_model::ReleaseDecisionV1,
+    owners: &crate::commands::release_decision::ReleaseOwners<'_>,
+) -> Result<std::collections::BTreeSet<ReleasePackageId>, GraphError> {
+    let tags = workspace.tags()?;
     Ok(decision
         .entries()
         .iter()
@@ -221,7 +229,11 @@ pub(super) fn refuse_a_crate_crates_io_would_reject<R: CommandRunner, D: Depende
     decision: &callisto_model::ReleaseDecisionV1,
 ) -> Result<(), GraphError> {
     let owners = crate::commands::release_decision::ReleaseOwners::of(workspace)?;
-    for id in first_release_packages(workspace, decision)? {
+    let first_releases = first_release_packages_with_owners(workspace, decision, &owners)?;
+    let mut reads = callisto_manifests::WorkspaceReads::default();
+    let mut root_documents: std::collections::HashMap<std::path::PathBuf, Option<toml_edit::DocumentMut>> =
+        std::collections::HashMap::new();
+    for id in first_releases {
         let Some(package) = owners.get(&id) else {
             continue;
         };
@@ -239,14 +251,24 @@ pub(super) fn refuse_a_crate_crates_io_would_reject<R: CommandRunner, D: Depende
             continue;
         };
         let document = callisto_manifests::parse_manifest(&manifest, &text)?;
-        let root = callisto_manifests::enclosing_workspace_manifest(&workspace.root, &manifest, &document)?;
+        let root = reads.enclosing(
+            &manifest,
+            &document,
+            callisto_manifests::read_manifest_text(&workspace.root),
+        )?;
         let root_document = match root {
-            Some(root) => callisto_manifests::read_manifest_text(&workspace.root)(&root)?
-                .map(|text| callisto_manifests::parse_manifest(&root, &text))
-                .transpose()?,
+            Some(root) => {
+                if !root_documents.contains_key(&root) {
+                    let parsed = callisto_manifests::read_manifest_text(&workspace.root)(&root)?
+                        .map(|text| callisto_manifests::parse_manifest(&root, &text))
+                        .transpose()?;
+                    root_documents.insert(root.clone(), parsed);
+                }
+                root_documents.get(&root).and_then(Option::as_ref)
+            }
             None => None,
         };
-        let missing = callisto_manifests::missing_crates_io_metadata(&document, root_document.as_ref());
+        let missing = callisto_manifests::missing_crates_io_metadata(&document, root_document);
         if !missing.is_empty() {
             return Err(GraphError::ReleaseMetadataMissing {
                 package: id.to_string(),

@@ -1131,3 +1131,9 @@ fn exact_package_config_ignores_glob_rules() {
     assert!(exact_package_config(&names, &cfg).is_none());
     assert!(resolve_package_config(&names, &cfg).is_some());
 }
+
+#[test]
+fn parse_raw_tolerates_leading_utf8_bom() {
+    let raw = parse_raw(Path::new("callisto.toml"), "\u{FEFF}[changesets]\ndir = \".changes\"\n").unwrap();
+    assert_eq!(raw.changesets.unwrap().dir.as_deref(), Some(".changes"));
+}

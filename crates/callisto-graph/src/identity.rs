@@ -39,6 +39,15 @@ impl Clone for ByPackageCache {
 struct ByPackage {
     native: HashMap<PackageId, Vec<NativeName>>,
     platform: HashMap<PackageId, Vec<String>>,
+    ecosystems: [bool; 3],
+}
+
+fn ecosystem_slot(eco: Ecosystem) -> usize {
+    match eco {
+        Ecosystem::Cargo => 0,
+        Ecosystem::Npm => 1,
+        Ecosystem::Pypi => 2,
+    }
 }
 
 impl IdentityIndex {
@@ -70,6 +79,7 @@ impl IdentityIndex {
         let view = cached.get_or_insert_with(|| {
             let mut view = ByPackage::default();
             for (name, id) in &self.native {
+                view.ecosystems[ecosystem_slot(name.ecosystem())] = true;
                 view.native.entry(id.clone()).or_default().push(name.clone());
             }
             for (name, (owner, _, _)) in &self.platform {
@@ -124,11 +134,19 @@ impl IdentityIndex {
 
     /// Every package with a manifest natively called `name`, in any ecosystem.
     pub fn named(&self, name: &str) -> BTreeSet<PackageId> {
-        self.native
-            .iter()
-            .filter(|(native, _)| native.as_str() == name)
-            .map(|(_, registered)| registered.clone())
-            .collect()
+        let present = self.by_package(|view| view.ecosystems);
+        let mut found = BTreeSet::new();
+        for eco in Ecosystem::CANONICAL {
+            if !present[ecosystem_slot(eco)] {
+                continue;
+            }
+            if let Some((native, registered)) = self.native.get_key_value(&NativeName::new(eco, name))
+                && native.as_str() == name
+            {
+                found.insert(registered.clone());
+            }
+        }
+        found
     }
 
     /// True when `selector` (an ecosystem-qualified or bare configured
@@ -151,12 +169,18 @@ impl IdentityIndex {
         }
 
         // Cross-ecosystem fallback: keep each candidate's own native name, since a dual-manifest package's manifests can differ.
-        let mut candidates: Vec<(Ecosystem, &str, &PackageId)> = self
-            .native
-            .iter()
-            .filter(|(native, _)| native.ecosystem() != eco && native.as_str() == name)
-            .map(|(native, id)| (native.ecosystem(), native.as_str(), id))
-            .collect();
+        let present = self.by_package(|view| view.ecosystems);
+        let mut candidates: Vec<(Ecosystem, &str, &PackageId)> = Vec::new();
+        for candidate_eco in Ecosystem::CANONICAL {
+            if candidate_eco == eco || !present[ecosystem_slot(candidate_eco)] {
+                continue;
+            }
+            if let Some((native, id)) = self.native.get_key_value(&NativeName::new(candidate_eco, name))
+                && native.as_str() == name
+            {
+                candidates.push((native.ecosystem(), native.as_str(), id));
+            }
+        }
         candidates.dedup_by(|a, b| a.2 == b.2);
 
         match candidates.len() {

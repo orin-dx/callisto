@@ -36,5 +36,10 @@ pub fn exists(path: &Path) -> io::Result<bool> {
     }
 }
 
+/// Removes a leading UTF-8 byte order mark (`U+FEFF`), if present.
+pub fn strip_bom(text: &str) -> &str {
+    text.strip_prefix('\u{FEFF}').unwrap_or(text)
+}
+
 #[cfg(test)]
 mod tests;

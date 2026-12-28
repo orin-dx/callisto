@@ -1095,6 +1095,17 @@ impl callisto_model::CommandRunner for RecordingRunner {
         })
     }
 
+    fn run_with_timeout_publisher(
+        &self,
+        program: &str,
+        args: &[&str],
+        cwd: &Path,
+        _timeout: std::time::Duration,
+        _env: &[(&str, &str)],
+    ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
+        self.run(program, args, cwd)
+    }
+
     fn run_with_stdin(
         &self,
         program: &str,
@@ -1159,21 +1170,14 @@ fn python_build_removes_every_release_credential_from_its_environment() {
     assert!(run_build_argv(&context, &argv).unwrap().success());
     assert_eq!(
         runner.0.lock().unwrap().as_slice(),
-        [
-            "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
-            "ACTIONS_ID_TOKEN_REQUEST_URL",
-            "CARGO_REGISTRY_TOKEN",
-            "GH_TOKEN",
-            "GITHUB_TOKEN",
-            "NPM_CONFIG_TOKEN",
-            "NPM_CONFIG_USERCONFIG",
-            "NPM_TOKEN",
-            "NODE_AUTH_TOKEN",
-            "PYPI_TOKEN",
-            "TWINE_PASSWORD",
-            "TWINE_USERNAME",
-        ]
+        callisto_model::CredentialPolicy::build_withheld()
     );
+    assert!(runner
+        .0
+        .lock()
+        .unwrap()
+        .contains(&"CALLISTO_PUBLISH_NPM_CONFIG".to_owned()));
+    assert!(runner.0.lock().unwrap().contains(&"NPM_CONFIG_USERCONFIG".to_owned()));
 }
 
 #[test]
@@ -1336,6 +1340,17 @@ impl callisto_model::CommandRunner for PackingRunner {
         _removed: &[&str],
     ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
         self.credential_free.lock().unwrap().push(program.to_owned());
+        self.run(program, args, cwd)
+    }
+
+    fn run_with_timeout_publisher(
+        &self,
+        program: &str,
+        args: &[&str],
+        cwd: &Path,
+        _timeout: std::time::Duration,
+        _env: &[(&str, &str)],
+    ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
         self.run(program, args, cwd)
     }
 
@@ -1750,12 +1765,129 @@ fn every_credential_withheld_from_a_build_is_redacted_or_known_not_to_be_secret(
     const NOT_SECRET: &[&str] = &[
         "TWINE_USERNAME",
         "NPM_CONFIG_USERCONFIG",
+        "CALLISTO_PUBLISH_NPM_CONFIG",
         "ACTIONS_ID_TOKEN_REQUEST_URL",
     ];
-    for name in super::RELEASE_CREDENTIALS {
+    for name in callisto_model::CredentialPolicy::build_withheld() {
         assert!(
             callisto_model::SECRET_CREDENTIAL_ENV.contains(name) || NOT_SECRET.contains(name),
             "`{name}` is neither redacted from output nor listed as carrying no secret"
         );
     }
+}
+
+#[test]
+fn cargo_publisher_token_selects_only_the_target_registry_case_insensitively() {
+    let vars = || {
+        [
+            ("CARGO_REGISTRY_TOKEN", "crates-io-secret"),
+            ("CARGO_REGISTRIES_MY_REG_TOKEN", "my-reg-secret"),
+            ("cargo_registries_lower_reg_token", "lower-secret"),
+            ("CARGO_REGISTRIES_EMPTY_TOKEN", ""),
+        ]
+        .into_iter()
+        .map(|(k, v)| (std::ffi::OsString::from(k), std::ffi::OsString::from(v)))
+    };
+    assert_eq!(
+        cargo_publisher_token(None, vars()),
+        Some(("CARGO_REGISTRY_TOKEN".to_owned(), "crates-io-secret".to_owned()))
+    );
+    assert_eq!(
+        cargo_publisher_token(Some("my-reg"), vars()),
+        Some(("CARGO_REGISTRIES_MY_REG_TOKEN".to_owned(), "my-reg-secret".to_owned()))
+    );
+    assert_eq!(
+        cargo_publisher_token(Some("lower-reg"), vars()),
+        Some(("CARGO_REGISTRIES_LOWER_REG_TOKEN".to_owned(), "lower-secret".to_owned()))
+    );
+    assert_eq!(cargo_publisher_token(Some("empty"), vars()), None);
+    assert_eq!(cargo_publisher_token(Some("other-reg"), vars()), None);
+}
+
+#[test]
+fn cargo_publish_uses_publisher_runner_with_only_the_target_registry_token() {
+    type RecordedCall = (String, Vec<(String, String)>);
+    struct PublisherEnvRecorder(std::sync::Mutex<Vec<RecordedCall>>);
+    impl callisto_model::CommandRunner for PublisherEnvRecorder {
+        fn run(
+            &self,
+            _program: &str,
+            _args: &[&str],
+            _cwd: &Path,
+        ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
+            panic!("cargo publish must use run_with_timeout_publisher")
+        }
+
+        fn run_with_timeout_publisher(
+            &self,
+            program: &str,
+            _args: &[&str],
+            _cwd: &Path,
+            _timeout: std::time::Duration,
+            env: &[(&str, &str)],
+        ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
+            self.0.lock().unwrap().push((
+                program.to_owned(),
+                env.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect(),
+            ));
+            Ok(callisto_model::CommandOutput {
+                exit_code: Some(0),
+                stdout: String::new(),
+                stderr: String::new(),
+            })
+        }
+
+        fn run_with_stdin(
+            &self,
+            program: &str,
+            args: &[&str],
+            cwd: &Path,
+            _stdin: &[u8],
+        ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
+            self.run(program, args, cwd)
+        }
+    }
+
+    temp_env::with_vars(
+        [
+            ("CARGO_REGISTRY_TOKEN", Some("crates-io-secret")),
+            ("CARGO_REGISTRIES_MY_REG_TOKEN", Some("my-reg-secret")),
+            ("CARGO_REGISTRIES_OTHER_TOKEN", Some("other-secret")),
+        ],
+        || {
+            let root = tempfile::tempdir().unwrap();
+            std::fs::write(
+                root.path().join("Cargo.toml"),
+                "[package]\nname = \"demo\"\nversion = \"2.0.0\"\n",
+            )
+            .unwrap();
+
+            let runner = PublisherEnvRecorder(std::sync::Mutex::new(Vec::new()));
+            let context = ProviderContext::new(root.path(), &runner, None);
+            let named = operation("my-reg", "demo", "2.0.0");
+            adapter_for(Ecosystem::Cargo)
+                .publish(&context, &operation_id(Ecosystem::Cargo, &named), &named, None)
+                .unwrap();
+            let default = operation(RegistryKey::CRATES_IO, "demo", "2.0.0");
+            adapter_for(Ecosystem::Cargo)
+                .publish(&context, &operation_id(Ecosystem::Cargo, &default), &default, None)
+                .unwrap();
+
+            let calls = runner.0.lock().unwrap();
+            assert_eq!(
+                calls[0],
+                (
+                    "cargo".to_owned(),
+                    vec![("CARGO_REGISTRIES_MY_REG_TOKEN".to_owned(), "my-reg-secret".to_owned())]
+                )
+            );
+            assert_eq!(
+                calls[1],
+                (
+                    "cargo".to_owned(),
+                    vec![("CARGO_REGISTRY_TOKEN".to_owned(), "crates-io-secret".to_owned())]
+                )
+            );
+        },
+    );
 }

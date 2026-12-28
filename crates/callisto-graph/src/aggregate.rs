@@ -351,12 +351,19 @@ fn strict(
     Ok(loaded)
 }
 
-/// The first of `<stem>.md`, `<stem>-2.md`, ... in the archive that is free or already holds `note`, and whether it does.
+/// An archive filename slot: either loaded from `.changeset/pre/` on disk or newly reserved by this run.
+enum ArchiveSlotEntry {
+    OnDisk(Changeset),
+    Reserved,
+}
+
+/// The first of `<stem>.md`, `<stem>-2.md`, ... in the archive that is free or already holds `note` on disk, and
+/// whether it does.
 fn archive_slot(
     archive_dir: &Path,
     from: &Path,
     note: &Changeset,
-    taken: &BTreeMap<std::ffi::OsString, Changeset>,
+    taken: &BTreeMap<std::ffi::OsString, ArchiveSlotEntry>,
 ) -> (PathBuf, bool) {
     let stem = from.file_stem().and_then(|stem| stem.to_str()).unwrap_or("changeset");
     let mut name = format!("{stem}.md");
@@ -364,7 +371,7 @@ fn archive_slot(
     loop {
         match taken.get(std::ffi::OsStr::new(&name)) {
             None => return (archive_dir.join(name), false),
-            Some(archived) if archived == note => return (archive_dir.join(name), true),
+            Some(ArchiveSlotEntry::OnDisk(archived)) if archived == note => return (archive_dir.join(name), true),
             Some(_) => {
                 name = format!("{stem}-{n}.md");
                 n += 1;
@@ -452,9 +459,14 @@ where
         Some(callisto_model::format::PreStateShape::V2) | None => Vec::new(),
     };
     let archived_paths: std::collections::HashSet<PathBuf> = archived.iter().map(|cs| cs.path.clone()).collect();
-    let mut archive_names: BTreeMap<std::ffi::OsString, Changeset> = archived
+    let mut archive_names: BTreeMap<std::ffi::OsString, ArchiveSlotEntry> = archived
         .iter()
-        .filter_map(|cs| Some((cs.path.file_name()?.to_os_string(), cs.changeset.clone())))
+        .filter_map(|cs| {
+            Some((
+                cs.path.file_name()?.to_os_string(),
+                ArchiveSlotEntry::OnDisk(cs.changeset.clone()),
+            ))
+        })
         .collect();
     let archive_dir = config.pre_archive_dir();
     let is_v3 = pre.map(callisto_model::format::PreState::shape) == Some(callisto_model::format::PreStateShape::V3);
@@ -544,18 +556,9 @@ where
         let unfinished_move = slot.as_ref().is_some_and(|(_, present)| *present);
         let is_already_recorded = is_pre_mode
             && (already_recorded.contains(cs.id.as_str()) || archived_paths.contains(&cs.path) || unfinished_move);
-        if let Some((to, true)) = &slot {
-            agg.archived.push(crate::plan::ArchivedChangeset {
-                from: cs.path.clone(),
-                to: to.clone(),
-                duplicate: true,
-                text: cs.text.clone(),
-            });
-        }
         // Consume a changeset only once an entry resolves; a mixed or fully unresolved one stays on disk and is ignored whole.
         let mut has_unresolved = false;
         let mut resolved = Vec::new();
-        let note = cs.changeset.clone();
         for entry in cs.changeset.entries {
             let unresolved = match PackageId::parse(&entry.name) {
                 Err(_) => Some("contains invalid package name"),
@@ -633,12 +636,19 @@ where
         }
         if matched_any {
             if is_pre_mode {
-                // Records newly-seen ids so a rerun treats them as already-applied and skips the changelog entry.
-                if !is_already_recorded {
+                if let Some((to, true)) = slot {
+                    agg.archived.push(crate::plan::ArchivedChangeset {
+                        from: cs.path.clone(),
+                        to,
+                        duplicate: true,
+                        text: cs.text.clone(),
+                    });
+                } else if !is_already_recorded {
+                    // Records newly-seen ids so a rerun treats them as already-applied and skips the changelog entry.
                     agg.new_pre_changesets.push(cs.id.clone());
                     if let Some((to, false)) = slot {
                         if let Some(name) = to.file_name() {
-                            archive_names.insert(name.to_os_string(), note.clone());
+                            archive_names.insert(name.to_os_string(), ArchiveSlotEntry::Reserved);
                         }
                         agg.archived.push(crate::plan::ArchivedChangeset {
                             from: cs.path.clone(),

@@ -1,3 +1,7 @@
+use std::io::Read;
+
+use callisto_model::runner::{capture_stream, MAX_CAPTURED_OUTPUT_BYTES};
+
 use super::*;
 
 #[test]
@@ -195,17 +199,17 @@ fn named_cargo_registry_token_reaches_only_cargo_children() {
 
 #[test]
 fn ordinary_child_credentials_follow_the_native_client_boundary() {
-    let npm = unrelated_credentials("npm");
+    let npm = CredentialPolicy::unrelated_credentials("npm");
     assert!(!npm.contains(&"NPM_TOKEN"));
     assert!(!npm.contains(&"NODE_AUTH_TOKEN"));
     assert!(npm.contains(&"CARGO_REGISTRY_TOKEN"));
     assert!(npm.contains(&"GH_TOKEN"));
 
-    let cargo = unrelated_credentials("cargo");
+    let cargo = CredentialPolicy::unrelated_credentials("cargo");
     assert!(!cargo.contains(&"CARGO_REGISTRY_TOKEN"));
     assert!(cargo.contains(&"NPM_TOKEN"));
 
-    let git = unrelated_credentials("git");
+    let git = CredentialPolicy::unrelated_credentials("git");
     assert!(git.contains(&"NPM_TOKEN"));
     assert!(git.contains(&"CARGO_REGISTRY_TOKEN"));
     assert!(git.contains(&"GH_TOKEN"));
@@ -215,7 +219,7 @@ fn ordinary_child_credentials_follow_the_native_client_boundary() {
 /// refuses to run, and the release fails before any effect.
 #[test]
 fn the_github_cli_keeps_its_own_token_and_nothing_else() {
-    let gh = unrelated_credentials("gh");
+    let gh = CredentialPolicy::unrelated_credentials("gh");
     assert!(!gh.contains(&"GH_TOKEN"));
     assert!(!gh.contains(&"GITHUB_TOKEN"));
     assert!(gh.contains(&"CARGO_REGISTRY_TOKEN"));
@@ -233,7 +237,10 @@ fn every_credential_the_runner_handles_is_redacted_or_known_not_to_be_secret() {
         "NPM_CONFIG_USERCONFIG",
         "ACTIONS_ID_TOKEN_REQUEST_URL",
     ];
-    for name in RELEASE_CREDENTIALS.iter().chain(ACTION_SECRET_INPUTS) {
+    for name in CredentialPolicy::RELEASE_CREDENTIALS
+        .iter()
+        .chain(CredentialPolicy::ACTION_SECRET_INPUTS)
+    {
         assert!(
             callisto_model::SECRET_CREDENTIAL_ENV.contains(name) || NOT_SECRET.contains(name),
             "`{name}` is neither redacted from output nor listed as carrying no secret"
@@ -247,6 +254,7 @@ fn every_credential_the_runner_handles_is_redacted_or_known_not_to_be_secret() {
 fn every_release_credential_reaches_only_the_tools_that_use_it() {
     let owners: &[(&str, &[&str])] = &[
         ("NPM_CONFIG_TOKEN", &["npm", "pnpm", "yarn", "bun"]),
+        ("NPM_CONFIG_USERCONFIG", &["npm", "pnpm", "yarn", "bun"]),
         ("NPM_TOKEN", &["npm", "pnpm", "yarn", "bun"]),
         ("NODE_AUTH_TOKEN", &["npm", "pnpm", "yarn", "bun"]),
         (
@@ -267,16 +275,16 @@ fn every_release_credential_reaches_only_the_tools_that_use_it() {
     ];
     assert_eq!(
         owners.len(),
-        RELEASE_CREDENTIALS.len(),
+        CredentialPolicy::RELEASE_CREDENTIALS.len(),
         "every release credential needs an owner row"
     );
     for (credential, owning_tools) in owners {
         assert!(
-            RELEASE_CREDENTIALS.contains(credential),
+            CredentialPolicy::RELEASE_CREDENTIALS.contains(credential),
             "{credential} is not a release credential"
         );
         for tool in tools {
-            let kept = !unrelated_credentials(tool).contains(credential);
+            let kept = !CredentialPolicy::unrelated_credentials(tool).contains(credential);
             assert_eq!(
                 kept,
                 owning_tools.contains(&tool),
@@ -313,12 +321,18 @@ fn the_runner_gives_the_real_gh_its_token() {
 
 #[test]
 fn a_program_given_by_path_gets_the_same_credentials_as_its_name() {
-    assert_eq!(unrelated_credentials("/usr/bin/gh"), unrelated_credentials("gh"));
     assert_eq!(
-        unrelated_credentials("/usr/local/bin/npm"),
-        unrelated_credentials("npm")
+        CredentialPolicy::unrelated_credentials("/usr/bin/gh"),
+        CredentialPolicy::unrelated_credentials("gh")
     );
-    assert_eq!(unrelated_credentials("/usr/bin/env"), unrelated_credentials("env"));
+    assert_eq!(
+        CredentialPolicy::unrelated_credentials("/usr/local/bin/npm"),
+        CredentialPolicy::unrelated_credentials("npm")
+    );
+    assert_eq!(
+        CredentialPolicy::unrelated_credentials("/usr/bin/env"),
+        CredentialPolicy::unrelated_credentials("env")
+    );
 }
 
 /// The direct child (`sh`) exits at once, but a backgrounded grandchild (`sleep 30`) keeps stderr open. The
@@ -430,7 +444,7 @@ fn capture_retries_an_interrupted_read() {
         ]
         .into(),
     );
-    assert_eq!(capture_stream(reader, false, &[]).unwrap(), "before\nafter\n");
+    assert_eq!(capture_stream(reader, false, &[], |_| {}).unwrap(), "before\nafter\n");
 }
 
 /// A read that fails is a capture failure, never a short, clean capture.
@@ -446,7 +460,7 @@ fn capture_reports_a_failed_read() {
             Err(std::io::ErrorKind::BrokenPipe.into())
         }
     }
-    assert!(capture_stream(Failing(true), false, &[]).is_err());
+    assert!(capture_stream(Failing(true), false, &[], |_| {}).is_err());
 }
 
 /// With this process's stderr closed, every echo fails; each runner still drains and returns the child's real exit
@@ -756,14 +770,17 @@ fn a_publisher_run_echoes_stdout_live_and_a_plain_run_does_not() {
 #[test]
 fn run_with_timeout_impl_redacts_known_secret_from_live_echo_but_not_captured_output() {
     let secret = "sekrit-token-value";
-    let out = run_with_timeout_impl(
+    let out = run_bounded(
         "sh",
         &["-c", &format!("echo {secret} >&2")],
         std::path::Path::new("."),
-        Duration::from_secs(5),
-        LiveEcho::STDERR,
-        vec![secret.to_string()],
-        ChildEnvironment { remove: &[], set: &[] },
+        RunOptions {
+            timeout: Some(Duration::from_secs(5)),
+            stdin: None,
+            echo: LiveEcho::STDERR,
+            live_secrets: vec![secret.to_string()],
+            child_env: ChildEnvironment::default(),
+        },
     )
     .unwrap();
     assert!(
@@ -1021,4 +1038,20 @@ fn run_with_stdin_reports_not_found_for_a_missing_program() {
         .run_with_stdin("callisto-definitely-not-a-real-binary", &[], Path::new("."), b"")
         .unwrap_err();
     assert!(matches!(err, CommandError::NotFound { .. }), "got: {err:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn run_and_run_with_stdin_cap_captured_output() {
+    let runner = CliCommandRunner;
+    let over_cap = MAX_CAPTURED_OUTPUT_BYTES + 262_144;
+    let cmd = format!("head -c {over_cap} /dev/zero");
+    for out in [
+        runner.run("sh", &["-c", &cmd], Path::new(".")).unwrap(),
+        runner.run_with_stdin("sh", &["-c", &cmd], Path::new("."), b"").unwrap(),
+    ] {
+        assert!(out.success());
+        assert!(out.stdout.len() < over_cap);
+        assert!(out.stdout.contains("[output truncated]"));
+    }
 }

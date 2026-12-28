@@ -296,7 +296,7 @@ impl NpmRegistry {
             &["-xOzf", packed_name.as_ref(), "package/package.json"],
             scratch.path(),
         )?;
-        let raw_manifest = manifest.stdout.strip_prefix('\u{FEFF}').unwrap_or(&manifest.stdout);
+        let raw_manifest = callisto_model::strict_fs::strip_bom(&manifest.stdout);
         let manifest: serde_json::Value = serde_json::from_str(raw_manifest).unwrap_or_default();
         let named = manifest["name"].as_str() == Some(operation.package_name.as_str())
             && manifest["version"].as_str() == Some(operation.version.render());

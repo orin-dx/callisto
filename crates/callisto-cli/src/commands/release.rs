@@ -169,7 +169,9 @@ fn release(
     let workspace = load_workspace(global, &runner)?;
     let root = workspace.root.clone();
     let locator = IgnoreWalkLocator::new(&root);
-    if let Some(route) = ci_release_route(&workspace)?.filter(|_| !global.dry_run) {
+    if !global.dry_run
+        && let Some(route) = ci_release_route(&workspace)?
+    {
         return Err(CliError::ReleaseRequiresCiRoute {
             reason: route.to_string(),
         });

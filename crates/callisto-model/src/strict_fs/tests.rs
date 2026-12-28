@@ -51,3 +51,12 @@ fn an_unreadable_file_or_unsearchable_parent_is_an_error_not_absence() {
     assert!(read.is_err(), "{read:?}");
     assert!(present.is_err(), "{present:?}");
 }
+
+#[test]
+fn strip_bom_removes_at_most_one_leading_utf8_bom() {
+    assert_eq!(strip_bom("\u{FEFF}hello"), "hello");
+    assert_eq!(strip_bom("hello"), "hello");
+    assert_eq!(strip_bom(""), "");
+    assert_eq!(strip_bom("\u{FEFF}\u{FEFF}hello"), "\u{FEFF}hello");
+    assert_eq!(strip_bom("a\u{FEFF}b"), "a\u{FEFF}b");
+}

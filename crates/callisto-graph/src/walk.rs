@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -33,40 +33,65 @@ fn canonical_if_present(path: &Path) -> std::io::Result<Option<PathBuf>> {
 struct NpmDirIndex {
     root: PathBuf,
     packages: BTreeMap<PathBuf, PackageId>,
+    by_rel_dir: HashMap<PathBuf, PathBuf>,
+    resolved_targets: RefCell<HashMap<PathBuf, Option<PathBuf>>>,
 }
 
 impl NpmDirIndex {
     fn build<'a>(root: &Path, packages: impl Iterator<Item = &'a Package>) -> std::io::Result<Self> {
         let root = root.canonicalize()?;
         let mut dirs = BTreeMap::new();
+        let mut by_rel_dir = HashMap::new();
         for package in packages {
             for manifest in package.canonical_manifests() {
                 if manifest.ecosystem() != Ecosystem::Npm {
                     continue;
                 }
-                let dir = root.join(manifest.path.parent().unwrap_or(Path::new("")));
-                if let Some(dir) = canonical_if_present(&dir)? {
-                    dirs.entry(dir).or_insert_with(|| package.id.clone());
+                let rel_dir = manifest.path.parent().unwrap_or(Path::new(""));
+                let dir = root.join(rel_dir);
+                if let Some(canonical) = canonical_if_present(&dir)? {
+                    dirs.entry(canonical.clone()).or_insert_with(|| package.id.clone());
+                    by_rel_dir.entry(rel_dir.to_path_buf()).or_insert(canonical);
                 }
             }
         }
-        Ok(NpmDirIndex { root, packages: dirs })
+        Ok(NpmDirIndex {
+            root,
+            packages: dirs,
+            by_rel_dir,
+            resolved_targets: RefCell::new(HashMap::new()),
+        })
     }
 
     /// The npm package a relative path of `declaring_manifest` names, or `None` when the path leaves the workspace,
     /// does not exist, or holds no admitted npm package.
     fn lookup(&self, declaring_manifest: &Path, relative: &str) -> std::io::Result<Option<PackageId>> {
-        let Some(source) = self
-            .root
-            .join(declaring_manifest)
-            .parent()
-            .map(canonical_if_present)
-            .transpose()?
-            .flatten()
-        else {
-            return Ok(None);
+        let rel_dir = declaring_manifest.parent().unwrap_or(Path::new(""));
+        let source = match self.by_rel_dir.get(rel_dir) {
+            Some(canonical) => canonical.clone(),
+            None => {
+                let Some(canonical) = self
+                    .root
+                    .join(declaring_manifest)
+                    .parent()
+                    .map(canonical_if_present)
+                    .transpose()?
+                    .flatten()
+                else {
+                    return Ok(None);
+                };
+                canonical
+            }
         };
-        let Some(target) = canonical_if_present(&source.join(relative))? else {
+        let candidate = source.join(relative);
+        let target = if let Some(cached) = self.resolved_targets.borrow().get(&candidate) {
+            cached.clone()
+        } else {
+            let resolved = canonical_if_present(&candidate)?;
+            self.resolved_targets.borrow_mut().insert(candidate, resolved.clone());
+            resolved
+        };
+        let Some(target) = target else {
             return Ok(None);
         };
         if !target.starts_with(&self.root) {
@@ -552,7 +577,6 @@ fn resolve_packages(
 
     // A rule that matches no package is usually a typo, so track which rules matched.
     let mut package_rule_matched = vec![false; cfg.packages.len()];
-    let mut package_rule_hint: Vec<Option<String>> = vec![None; cfg.packages.len()];
 
     let mut packages = BTreeMap::new();
     for (id, (rel_path, decls)) in package_manifest_decls {
@@ -590,10 +614,6 @@ fn resolve_packages(
         for (idx, (rule, _)) in cfg.packages.iter().enumerate() {
             if rule.applies(&native_names) {
                 package_rule_matched[idx] = true;
-            } else if let PackageMatch::Exact(rule_id) = rule
-                && package_rule_hint[idx].is_none()
-            {
-                package_rule_hint[idx] = index.suggest_native(&rule_id.to_string());
             }
         }
 
@@ -651,10 +671,14 @@ fn resolve_packages(
     // Advisory, not an error: a monorepo-wide rule can match nothing on a partial checkout.
     for (idx, (rule, _)) in cfg.packages.iter().enumerate() {
         if !package_rule_matched[idx] {
+            let hint = match rule {
+                PackageMatch::Exact(rule_id) => index.suggest_native(&rule_id.to_string()),
+                PackageMatch::Glob(_) => None,
+            };
             diagnostics.push(Diagnostic {
                 code: DiagnosticCode::PackageRuleMatchedNothing,
                 severity: DiagnosticSeverity::Warning,
-                message: match &package_rule_hint[idx] {
+                message: match hint {
                     Some(hint) => format!("[[package]] `{rule}` matched no packages; did you mean `{hint}`?"),
                     None => format!("[[package]] `{rule}` matched no packages"),
                 },

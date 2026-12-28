@@ -2540,3 +2540,113 @@ fn test_aggregate_walks_history_once_across_lower_bounds() {
     assert_eq!(subjects("pkg-b"), ["b and c", "add packages"]);
     assert_eq!(subjects("pkg-c"), ["c", "b and c"]);
 }
+
+/// An unresolved duplicate v3 changeset must not be scheduled for archival/deletion.
+#[test]
+fn test_v3_pre_mode_unresolved_duplicate_changeset_is_not_archived() {
+    let ws_dir = tempfile::tempdir().unwrap();
+    let root = ws_dir.path();
+    init_repo(root);
+
+    let cs_dir = root.join(".changeset");
+    let pre_dir = cs_dir.join("pre");
+    std::fs::create_dir_all(&pre_dir).unwrap();
+    let note = "---\n\"pkg-a\": minor\n\"ghost-pkg\": patch\n---\n\nMixed unresolved note.\n";
+    std::fs::write(cs_dir.join("dup.md"), note).unwrap();
+    std::fs::write(pre_dir.join("dup.md"), note).unwrap();
+
+    let pkg_id = PackageId::parse("pkg-a").unwrap();
+    let graph = SinglePackageGraph {
+        pkg: make_pkg(pkg_id.clone()),
+    };
+    let cfg = crate::config::load(root).unwrap();
+    let runner = RealGitRunner;
+    let git = GitAccess::new(root, &runner);
+    let tags = crate::tags::TagIndex::build(&git, &graph, &Default::default(), &cfg).unwrap();
+    let mut base_versions = BTreeMap::new();
+    base_versions.insert(pkg_id.clone(), Version::semver(0, 1, 0));
+
+    let pre_state = callisto_model::format::PreState::v3(callisto_model::format::PreMode::Pre, "beta");
+    let agg = aggregate(
+        &graph,
+        &identity_for(&graph.pkg),
+        &cfg,
+        &git,
+        &tags,
+        &base_versions,
+        Some(&pre_state),
+        &crate::infer::NoInference,
+    )
+    .unwrap();
+
+    assert!(
+        agg.archived.is_empty(),
+        "an unresolved duplicate v3 changeset must stay untouched on disk: {:?}",
+        agg.archived
+    );
+    assert!(
+        agg.diagnostics
+            .iter()
+            .any(|d| d.code == callisto_model::DiagnosticCode::UnknownPackage),
+        "expected an UnknownPackage diagnostic, got {:?}",
+        agg.diagnostics
+    );
+}
+
+/// Because `foo-2.md` sorts before `foo.md` (`-` < `.`), reserving `pre/foo-2.md` in memory must not make `foo.md`
+/// look like an already-archived on-disk duplicate when both hold identical content and `pre/foo.md` is occupied.
+#[test]
+fn test_v3_pre_mode_foo_2_before_foo_does_not_misclassify_fresh_note_as_duplicate() {
+    let ws_dir = tempfile::tempdir().unwrap();
+    let root = ws_dir.path();
+    init_repo(root);
+
+    let cs_dir = root.join(".changeset");
+    let pre_dir = cs_dir.join("pre");
+    std::fs::create_dir_all(&pre_dir).unwrap();
+    std::fs::write(
+        pre_dir.join("foo.md"),
+        "---\n\"pkg-a\": patch\n---\n\nEarlier archived note.\n",
+    )
+    .unwrap();
+    let fresh = "---\n\"pkg-a\": minor\n---\n\nIdentical fresh note.\n";
+    std::fs::write(cs_dir.join("foo-2.md"), fresh).unwrap();
+    std::fs::write(cs_dir.join("foo.md"), fresh).unwrap();
+
+    let pkg_id = PackageId::parse("pkg-a").unwrap();
+    let graph = SinglePackageGraph {
+        pkg: make_pkg(pkg_id.clone()),
+    };
+    let cfg = crate::config::load(root).unwrap();
+    let runner = RealGitRunner;
+    let git = GitAccess::new(root, &runner);
+    let tags = crate::tags::TagIndex::build(&git, &graph, &Default::default(), &cfg).unwrap();
+    let mut base_versions = BTreeMap::new();
+    base_versions.insert(pkg_id.clone(), Version::semver(0, 1, 0));
+
+    let pre_state = callisto_model::format::PreState::v3(callisto_model::format::PreMode::Pre, "beta");
+    let agg = aggregate(
+        &graph,
+        &identity_for(&graph.pkg),
+        &cfg,
+        &git,
+        &tags,
+        &base_versions,
+        Some(&pre_state),
+        &crate::infer::NoInference,
+    )
+    .unwrap();
+
+    assert_eq!(agg.new_pre_changesets, ["foo-2", "foo"]);
+    assert_eq!(agg.archived.len(), 2, "{:?}", agg.archived);
+    assert!(agg.archived.iter().all(|a| !a.duplicate), "{:?}", agg.archived);
+    let targets: Vec<&Path> = agg.archived.iter().map(|a| a.to.as_path()).collect();
+    assert_eq!(
+        targets,
+        [
+            Path::new(".changeset/pre/foo-2.md"),
+            Path::new(".changeset/pre/foo-3.md")
+        ]
+    );
+    assert_eq!(agg.changelog_inputs[&pkg_id].entries.len(), 2);
+}

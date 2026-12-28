@@ -264,3 +264,29 @@ fn ignore_check_reads_paths_literally() {
     assert_eq!(ask("core/Cargo.toml"), 1);
     assert_eq!(ask("notes*/x"), 0);
 }
+
+#[test]
+fn duplicate_archived_changeset_does_not_mark_archive_target_as_creatable() {
+    let plan = VersionPlan {
+        archived_changesets: vec![
+            crate::plan::ArchivedChangeset {
+                from: PathBuf::from(".changeset/dup.md"),
+                to: PathBuf::from(".changeset/pre/dup.md"),
+                duplicate: true,
+                text: String::new(),
+            },
+            crate::plan::ArchivedChangeset {
+                from: PathBuf::from(".changeset/fresh.md"),
+                to: PathBuf::from(".changeset/pre/fresh.md"),
+                duplicate: false,
+                text: String::new(),
+            },
+        ],
+        ..VersionPlan::default()
+    };
+    let set = targets(&plan, &ApplyOptions::default());
+    assert!(set.contains(&(PathBuf::from(".changeset/dup.md"), Target::Removed)));
+    assert!(!set.contains(&(PathBuf::from(".changeset/pre/dup.md"), Target::Creatable)));
+    assert!(set.contains(&(PathBuf::from(".changeset/fresh.md"), Target::Removed)));
+    assert!(set.contains(&(PathBuf::from(".changeset/pre/fresh.md"), Target::Creatable)));
+}

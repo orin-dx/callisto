@@ -4,6 +4,55 @@ use super::*;
 
 pub(super) struct CargoRegistry;
 
+/// The single registry token `cargo publish` needs for `registry_key` (`None` for crates.io), matched ASCII
+/// case-insensitively against `vars`.
+pub(super) fn cargo_publisher_token(
+    registry_key: Option<&str>,
+    vars: impl Iterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
+) -> Option<(String, String)> {
+    let target = callisto_model::CredentialPolicy::cargo_registry_token_env(registry_key);
+    let mut fallback = None;
+    for (name, value) in vars {
+        let Some(name) = name.to_str() else {
+            continue;
+        };
+        if !name.eq_ignore_ascii_case(&target) {
+            continue;
+        }
+        let Ok(value) = value.into_string() else {
+            continue;
+        };
+        if value.is_empty() {
+            continue;
+        }
+        if name == target {
+            return Some((target, value));
+        }
+        if fallback.is_none() {
+            fallback = Some((target.clone(), value));
+        }
+    }
+    fallback
+}
+
+pub(super) fn run_cargo_publish_argv(
+    context: &ProviderContext<'_>,
+    argv: &registry_argv::Argv,
+    registry_key: Option<&str>,
+    timeout: Duration,
+) -> Result<CommandOutput, GraphError> {
+    let token = cargo_publisher_token(registry_key, std::env::vars_os());
+    let env: Vec<(&str, &str)> = token
+        .as_ref()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .into_iter()
+        .collect();
+    let args: Vec<&str> = argv.args.iter().map(String::as_str).collect();
+    Ok(context
+        .runner()
+        .run_with_timeout_publisher(&argv.program, &args, &argv.cwd, timeout, &env)?)
+}
+
 /// The observation argv: `cargo info NAME@VERSION --registry REGISTRY`.
 ///
 /// `--registry` is never omitted. Without it `cargo info` resolves the local
@@ -92,7 +141,7 @@ impl RegistryEcosystem for CargoRegistry {
             registry_key,
             verification,
         )?;
-        run_argv(context, &argv, publish_timeout(operation))
+        run_cargo_publish_argv(context, &argv, registry_key, publish_timeout(operation))
     }
 
     fn classify(&self, output: &CommandOutput) -> Result<PublishOutcome, RegistryError> {
