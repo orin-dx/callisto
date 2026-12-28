@@ -55,8 +55,7 @@ fn map_reason_to_change_source(
                 sha: sha.clone(),
                 subject: subject.clone(),
             }),
-            None => Some(ChangeSource::Changeset {
-                filename: String::new(),
+            None => Some(ChangeSource::Synthetic {
                 summary: format!("Inferred version bump ({commits} commit(s))"),
             }),
         },
@@ -327,8 +326,7 @@ pub fn plan_version_dated<R: CommandRunner, D: DependencyResolver, I: SeverityIn
                         .collect();
                     entries.extend(dependency_update_entries(id, sev, &outcome));
                     if entries.is_empty() {
-                        let source = ChangeSource::Changeset {
-                            filename: String::new(),
+                        let source = ChangeSource::Synthetic {
                             summary: format!(
                                 "Version bump ({})",
                                 match sev {
@@ -512,7 +510,12 @@ pub fn resume_input_changes<R: CommandRunner, D: DependencyResolver>(
     // Discovery reads these to decide which directories are packages, and some of them without opening a manifest.
     inputs.extend(git.files_named(
         rev,
-        &["pnpm-workspace.yaml", "package.json", "Cargo.toml", "pyproject.toml"],
+        &[
+            crate::workspace_owner::PNPM_WORKSPACE_MANIFEST,
+            callisto_model::ManifestFormat::PackageJson.file_name(),
+            callisto_model::ManifestFormat::CargoToml.file_name(),
+            callisto_model::ManifestFormat::PyprojectToml.file_name(),
+        ],
     )?);
     inputs.extend(crate::apply::written_paths(plan));
     let dir = &ws.config.changesets_dir;

@@ -692,6 +692,21 @@ pub const NPM_LOCKFILES: [&str; 5] = [
     "bun.lockb",
 ];
 
+/// Workspace manifest used by pnpm workspaces.
+pub const PNPM_WORKSPACE_MANIFEST: &str = "pnpm-workspace.yaml";
+
+/// Lockfiles and workspace manifests that mark an npm-family workspace root.
+pub const NPM_WORKSPACE_MARKERS: [&str; NPM_LOCKFILES.len() + 1] = {
+    let mut markers = [""; NPM_LOCKFILES.len() + 1];
+    let mut i = 0;
+    while i < NPM_LOCKFILES.len() {
+        markers[i] = NPM_LOCKFILES[i];
+        i += 1;
+    }
+    markers[NPM_LOCKFILES.len()] = PNPM_WORKSPACE_MANIFEST;
+    markers
+};
+
 pub fn is_npm_workspace(workspace_root: &Path) -> Result<bool, ManifestError> {
     let present = |name: &str| -> Result<bool, ManifestError> {
         let path = workspace_root.join(name);
@@ -700,7 +715,7 @@ pub fn is_npm_workspace(workspace_root: &Path) -> Result<bool, ManifestError> {
             message: e.to_string(),
         })
     };
-    for marker in NPM_LOCKFILES.iter().copied().chain(["pnpm-workspace.yaml"]) {
+    for marker in NPM_WORKSPACE_MARKERS {
         if present(marker)? {
             return Ok(true);
         }

@@ -863,7 +863,7 @@ fn written_manifests(plan: &VersionPlan) -> Vec<&Path> {
 
 /// The lockfile beside a Cargo workspace root manifest.
 fn cargo_lockfile(root_manifest: &Path) -> PathBuf {
-    root_manifest.with_file_name("Cargo.lock")
+    root_manifest.with_file_name(crate::workspace_owner::CARGO_LOCKFILE)
 }
 
 /// The ecosystems a plan touches, so only their lockfiles are refreshed and staged. Staging

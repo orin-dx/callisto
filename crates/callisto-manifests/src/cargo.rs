@@ -10,6 +10,9 @@ use callisto_model::{
 
 use crate::{Manifest, OpenContext};
 
+/// Lockfile written beside a Cargo workspace or package root.
+pub const CARGO_LOCKFILE: &str = "Cargo.lock";
+
 pub struct CargoToml {
     path: PathBuf,
     absolute: PathBuf,

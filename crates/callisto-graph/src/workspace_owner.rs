@@ -11,19 +11,20 @@ use std::path::{Path, PathBuf};
 use crate::error::GraphError;
 use crate::locate::{declares_npm_workspace, declares_python_workspace};
 
-/// Files that mark a directory as the root of an npm-family project even though no workspace is declared in it.
-pub(crate) use callisto_manifests::npm::NPM_LOCKFILES;
-pub(crate) const PYPI_LOCKFILES: [&str; 4] = ["uv.lock", "poetry.lock", "pdm.lock", "Pipfile.lock"];
-
-const NPM_MARKERS: [&str; NPM_LOCKFILES.len() + 1] = {
-    let mut markers = [""; NPM_LOCKFILES.len() + 1];
+/// Files that mark a directory as the root of a project even though no workspace is declared in it.
+pub(crate) use callisto_manifests::cargo::CARGO_LOCKFILE;
+pub(crate) use callisto_manifests::npm::{NPM_LOCKFILES, NPM_WORKSPACE_MARKERS, PNPM_WORKSPACE_MANIFEST};
+/// Python lockfiles Callisto refreshes after writing versions.
+pub(crate) const PYPI_REFRESH_LOCKFILES: [&str; 3] = ["uv.lock", "poetry.lock", "pdm.lock"];
+pub(crate) const PYPI_LOCKFILES: [&str; PYPI_REFRESH_LOCKFILES.len() + 1] = {
+    let mut lockfiles = [""; PYPI_REFRESH_LOCKFILES.len() + 1];
     let mut i = 0;
-    while i < NPM_LOCKFILES.len() {
-        markers[i] = NPM_LOCKFILES[i];
+    while i < PYPI_REFRESH_LOCKFILES.len() {
+        lockfiles[i] = PYPI_REFRESH_LOCKFILES[i];
         i += 1;
     }
-    markers[NPM_LOCKFILES.len()] = "pnpm-workspace.yaml";
-    markers
+    lockfiles[PYPI_REFRESH_LOCKFILES.len()] = "Pipfile.lock";
+    lockfiles
 };
 
 /// The npm workspace directory, relative to `root`, that owns the package at `package_dir`.
@@ -32,7 +33,7 @@ const NPM_MARKERS: [&str; NPM_LOCKFILES.len() + 1] = {
 ///
 /// A manifest or marker on the way up cannot be read or understood.
 pub(crate) fn npm_workspace_dir(root: &Path, package_dir: &Path) -> Result<PathBuf, GraphError> {
-    owner(root, package_dir, declares_npm_workspace, &NPM_MARKERS)
+    owner(root, package_dir, declares_npm_workspace, &NPM_WORKSPACE_MARKERS)
 }
 
 /// The Python (uv) workspace directory, relative to `root`, that owns the package at `package_dir`.

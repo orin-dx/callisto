@@ -55,6 +55,10 @@ pub enum ChangeSource {
         filename: String,
         summary: String,
     },
+    /// Planner-synthesized fallback summary with no backing changeset file.
+    Synthetic {
+        summary: String,
+    },
     Commit {
         sha: CommitSha,
         subject: String,

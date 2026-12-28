@@ -57,6 +57,9 @@ fn entry_bullet(source: &ChangeSource, style: Option<&ChangelogStyle>) -> Option
                 format!("- {indented}{suffix}\n")
             }
         }),
+        ChangeSource::Synthetic { summary } => {
+            indent_changeset_summary(summary).map(|indented| format!("- {indented}\n"))
+        }
         ChangeSource::Commit { subject, sha } => Some(commit_bullet(subject, sha.short())),
         ChangeSource::DependencyUpdate { .. } => None,
         ChangeSource::PeerEscalation { dependency, to } => Some(peer_bullet(&dependency.display_name(), to.render())),

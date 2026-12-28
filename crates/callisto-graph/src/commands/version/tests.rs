@@ -615,11 +615,10 @@ fn version_prerelease_exit_falls_back_to_generic_changeset_summary() {
         write.input.entries
     );
     match &write.input.entries[0].source {
-        crate::changelog::ChangeSource::Changeset { filename, summary } => {
-            assert_eq!(filename, "");
+        crate::changelog::ChangeSource::Synthetic { summary } => {
             assert_eq!(summary, "Version bump (patch)");
         }
-        other => panic!("expected ChangeSource::Changeset fallback, got {other:?}"),
+        other => panic!("expected ChangeSource::Synthetic fallback, got {other:?}"),
     }
 }
 
@@ -1678,11 +1677,10 @@ fn plan_version_inference_reason_falls_back_when_commits_empty() {
 
     assert_eq!(write.input.entries.len(), 1);
     match &write.input.entries[0].source {
-        crate::changelog::ChangeSource::Changeset { filename, summary } => {
-            assert_eq!(filename, "");
+        crate::changelog::ChangeSource::Synthetic { summary } => {
             assert_eq!(summary, "Inferred version bump (2 commit(s))");
         }
-        other => panic!("expected ChangeSource::Changeset fallback, got {other:?}"),
+        other => panic!("expected ChangeSource::Synthetic fallback, got {other:?}"),
     }
 }
 

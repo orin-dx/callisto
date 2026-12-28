@@ -472,8 +472,9 @@ fn change_key(source: &ChangeSource) -> Option<ChangeKey> {
         ChangeSource::DependencyUpdate { dependency, to, .. } => {
             Some(ChangeKey::DependencyUpdate(dependency.clone(), to.render().to_string()))
         }
-        // Moved because their group did; the package table's reason column already says so.
-        ChangeSource::GroupUnion { .. } | ChangeSource::NewGroupMember { .. } => None,
+        // Synthetic entries are emitted per package as `ChangeKey::Fallback` in `collect_changes`.
+        // Group entries moved because their group did; the package table's reason column already says so.
+        ChangeSource::Synthetic { .. } | ChangeSource::GroupUnion { .. } | ChangeSource::NewGroupMember { .. } => None,
     }
 }
 
@@ -503,7 +504,7 @@ fn change_kind(source: &ChangeSource) -> Option<ChangeKind> {
             dependency: dependency.display_name().to_string(),
             to: to.render().to_string(),
         }),
-        ChangeSource::GroupUnion { .. } | ChangeSource::NewGroupMember { .. } => None,
+        ChangeSource::Synthetic { .. } | ChangeSource::GroupUnion { .. } | ChangeSource::NewGroupMember { .. } => None,
     }
 }
 
@@ -538,6 +539,25 @@ fn collect_changes(plan: &VersionPlan) -> (Vec<Change>, Vec<String>) {
 
         let mut substantive = false;
         for entry in &write.input.entries {
+            if let ChangeSource::Synthetic { summary } = &entry.source {
+                if !summary.trim().is_empty() {
+                    substantive = true;
+                    fallbacks += 1;
+                    groups.insert(
+                        ChangeKey::Fallback(fallbacks),
+                        Change {
+                            kind: ChangeKind::Fallback {
+                                reason: bump.trigger.clone().map(BumpReason::with_rendered_versions),
+                            },
+                            members: vec![ChangeMember {
+                                package: bump.package.display_name().to_string(),
+                                severity: entry.severity,
+                            }],
+                        },
+                    );
+                }
+                continue;
+            }
             let (Some(key), Some(kind)) = (change_key(&entry.source), change_kind(&entry.source)) else {
                 continue;
             };
