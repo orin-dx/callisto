@@ -2,7 +2,7 @@ name: 'Setup Callisto Environment'
 description: 'Installs the Callisto CLI; builds it with a Rust toolchain and Cargo cache only for source local'
 inputs:
   source:
-    description: 'Where to obtain Callisto: auto installs the requested release version; local builds validated Callisto checkout source and ignores version. Release jobs must use local.'
+    description: 'Where to obtain Callisto: auto installs the requested release version; local builds validated Callisto checkout source and ignores version.'
     required: false
     default: 'auto'
   version:

@@ -370,6 +370,7 @@ fn facts_for_render() -> InitFacts {
         has_napi_targets: true,
         has_maturin_targets: false,
         npm_workspaces: Vec::new(),
+        python_lockfile_managers: BTreeSet::new(),
     }
 }
 
@@ -508,15 +509,19 @@ fn a_single_binary_names_the_asset_template() {
 }
 
 #[test]
-fn targets_must_be_distinct_and_non_empty() {
+fn targets_must_be_distinct_non_empty_and_recognised() {
     let targets = |values: &[&str]| values.iter().map(|value| (*value).to_owned()).collect::<Vec<_>>();
-    assert!(validate_targets(&targets(&["x86_64-unknown-linux-gnu", "made-up-triple"])).is_ok());
+    assert!(validate_targets(&targets(&["x86_64-unknown-linux-gnu", "aarch64-apple-darwin"])).is_ok());
     for (bad, offending) in [
         (
             targets(&["x86_64-unknown-linux-gnu", "x86_64-unknown-linux-gnu"]),
             "x86_64-unknown-linux-gnu",
         ),
         (targets(&[""]), ""),
+        (
+            targets(&["x86_64-unknown-linux-gnu", "made-up-triple"]),
+            "made-up-triple",
+        ),
     ] {
         let error = validate_targets(&bad).unwrap_err();
         assert!(
@@ -1059,9 +1064,17 @@ fn simple_workflow_builds_python_in_the_package_job_and_uploads_from_execute() {
         "{execute}"
     );
     let install = execute.find("pip install --quiet twine==").expect("twine install");
+    let checkout = execute.find("actions/checkout@").expect("execute checkout");
     let action = execute.find("callisto-action@").expect("release action");
     assert!(!execute.contains("build=="), "{execute}");
-    assert!(install < action && !execute[..action].contains("secrets."), "{execute}");
+    assert!(
+        execute.contains("if: needs.package.outputs.has_python == 'true'"),
+        "{execute}"
+    );
+    assert!(
+        install < checkout && checkout < action && !execute[..action].contains("secrets."),
+        "{execute}"
+    );
 }
 
 // An npm workspace packs in the package job; the execute job downloads the sealed tarballs and runs no pack.
@@ -2188,4 +2201,167 @@ fn a_pnpm_workspace_without_a_lockfile_sets_up_its_pin_only_where_it_packs() {
         assert!(!pack_job.contains("pnpm install"), "{workflow}");
         assert!(!job(&workflow, "version-pr").contains("pnpm"), "{workflow}");
     }
+}
+
+// `version-pr` sets up only the Python lockfile managers detected in Python workspaces, in `apply.rs` priority order.
+#[test]
+fn generated_workflows_set_up_detected_python_lockfile_managers_in_version_pr() {
+    const PYPROJECT: &str = "[project]\nname = \"pylib\"\nversion = \"1.0.0\"\n";
+    type Case<'a> = (
+        &'a [(&'a str, &'a str)],
+        &'a [PythonLockfileManager],
+        &'a [&'a str],
+        &'a [&'a str],
+    );
+    let cases: [Case<'_>; 5] = [
+        (
+            &[("pyproject.toml", PYPROJECT), ("uv.lock", "version = 1\n")],
+            &[PythonLockfileManager::Uv],
+            &["uses: astral-sh/setup-uv@"],
+            &["Set up Poetry", "Set up PDM"],
+        ),
+        (
+            &[("pyproject.toml", PYPROJECT), ("poetry.lock", "[[package]]\n")],
+            &[PythonLockfileManager::Poetry],
+            &["Set up Poetry", "pip install --quiet poetry=="],
+            &["astral-sh/setup-uv@", "Set up PDM"],
+        ),
+        (
+            &[("pyproject.toml", PYPROJECT), ("pdm.lock", "[[package]]\n")],
+            &[PythonLockfileManager::Pdm],
+            &["Set up PDM", "pip install --quiet pdm=="],
+            &["astral-sh/setup-uv@", "Set up Poetry"],
+        ),
+        // When one workspace holds both uv.lock and poetry.lock, apply.rs refreshes only uv.lock.
+        (
+            &[
+                ("py/pyproject.toml", PYPROJECT),
+                ("py/uv.lock", "version = 1\n"),
+                ("py/poetry.lock", "[[package]]\n"),
+            ],
+            &[PythonLockfileManager::Uv],
+            &["uses: astral-sh/setup-uv@"],
+            &["Set up Poetry", "Set up PDM"],
+        ),
+        // A repository without Python packages ignores a tooling uv.lock at its root.
+        (
+            &[
+                (
+                    "Cargo.toml",
+                    "[package]\nname = \"app\"\nversion = \"1.0.0\"\nedition = \"2021\"\n",
+                ),
+                ("src/main.rs", "fn main() {}\n"),
+                ("uv.lock", "version = 1\n"),
+            ],
+            &[],
+            &[],
+            &["astral-sh/setup-uv@", "Set up Poetry", "Set up PDM"],
+        ),
+    ];
+    for (files, expected_managers, present, absent) in cases {
+        let repo = repo(files, Some(ORIGIN));
+        let facts = detect_in(repo.path()).unwrap();
+        let expected: BTreeSet<PythonLockfileManager> = expected_managers.iter().copied().collect();
+        assert_eq!(facts.python_lockfile_managers, expected, "{files:?}");
+        for shape in [WorkflowShape::Simple, WorkflowShape::BuildMatrix] {
+            let workflow = render_workflow(&facts, shape, &branch("main"), &fake_commit(), &v0_8_0());
+            let release_pr = job(&workflow, "version-pr");
+            let action = release_pr.find("callisto-action@").expect("release PR action");
+            for needle in present {
+                let at = release_pr
+                    .find(needle)
+                    .unwrap_or_else(|| panic!("missing `{needle}` in version-pr:\n{workflow}"));
+                assert!(at < action, "{workflow}");
+            }
+            for needle in absent {
+                assert!(!release_pr.contains(needle), "unexpected `{needle}`:\n{workflow}");
+            }
+            lint_workflow(&workflow);
+        }
+    }
+}
+
+// Matrix execute downloads each artifact kind into its own directory and refuses collisions or non-tarball npm files.
+#[test]
+fn matrix_execute_separates_artifact_downloads_and_refuses_collisions() {
+    let workflow = render_matrix_workflow();
+    let docs = yaml_rust2::YamlLoader::load_from_str(&workflow).expect("valid YAML");
+    let steps = docs[0]["jobs"]["execute"]["steps"].as_vec().expect("execute steps");
+    let paths: Vec<&str> = steps
+        .iter()
+        .filter(|step| {
+            step["uses"]
+                .as_str()
+                .is_some_and(|uses| uses.starts_with("actions/download-artifact@"))
+        })
+        .filter_map(|step| step["with"]["path"].as_str())
+        .collect();
+    assert!(
+        paths.contains(&"${{ runner.temp }}/release-downloads/binaries"),
+        "{paths:?}"
+    );
+    assert!(
+        paths.contains(&"${{ runner.temp }}/release-downloads/python"),
+        "{paths:?}"
+    );
+    assert!(paths.contains(&"${{ runner.temp }}/release-downloads/npm"), "{paths:?}");
+
+    let manifest_step = steps
+        .iter()
+        .find(|step| step["name"].as_str() == Some("Write the artifact manifest"))
+        .expect("Write the artifact manifest step");
+    let run = manifest_step["run"].as_str().expect("run script");
+
+    let run_staging = |setup: &dyn Fn(&Path)| -> std::process::Output {
+        let dir = tempfile::tempdir().unwrap();
+        let bin = dir.path().join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let stub = bin.join("callisto");
+        std::fs::write(&stub, "#!/bin/sh\nexit 0\n").unwrap();
+        std::fs::set_permissions(&stub, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        setup(dir.path());
+        std::process::Command::new("bash")
+            .args(["-c", run])
+            .env_clear()
+            .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+            .env("RUNNER_TEMP", dir.path())
+            .env("HAS_PYTHON", "true")
+            .env("HAS_NPM", "true")
+            .output()
+            .unwrap()
+    };
+
+    // A non-.tgz file smuggled inside npm-dist is rejected before sealing.
+    let rogue = run_staging(&|temp| {
+        std::fs::create_dir_all(temp.join("release-downloads/npm")).unwrap();
+        std::fs::write(temp.join("release-downloads/npm/pkg-1.0.0.whl"), "rogue").unwrap();
+    });
+    assert!(!rogue.status.success(), "non-.tgz in npm-dist must fail");
+
+    // A filename colliding between binaries and python is rejected instead of overwriting.
+    let collision = run_staging(&|temp| {
+        std::fs::create_dir_all(temp.join("release-downloads/binaries")).unwrap();
+        std::fs::create_dir_all(temp.join("release-downloads/python")).unwrap();
+        std::fs::write(temp.join("release-downloads/binaries/same-1.0.0.tar.gz"), "bin").unwrap();
+        std::fs::write(temp.join("release-downloads/python/same-1.0.0.tar.gz"), "py").unwrap();
+    });
+    assert!(
+        !collision.status.success(),
+        "filename collision across downloads must fail"
+    );
+
+    // Distinct valid files from all three directories move into release-assets cleanly.
+    let clean = run_staging(&|temp| {
+        std::fs::create_dir_all(temp.join("release-downloads/binaries")).unwrap();
+        std::fs::create_dir_all(temp.join("release-downloads/python")).unwrap();
+        std::fs::create_dir_all(temp.join("release-downloads/npm")).unwrap();
+        std::fs::write(temp.join("release-downloads/binaries/app-linux.tar.gz"), "bin").unwrap();
+        std::fs::write(temp.join("release-downloads/python/py-1.0.0-py3-none-any.whl"), "whl").unwrap();
+        std::fs::write(temp.join("release-downloads/npm/web-1.0.0.tgz"), "tgz").unwrap();
+    });
+    assert!(
+        clean.status.success(),
+        "distinct valid files must succeed: {}",
+        String::from_utf8_lossy(&clean.stderr)
+    );
 }

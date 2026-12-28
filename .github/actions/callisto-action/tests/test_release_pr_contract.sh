@@ -101,7 +101,11 @@ gh() {
       if [[ -n "$PR_CREATE_ERROR" ]]; then echo "$PR_CREATE_ERROR" >&2; return 1; fi
       echo "$PR_CREATE_URL"; return 0 ;;
     'pr edit') return 0 ;;
-    'label list') echo "$LABEL_EXISTS"; return 0 ;;
+    'label list')
+      if [[ "$LABEL_EXISTS" == true ]]; then
+        printf '%s\n' "$INPUT_PR_LABEL" 'callisto: breaking' 'callisto: ready' 'callisto: blocked'
+      fi
+      return 0 ;;
     'label create') return 0 ;;
   esac
   if [[ "$1" == 'api' ]]; then
@@ -281,6 +285,7 @@ if [[ "$output" != 0$'\n'* ]] \
   || [[ "$output" != *'--add-label callisto: breaking'* ]] \
   || [[ "$output" != *'--remove-label callisto: ready'* ]] \
   || [[ "$output" == *'--remove-label callisto: blocked'* ]] \
+  || [[ "$(grep -F -c 'gh label list' <<< "$output")" != 1 ]] \
   || [[ "$output" == *'gh pr create'* ]] \
   || [[ "$output" == *'git push'* ]] \
   || [[ "$output" == *'nativeMatrix'* ]]; then
