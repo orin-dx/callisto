@@ -1,0 +1,83 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAXD4BW2A3HVZMD4XWK3SB65",
+  "session_id": "7201d860-5cbf-4e1f-b2f7-802c063a6ec5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T04:04:34.55512Z",
+  "branch": "wp-dx-changelog-diff-init",
+  "checkpoints_count": 6,
+  "save_step_count": 16,
+  "files_touched": [],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "ebdec021dac2",
+  "previous_checkpoint_id": "01MAXCRCP2GCXV8GNBR5CF5521",
+  "checkpoint_transcript_start": 2026,
+  "transcript_lines_at_start": 2026,
+  "token_usage": {
+    "input_tokens": 38475,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 2121011,
+    "output_tokens": 4062,
+    "api_call_count": 11
+  },
+  "session_token_usage": {
+    "input_tokens": 5934413,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 189348786,
+    "output_tokens": 513411,
+    "api_call_count": 706
+  },
+  "redaction": {
+    "replacements": 115,
+    "layers": {
+      "betterleaks": 24,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 5,
+      "entropy": 90,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 32
+  },
+  "summary": {
+    "intent": "Land four parallel work tracks (Trails #581-#584) and decide whether to merge the Callisto release PR #714 now or wait for the in-flight PRs; then fix a CI failure reported on Trail #584.",
+    "outcome": "Trails #581 and #582 merged; #583 and #584 were pushed and open with CI running. Advised waiting for #737/#738 before merging release PR #714. The CI failure on #584 was diagnosed (a stale match arm for a deleted enum variant) and fixed locally by merging origin/main and removing the arm. The full gate was re-running before pushing.",
+    "learnings": {
+      "repo": [
+        "Callisto's release-PR workflow automatically refreshes the release PR (#714) when feature PRs merge, so waiting lets multiple changes ship in one release.",
+        "The local gate for every branch is `just pre-push && just doc-check && just test`; all commits are expected to be signed (`valid`).",
+        "Parallel work is done in git worktrees under `.claude/worktrees/<branch>`, which are cleaned up after merge.",
+        "CI now runs on `macos-15-intel` (Trail #581 changed the macOS Intel runner).",
+        "Entire trails pair with GitHub PRs (e.g. Trail #584 is PR #738) and run an automated Entire review alongside CI."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-graph/src/apply.rs",
+          "line": 273,
+          "end_line": 277,
+          "finding": "`preview_version_plan` had a catch-all `ManifestError::ReadOnlyFormat` arm. After PR #736 deleted that variant, the arm broke the build on the other branch. Removing it makes the match exhaustive."
+        }
+      ],
+      "workflow": [
+        "When parallel branches touch shared enums or types, a merge to main can break the other open branches in CI. Merge origin/main into the branch to catch this early.",
+        "Re-run the full local gate after resolving a main-merge breakage before pushing.",
+        "Scheduling a follow-up check (e.g. 6 minutes out) catches Entire review findings and CI failures promptly."
+      ]
+    },
+    "friction": [
+      "Trail #584 CI failed shortly after #736 merged because the deleted `ReadOnlyFormat` variant was still referenced. The local gate had passed before the merge, so it could not catch this.",
+      "The merge ordering of parallel PRs creates cross-branch breakage that is only visible after another PR lands."
+    ],
+    "open_items": [
+      "Push the fix on `wp-dx-changelog-diff-init` once the gate finishes, and confirm CI goes green on #738.",
+      "Wait for #737 and #738 to merge, then merge the refreshed release PR #714.",
+      "Check #583 and #584 for Entire review findings and fix them."
+    ]
+  }
+}
