@@ -274,14 +274,6 @@ fn open_canonical_from_source(
         ManifestFormat::CargoToml => Box::new(CargoToml::from_source(&decl, content, ctx)?),
         ManifestFormat::PackageJson => Box::new(PackageJson::from_source(&decl, content, ctx)?),
         ManifestFormat::PyprojectToml => Box::new(PyprojectToml::from_source(&decl, content, ctx)?),
-        other => {
-            return Err(callisto_model::ManifestError::ReadOnlyFormat {
-                path: path.to_path_buf(),
-                format: other,
-                reason: "not implemented yet",
-            }
-            .into());
-        }
     };
     Ok(manifest)
 }

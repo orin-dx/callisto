@@ -5,7 +5,7 @@
 
 use callisto_model::vcs::GitAccess;
 use callisto_model::{
-    BumpReason, CommandRunner, CommitSha, Ecosystem, Package, ReleaseDecisionEntry, ReleaseDecisionV1,
+    BumpReason, CommandRunner, CommitSha, Ecosystem, ManifestFormat, Package, ReleaseDecisionEntry, ReleaseDecisionV1,
     ReleaseInclusionReason, ReleasePackageId, Version,
 };
 
@@ -642,9 +642,6 @@ fn require_manifests_match_decision<R: CommandRunner, D: DependencyResolver>(
     Ok(())
 }
 
-/// The manifests Callisto writes versions and dependency ranges into.
-const VERSION_MANIFESTS: &[&str] = &["Cargo.toml", "package.json", "pyproject.toml"];
-
 /// The lockfiles Callisto refreshes after it writes versions.
 const VERSION_LOCKFILES: &[&str] = &[
     "Cargo.lock",
@@ -675,7 +672,7 @@ fn is_version_commit_path(
     };
     path == decision_path
         || path == pre_json
-        || VERSION_MANIFESTS.contains(&file_name)
+        || ManifestFormat::from_path(std::path::Path::new(file_name)).is_ok()
         || VERSION_LOCKFILES.contains(&file_name)
         || changelogs.contains(path)
         || is_changeset_path(path, changeset_dir)

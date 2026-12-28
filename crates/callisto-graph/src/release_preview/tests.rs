@@ -19,10 +19,13 @@ fn a_bare_package_takes_its_ecosystem_from_its_manifest() {
         writes: vec![VersionWriteTarget::Manifest(path.into())],
         ..bump(Severity::Patch)
     };
-    assert_eq!(ecosystem_label(&with_write("crates/a/Cargo.toml")), "cargo");
-    assert_eq!(ecosystem_label(&with_write("web/package.json")), "npm");
-    assert_eq!(ecosystem_label(&with_write("py/pyproject.toml")), "pypi");
-    assert_eq!(ecosystem_label(&bump(Severity::Patch)), "unknown");
+    assert_eq!(
+        bump_ecosystem(&with_write("crates/a/Cargo.toml")),
+        Some(Ecosystem::Cargo)
+    );
+    assert_eq!(bump_ecosystem(&with_write("web/package.json")), Some(Ecosystem::Npm));
+    assert_eq!(bump_ecosystem(&with_write("py/pyproject.toml")), Some(Ecosystem::Pypi));
+    assert_eq!(bump_ecosystem(&bump(Severity::Patch)), None);
 }
 
 fn operations_for(
@@ -89,10 +92,9 @@ fn a_package_that_cannot_be_named_leaves_the_release_unselected() {
         diagnostics: vec![],
     };
     // No manifest write, so no ecosystem: the preview must not claim a selection it cannot name.
-    assert!(build_release_preview(&plan)
-        .packages
-        .iter()
-        .all(|package| package.release_id.is_none()));
+    let preview = build_release_preview(&plan);
+    assert!(preview.packages.iter().all(|package| package.release_id.is_none()));
+    assert!(preview.packages.iter().all(|package| package.ecosystem == "unknown"));
 }
 
 fn plan_with_summary(severity: Severity, from: Version, summary: &str) -> VersionPlan {
@@ -130,8 +132,8 @@ fn plan_with_summary(severity: Severity, from: Version, summary: &str) -> Versio
     }
 }
 
-fn ids(preview: &ReleasePreview) -> Vec<&str> {
-    preview.findings.iter().map(|finding| finding.id.as_str()).collect()
+fn ids(preview: &ReleasePreview) -> Vec<FindingId> {
+    preview.findings.iter().map(|finding| finding.id).collect()
 }
 
 fn applied(preview: &ReleasePreview) -> Vec<String> {
@@ -205,14 +207,14 @@ fn a_breaking_marker_replaces_the_compatibility_claim_and_names_the_packages() {
     let markers: Vec<&Finding> = preview
         .findings
         .iter()
-        .filter(|finding| finding.id == FINDING_BREAKING_MARKER || finding.id == FINDING_ACTION_REQUIRED)
+        .filter(|finding| finding.id == FindingId::BreakingMarker || finding.id == FindingId::ActionRequired)
         .collect();
     assert_eq!(markers.len(), 2);
-    assert_eq!(markers[0].id, FINDING_BREAKING_MARKER);
+    assert_eq!(markers[0].id, FindingId::BreakingMarker);
     assert_eq!(markers[0].message, "`--old` is gone.");
     assert_eq!(markers[0].packages, ["core-crate"]);
     assert!(markers.iter().all(|finding| finding.level == FindingLevel::Pause));
-    assert!(!ids(&preview).contains(&"compatible"));
+    assert!(!ids(&preview).contains(&FindingId::Compatible));
 }
 
 #[test]
@@ -228,7 +230,7 @@ fn a_breaking_marker_on_too_low_a_bump_is_flagged() {
         let plan = plan_with_summary(severity, from.clone(), "Drops it.\n\nBreaking: `--old` is gone.");
         let preview = build_release_preview(&plan);
         assert_eq!(
-            ids(&preview).contains(&FINDING_BREAKING_BUMP_MISMATCH),
+            ids(&preview).contains(&FindingId::BreakingBumpMismatch),
             flagged,
             "{severity:?} from {}",
             from.render()
@@ -246,7 +248,7 @@ fn the_bump_mismatch_names_the_bump_and_what_is_needed_and_needs_a_breaking_mark
     let finding = build_release_preview(&plan)
         .findings
         .into_iter()
-        .find(|finding| finding.id == FINDING_BREAKING_BUMP_MISMATCH)
+        .find(|finding| finding.id == FindingId::BreakingBumpMismatch)
         .expect("flagged");
     assert_eq!(
         finding.message,
@@ -256,7 +258,7 @@ fn the_bump_mismatch_names_the_bump_and_what_is_needed_and_needs_a_breaking_mark
     // An Action marker or no marker at all says nothing about the bump.
     for summary in ["Fix.\n\nAction: re-run init.", "Fix."] {
         let plan = plan_with_summary(Severity::Patch, Version::semver(1, 2, 0), summary);
-        assert!(!ids(&build_release_preview(&plan)).contains(&FINDING_BREAKING_BUMP_MISMATCH));
+        assert!(!ids(&build_release_preview(&plan)).contains(&FindingId::BreakingBumpMismatch));
     }
 }
 
@@ -270,7 +272,7 @@ fn an_action_marker_alone_keeps_the_compatibility_claim() {
 
     assert_eq!(
         ids(&build_release_preview(&plan)),
-        ["compatible", FINDING_ACTION_REQUIRED]
+        [FindingId::Compatible, FindingId::ActionRequired]
     );
 }
 
@@ -282,7 +284,7 @@ fn a_marker_in_code_or_a_list_is_not_a_finding() {
         "Fix.\n\n```md\nBreaking: example\n```\n\n- Action: example",
     );
 
-    assert_eq!(ids(&build_release_preview(&plan)), ["compatible"]);
+    assert_eq!(ids(&build_release_preview(&plan)), [FindingId::Compatible]);
 }
 
 #[test]
@@ -302,13 +304,13 @@ fn unreleased_changes_become_one_finding_naming_the_packages() {
     let finding = preview
         .findings
         .iter()
-        .find(|finding| finding.id == FINDING_UNRELEASED_CHANGES)
+        .find(|finding| finding.id == FindingId::ChangedNotReleasing)
         .expect("a finding");
     assert_eq!(finding.packages, ["a", "b"]);
     assert_eq!(finding.level, FindingLevel::Pause);
 
     let none = build_release_preview(&plan).with_unreleased(vec![]);
-    assert!(!ids(&none).contains(&FINDING_UNRELEASED_CHANGES));
+    assert!(!ids(&none).contains(&FindingId::ChangedNotReleasing));
 }
 
 #[test]
@@ -339,7 +341,7 @@ fn a_plan_that_refused_becomes_a_finding_that_stops_the_release() {
         .filter(|f| f.level == FindingLevel::Stop)
         .collect();
     assert_eq!(stop.len(), 1);
-    assert_eq!(stop[0].id, FINDING_RELEASE_BLOCKED);
+    assert_eq!(stop[0].id, FindingId::ReleaseBlocked);
     assert_eq!(stop[0].message, "E320: no");
 }
 
@@ -483,6 +485,36 @@ fn preview_rejects_a_cascade_target_that_is_not_a_version() {
         assert!(
             ReleasePreview::from_json(&json.replace("TARGET", "not a version")).is_err(),
             "{json}"
+        );
+    }
+}
+
+#[test]
+fn from_json_reports_unsupported_schema_version_before_field_errors() {
+    let err = ReleasePreview::from_json(r#"{"schemaVersion": 99}"#).unwrap_err();
+    assert_eq!(
+        err,
+        format!("schemaVersion 99 is not the supported {RELEASE_PREVIEW_SCHEMA_VERSION}")
+    );
+}
+
+#[test]
+fn finding_id_serializes_to_exact_kebab_case_wire_strings() {
+    let cases = [
+        (FindingId::MajorBump, "major-bump"),
+        (FindingId::PreOneMinor, "pre-1.0-minor"),
+        (FindingId::Compatible, "compatible"),
+        (FindingId::ReleaseBlocked, "release-blocked"),
+        (FindingId::BreakingMarker, "breaking-marker"),
+        (FindingId::ActionRequired, "action-required"),
+        (FindingId::BreakingBumpMismatch, "breaking-bump-mismatch"),
+        (FindingId::ChangedNotReleasing, "changed-not-releasing"),
+    ];
+    for (id, wire) in cases {
+        assert_eq!(serde_json::to_value(id).unwrap(), serde_json::json!(wire));
+        assert_eq!(
+            serde_json::from_value::<FindingId>(serde_json::json!(wire)).unwrap(),
+            id
         );
     }
 }

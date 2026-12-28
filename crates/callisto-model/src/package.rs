@@ -42,10 +42,6 @@ impl Package {
         self.manifests.iter().filter(|m| m.role == ManifestRole::Canonical)
     }
 
-    pub fn lockfiles(&self) -> impl Iterator<Item = &ManifestDecl> {
-        self.manifests.iter().filter(|m| m.role == ManifestRole::Lockfile)
-    }
-
     pub fn version_grammar(&self) -> Result<VersionGrammar, ModelError> {
         let grammars: Vec<_> = self
             .canonical_manifests()
@@ -90,14 +86,6 @@ impl ManifestDecl {
     pub fn new(path: impl AsRef<Path>, role: ManifestRole, format: ManifestFormat) -> Result<Self, ModelError> {
         let rel_path = workspace_relative(path)?;
 
-        if format.is_lockfile() && role != ManifestRole::Lockfile {
-            return Err(ModelError::invalid_role_for_format(&role, &format));
-        }
-
-        if role == ManifestRole::Lockfile && !format.is_lockfile() {
-            return Err(ModelError::invalid_role_for_format(&role, &format));
-        }
-
         if matches!(role, ManifestRole::Platform { .. }) && format == ManifestFormat::CargoToml {
             return Err(ModelError::invalid_role_for_format(&role, &format));
         }
@@ -124,7 +112,6 @@ pub enum ManifestRole {
         arch: String,
         abi: Option<String>,
     },
-    Lockfile,
 }
 
 /// Format of a manifest file.
@@ -134,33 +121,15 @@ pub enum ManifestFormat {
     CargoToml,
     PackageJson,
     PyprojectToml,
-    SetupCfg,
-    CargoLock,
-    PackageLockJson,
-    PnpmLockYaml,
-    YarnLock,
 }
 
 impl ManifestFormat {
-    pub fn ecosystem(&self) -> Ecosystem {
+    pub const fn ecosystem(&self) -> Ecosystem {
         match self {
-            ManifestFormat::CargoToml | ManifestFormat::CargoLock => Ecosystem::Cargo,
-            ManifestFormat::PackageJson
-            | ManifestFormat::PackageLockJson
-            | ManifestFormat::PnpmLockYaml
-            | ManifestFormat::YarnLock => Ecosystem::Npm,
-            ManifestFormat::PyprojectToml | ManifestFormat::SetupCfg => Ecosystem::Pypi,
+            ManifestFormat::CargoToml => Ecosystem::Cargo,
+            ManifestFormat::PackageJson => Ecosystem::Npm,
+            ManifestFormat::PyprojectToml => Ecosystem::Pypi,
         }
-    }
-
-    pub fn is_lockfile(&self) -> bool {
-        matches!(
-            self,
-            ManifestFormat::CargoLock
-                | ManifestFormat::PackageLockJson
-                | ManifestFormat::PnpmLockYaml
-                | ManifestFormat::YarnLock
-        )
     }
 
     pub const fn file_name(&self) -> &'static str {
@@ -168,11 +137,6 @@ impl ManifestFormat {
             ManifestFormat::CargoToml => "Cargo.toml",
             ManifestFormat::PackageJson => "package.json",
             ManifestFormat::PyprojectToml => "pyproject.toml",
-            ManifestFormat::SetupCfg => "setup.cfg",
-            ManifestFormat::CargoLock => "Cargo.lock",
-            ManifestFormat::PackageLockJson => "package-lock.json",
-            ManifestFormat::PnpmLockYaml => "pnpm-lock.yaml",
-            ManifestFormat::YarnLock => "yarn.lock",
         }
     }
 
@@ -185,7 +149,6 @@ impl ManifestFormat {
             "Cargo.toml" => Ok(ManifestFormat::CargoToml),
             "package.json" => Ok(ManifestFormat::PackageJson),
             "pyproject.toml" => Ok(ManifestFormat::PyprojectToml),
-            "setup.cfg" => Ok(ManifestFormat::SetupCfg),
             _ => Err(ModelError::UnknownManifestFormat { path: p.to_path_buf() }),
         }
     }

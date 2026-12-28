@@ -26,7 +26,7 @@ impl Ecosystem {
     pub const CANONICAL: [Ecosystem; 3] = [Ecosystem::Cargo, Ecosystem::Npm, Ecosystem::Pypi];
 
     /// The manifest format that carries this ecosystem's package identity (name and version).
-    pub fn canonical_manifest_format(&self) -> ManifestFormat {
+    pub const fn canonical_manifest_format(&self) -> ManifestFormat {
         match self {
             Ecosystem::Cargo => ManifestFormat::CargoToml,
             Ecosystem::Npm => ManifestFormat::PackageJson,
