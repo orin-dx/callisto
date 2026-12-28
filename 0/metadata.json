@@ -1,0 +1,100 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAYWJEGKQDR27G99MMKTDWPC",
+  "session_id": "7201d860-5cbf-4e1f-b2f7-802c063a6ec5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T17:53:41.588675Z",
+  "branch": "wp-polish-synthetic-and-markers",
+  "checkpoints_count": 4,
+  "save_step_count": 18,
+  "files_touched": [],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "8639c5fb2edf",
+  "previous_checkpoint_id": "01MAXDT18MC6EB5T6JTXWZXQJ3",
+  "checkpoint_transcript_start": 2106,
+  "transcript_lines_at_start": 2106,
+  "token_usage": {
+    "input_tokens": 619251,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 5707055,
+    "output_tokens": 18245,
+    "api_call_count": 23
+  },
+  "session_token_usage": {
+    "input_tokens": 6820385,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 199997866,
+    "output_tokens": 542861,
+    "api_call_count": 752
+  },
+  "redaction": {
+    "replacements": 115,
+    "layers": {
+      "betterleaks": 24,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 5,
+      "entropy": 90,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 36
+  },
+  "summary": {
+    "intent": "Wrap up the prior DX/changelog work, decide whether to release or continue, then implement the 'small polish' PR: add ChangeSource::Synthetic to replace synthetic empty-filename fallback entries in release_preview.rs and unify remaining lockfile/workspace marker constants.",
+    "outcome": "Implemented ChangeSource::Synthetic (removing ChangeKey::Changeset(\"\") collisions in ReleasePreview) and unified CARGO_LOCKFILE, PNPM_WORKSPACE_MANIFEST, NPM_WORKSPACE_MARKERS and PYPI_REFRESH_LOCKFILES, deriving marker lists at compile time. The full local gate was being re-run before a single commit and push, and the session was interrupted and resumed, so the final commit/push is not confirmed in the transcript.",
+    "learnings": {
+      "repo": [
+        "Pre-push gate is `just fmt && just pre-push && just doc-check && just test`; `just license-boundary` was also run for this change, and ignored `release_verify_real.rs` tests need a compile check or run before pushing.",
+        "Real-tool tests in `release_verify_real.rs` (18 tests) are ignored by default and only run in CI's `Real Tool Tests` job, so failures can surface only after push.",
+        "Release flow uses a changesets-style release PR (`#714` 'chore(release): version packages') that auto-refreshes on main; 19 changesets were queued.",
+        "Work is organized as Trail findings (e.g. `#584`) tied to PRs (e.g. `#738`), with Entire review producing findings that must be resolved; branches live in `.claude/worktrees/<name>`.",
+        "`callisto init --yes` writes the `[[linked-group]]` directly, so tests must not append it manually (this caused a duplicate).",
+        "`callisto init` changesets migration now tracks claimed members across both `fixed` and `linked` groups so overlapping linked groups are held back with a warning rather than raising E249."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-cli/tests/release_verify_real.rs",
+          "line": 1166,
+          "end_line": 1176,
+          "finding": "Test `a_linked_group_releases_only_changed_members_as_changesets_does` was removing the manual duplicate `[[linked-group]]` append and asserting init writes it."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/init/changesets.rs",
+          "line": 308,
+          "end_line": 357,
+          "finding": "Claimed-member tracking spans both fixed and linked groups so overlapping linked groups are skipped with a warning instead of E249."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/init/changesets/tests.rs",
+          "line": 461,
+          "end_line": 488,
+          "finding": "Added test coverage for overlapping linked groups being held back."
+        }
+      ],
+      "workflow": [
+        "Batch fixes into a single push after local gate plus pending CI/review finish, rather than pushing piecemeal, to avoid wasting CI and review cycles.",
+        "Derive related constant lists from a single source at compile time (e.g. NPM_WORKSPACE_MARKERS from NPM_LOCKFILES) so they cannot drift."
+      ]
+    },
+    "friction": [
+      "Earlier pushes happened before ignored real-tool tests were checked and before #736 merged, wasting CI and Entire review cycles.",
+      "The session was interrupted mid-gate and had to be resumed with 'Continue the work that was interrupted'.",
+      "Initial constant unification needed a follow-up edit to derive marker lists at compile time, forcing a gate re-run."
+    ],
+    "open_items": [
+      "Timed under-10-minute onboarding rehearsal on a scratch GitHub repo with real publishing (the only unmeasured v1 goal).",
+      "Merge release PR #714 once checks are green.",
+      "Confirm the polish PR was committed, pushed and passed CI/review.",
+      "Roadmap: OIDC Trusted Publishing workflow generation.",
+      "Roadmap: Co-located Cargo + Maturin support.",
+      "Roadmap: Private and authenticated registry parity (named publish-to, PEP 503 / authenticated PyPI checks).",
+      "Roadmap: Targeted and calculated snapshots (`snapshot --package` / `--calculated`)."
+    ]
+  }
+}
