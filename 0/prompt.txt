@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bkzvdvgmp</task-id>
+<tool-use-id>toolu_01DknSD1jQ7DDy7paGHo8dze</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-gabe-Projects-callisto/0d904b2e-3c3e-44a9-bdb0-4e39134d6690/tasks/bkzvdvgmp.output</output-file>
+<status>completed</status>
+<summary>Background command "Run 1C local gate" completed (exit code 0)</summary>
+</task-notification>
