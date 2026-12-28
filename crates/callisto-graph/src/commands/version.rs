@@ -198,10 +198,7 @@ pub fn plan_version_dated<R: CommandRunner, D: DependencyResolver, I: SeverityIn
 ) -> Result<VersionPlan, GraphError> {
     let base_versions = ws.base_versions()?;
     let tags = ws.tags()?;
-    let repository = ws
-        .forge_repository_for(crate::commands::release::GitRemoteRequirement::OptionalForPreview)
-        .ok()
-        .flatten();
+    let repository = ws.changelog_repository();
 
     let (pre_state, pre_json_original_text) = read_pre_state(ws)?;
 

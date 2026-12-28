@@ -61,7 +61,7 @@ pub fn pending_releases<'a, R: CommandRunner, D: DependencyResolver>(
         .flatten();
     // No GitHub repository means no GitHub release to check; failing to read `origin` is an error, not that.
     let forge = workspace
-        .forge_repository_for(GitRemoteRequirement::OptionalForPreview)?
+        .release_repository(GitRemoteRequirement::OptionalForPreview)?
         .map(|repository| repository.as_slug());
     let context = ProviderContext::new(&workspace.root, workspace.runner, None);
     let current_owners = ReleaseOwners::of(workspace)?;

@@ -2111,14 +2111,13 @@ fn planned_style(root: &Path, date: Option<&str>) -> crate::changelog::Changelog
         .style
 }
 
-const RELEASE_CONFIG: &str = "[release]\nproduct-package = \"cargo/pkg-a\"\nforge-repository = \"acme/widgets\"\n\
-                                  [[release.artifact]]\npackage = \"cargo/pkg-a\"\ntarget = \"x86_64-unknown-linux-gnu\"\nasset-name = \"pkg-a\"\n";
+const CHANGELOG_REPOSITORY: &str = "[changelog]\nrepository = \"acme/widgets\"\n";
 
 #[test]
 fn plan_version_links_the_compare_range_when_repository_and_previous_tag_are_known() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    style_repo(root, Some(RELEASE_CONFIG), Some("pkg-a@1.0.0"));
+    style_repo(root, Some(CHANGELOG_REPOSITORY), Some("pkg-a@1.0.0"));
     let style = planned_style(root, Some("2026-11-08"));
     assert_eq!(style.layout, crate::changelog::ChangelogLayout::Grouped);
     assert_eq!(style.date.as_deref(), Some("2026-11-08"));
@@ -2133,7 +2132,7 @@ fn plan_version_links_the_compare_range_when_repository_and_previous_tag_are_kno
 fn plan_version_omits_the_compare_link_without_a_previous_tag() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    style_repo(root, Some(RELEASE_CONFIG), None);
+    style_repo(root, Some(CHANGELOG_REPOSITORY), None);
     assert_eq!(planned_style(root, Some("2026-11-08")).compare_url, None);
 }
 
@@ -2147,21 +2146,50 @@ fn plan_version_omits_the_compare_link_without_a_known_repository() {
     assert_eq!(style.date.as_deref(), Some("2026-11-08"));
 }
 
-/// Without a `[release]` table the compare link points at `origin`, so a repository need not declare artifacts for it.
+fn add_origin(root: &Path, url: &str) {
+    let status = callisto_fixtures::git::git_command()
+        .args(["remote", "add", "origin", url])
+        .current_dir(root)
+        .status()
+        .unwrap();
+    assert!(status.success());
+}
+
+/// Without `[changelog] repository` the compare link points at `origin`.
 #[test]
 fn plan_version_links_the_compare_range_to_origin_when_no_repository_is_configured() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     style_repo(root, None, Some("pkg-a@1.0.0"));
-    let status = callisto_fixtures::git::git_command()
-        .args(["remote", "add", "origin", "https://github.com/acme/widgets.git"])
-        .current_dir(root)
-        .status()
-        .unwrap();
-    assert!(status.success());
+    add_origin(root, "https://github.com/acme/widgets.git");
     assert_eq!(
         planned_style(root, Some("2026-11-08")).compare_url.as_deref(),
         Some("https://github.com/acme/widgets/compare/pkg-a@1.0.0...pkg-a@1.1.0")
+    );
+}
+
+/// `[changelog] repository` wins over `origin` for links; the release destination stays `origin`.
+#[test]
+fn changelog_repository_overrides_origin_for_links_only() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    style_repo(root, Some(CHANGELOG_REPOSITORY), Some("pkg-a@1.0.0"));
+    add_origin(root, "https://github.com/acme/origin.git");
+    let style = planned_style(root, Some("2026-11-08"));
+    assert_eq!(
+        style.compare_url.as_deref(),
+        Some("https://github.com/acme/widgets/compare/pkg-a@1.0.0...pkg-a@1.1.0")
+    );
+    assert_eq!(style.repository.as_deref(), Some("acme/widgets"));
+    let locator = IgnoreWalkLocator::new(root);
+    let runner = GitRunner;
+    let ws = Workspace::load(root.to_path_buf(), &locator, &runner).expect("workspace must load");
+    let release = ws
+        .release_repository(crate::commands::release::GitRemoteRequirement::Required)
+        .unwrap();
+    assert_eq!(
+        release.as_ref().map(|repo| repo.as_slug()).as_deref(),
+        Some("acme/origin")
     );
 }
 
@@ -2181,7 +2209,7 @@ fn plan_version_links_a_hash_in_a_tag_template_as_an_encoded_ref() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     let config =
-        format!("{RELEASE_CONFIG}[[package]]\nmatch = \"cargo/pkg-a\"\ntag-template = \"release#{{version}}\"\n");
+        format!("{CHANGELOG_REPOSITORY}[[package]]\nmatch = \"cargo/pkg-a\"\ntag-template = \"release#{{version}}\"\n");
     style_repo(root, Some(&config), Some("release#1.0.0"));
     assert_eq!(
         planned_style(root, Some("2026-11-08")).compare_url.as_deref(),
@@ -2213,7 +2241,7 @@ fn plan_version_populates_changeset_pr_attribution_for_grouped_layout() {
     let root = tmp.path();
     git_init_with_commit(root);
     write_pkg_a(root, "1.0.0");
-    std::fs::write(root.join("callisto.toml"), RELEASE_CONFIG).unwrap();
+    std::fs::write(root.join("callisto.toml"), CHANGELOG_REPOSITORY).unwrap();
     commit_all(root, "add pkg-a");
     write_changeset(root, "a.md");
     commit_all(root, "feat: add a (#77)");

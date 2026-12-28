@@ -368,7 +368,7 @@ fn fixed_group_cascade_bump_without_direct_changeset_is_accepted() {
     );
 }
 #[test]
-fn execute_rejects_an_intent_whose_artifact_repository_is_not_the_configured_one() {
+fn execute_rejects_an_intent_whose_artifact_repository_is_not_origins() {
     let (dir, release_commit) = product_release_commit_fixture();
     let root = dir.path();
     let external = tempfile::tempdir().unwrap();
@@ -389,12 +389,10 @@ fn execute_rejects_an_intent_whose_artifact_repository_is_not_the_configured_one
         ],
     );
     assert!(create_manifest.status.success());
-    let config = root.join("callisto.toml");
-    let moved = fs::read_to_string(&config).unwrap().replace(
-        "forge-repository = \"example/core-crate\"",
-        "forge-repository = \"example/moved\"",
+    git(
+        root,
+        &["remote", "set-url", "origin", "https://github.com/example/moved.git"],
     );
-    fs::write(&config, moved).unwrap();
     let receipt = external.path().join("release-receipt.json");
     let (bin, log, forge_marker, git_trace) = fake_publishers(external.path(), &release_commit, false);
     let out = execute_product(
@@ -413,7 +411,7 @@ fn execute_rejects_an_intent_whose_artifact_repository_is_not_the_configured_one
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(!out.status.success());
     assert!(
-        err.contains("E230")
+        err.contains("E175")
             && err.contains("`example/moved`")
             && err.contains("`example/core-crate`")
             && !err.contains("profile"),

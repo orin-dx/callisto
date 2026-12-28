@@ -10,11 +10,11 @@ use tempfile::TempDir;
 /// Product `core` plus a `plugin` crate that ships `plugin.wasm` on the product's
 /// release. Only `core` has a changeset; `plugin` is released only via the group.
 fn plugin_artifact_fixture(plugin_in_fixed_group: bool) -> (TempDir, String) {
-    release_fixture(plugin_in_fixed_group, true, true)
+    release_fixture(plugin_in_fixed_group, false, true)
 }
 
-/// `forge_key` writes `[release] forge-repository`; `origin` adds the GitHub remote.
-fn release_fixture(plugin_in_fixed_group: bool, forge_key: bool, origin: bool) -> (TempDir, String) {
+/// `changelog_key` points `[changelog] repository` at `example/elsewhere`; `origin` adds the GitHub remote.
+fn release_fixture(plugin_in_fixed_group: bool, changelog_key: bool, origin: bool) -> (TempDir, String) {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     callisto_fixtures::git::init_repo(root);
@@ -24,8 +24,8 @@ fn release_fixture(plugin_in_fixed_group: bool, forge_key: bool, origin: bool) -
             &["remote", "add", "origin", "https://github.com/example/core-crate.git"],
         );
     }
-    let forge_line = if forge_key {
-        "forge-repository = \"example/core-crate\"\n"
+    let changelog_table = if changelog_key {
+        "\n[changelog]\nrepository = \"example/elsewhere\"\n"
     } else {
         ""
     };
@@ -59,7 +59,7 @@ fn release_fixture(plugin_in_fixed_group: bool, forge_key: bool, origin: bool) -
     fs::write(
         root.join("callisto.toml"),
         format!(
-            "{config}\n[release]\nproduct-package = \"cargo/core-crate\"\n{forge_line}\n\
+            "{config}{changelog_table}\n[release]\nproduct-package = \"cargo/core-crate\"\n\n\
              [[release.artifact]]\npackage = \"cargo/core-crate\"\ntarget = \"x86_64-unknown-linux-gnu\"\nasset-name = \"core-linux.tar.gz\"\n\n\
              [[release.artifact]]\npackage = \"cargo/plugin-crate\"\ntarget = \"wasm32-wasip1\"\nasset-name = \"plugin.wasm\"\n\n\
              [[package]]\nmatch = \"cargo/core-crate\"\npublish-to = [\"crates-io\", \"github-release\"]\n{group}"
@@ -145,9 +145,9 @@ fn a_plugin_artifact_is_owned_by_the_package_that_builds_it() {
     );
 }
 
-/// `[release] forge-repository` is optional: the release goes to origin's GitHub repository.
+/// The release goes to origin's GitHub repository.
 #[test]
-fn a_release_without_forge_repository_plans_against_origin() {
+fn a_release_plans_against_origin() {
     let (dir, commit) = release_fixture(true, false, true);
     let external = tempfile::tempdir().unwrap();
     let intent_path = external.path().join("intent.json");
@@ -159,13 +159,40 @@ fn a_release_without_forge_repository_plans_against_origin() {
 }
 
 #[test]
-fn a_release_with_neither_forge_repository_nor_origin_fails_with_e198() {
+fn a_release_without_a_github_origin_fails_with_e198() {
     let (dir, commit) = release_fixture(true, false, false);
     let external = tempfile::tempdir().unwrap();
     let out = plan(dir.path(), &external.path().join("intent.json"), &commit);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(!out.status.success(), "plan must fail");
     assert!(stderr.contains("E198"), "expected E198, got: {stderr}");
+}
+
+/// `[changelog] repository` moves the changelog's links only: the release still goes to `origin`.
+#[test]
+fn changelog_repository_moves_changelog_links_but_not_the_release() {
+    let (dir, commit) = release_fixture(true, true, true);
+    let changelog = fs::read_to_string(dir.path().join("crates/core/CHANGELOG.md")).unwrap();
+    assert!(
+        changelog.contains("https://github.com/example/elsewhere/compare/core-crate@0.1.0...core-crate@0.2.0"),
+        "{changelog}"
+    );
+    let external = tempfile::tempdir().unwrap();
+    let intent_path = external.path().join("intent.json");
+    let out = plan(dir.path(), &intent_path, &commit);
+    assert!(out.status.success(), "plan: {}", String::from_utf8_lossy(&out.stderr));
+    let intent: serde_json::Value = serde_json::from_slice(&fs::read(&intent_path).unwrap()).unwrap();
+    for slot in intent["artifactSlots"].as_array().unwrap() {
+        assert_eq!(
+            slot["attestationPolicy"]["repository"], "example/core-crate",
+            "{intent}"
+        );
+    }
+
+    let (dir, commit) = release_fixture(true, true, false);
+    let out = plan(dir.path(), &external.path().join("other.json"), &commit);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success() && stderr.contains("E198"), "{stderr}");
 }
 
 // A push checkout leaves HEAD on the branch; generated workflows check out the commit so `plan` can run.
@@ -218,9 +245,9 @@ fn a_preview_without_origin_plans_an_artifact_release() {
     );
 }
 
-// With no `forge-repository` either, the preview still plans: only a real run needs a destination.
+// Without origin the preview still plans: only a real run needs a destination.
 #[test]
-fn a_preview_without_forge_repository_or_origin_still_plans() {
+fn a_preview_without_origin_still_reports_unbound_assets() {
     let (dir, _) = release_fixture(true, false, false);
     let out = callisto(dir.path(), &["release", "--dry-run"]);
     let stderr = String::from_utf8_lossy(&out.stderr);

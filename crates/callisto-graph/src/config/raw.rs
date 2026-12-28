@@ -11,9 +11,8 @@ pub struct RawConfig {
     pub release: Option<RawProductReleaseConfig>,
     pub registries: Option<BTreeMap<String, RawRegistryConfig>>,
     pub package: Option<Vec<RawPackageConfig>>,
-    /// Never `Some`: parsing fails first, so the key can only answer with its replacement.
     #[serde(rename = "package-set")]
-    pub package_set: Option<RetiredPackageSet>,
+    pub package_set: Option<Retired<PackageSetMoved>>,
     #[serde(rename = "fixed-group")]
     pub fixed_group: Option<Vec<crate::config::groups::RawGroup>>,
     #[serde(rename = "linked-group")]
@@ -38,9 +37,8 @@ pub struct RawProductReleaseConfig {
     /// Template naming each of `targets`; `{target}` is the only placeholder.
     #[serde(rename = "asset-name")]
     pub asset_name: Option<String>,
-    /// The GitHub repository (`owner/repo`) the product release publishes to.
     #[serde(rename = "forge-repository")]
-    pub forge_repository: Option<String>,
+    pub forge_repository: Option<Retired<ForgeRepositoryMoved>>,
 }
 
 /// One declared release artifact. `target` is opaque to Callisto: it is passed
@@ -82,6 +80,8 @@ pub struct RawCascadeConfig {
 #[serde(deny_unknown_fields)]
 pub struct RawChangelogConfig {
     pub layout: Option<String>,
+    /// The GitHub repository (`owner/repo`) changelog compare and pull request links point at.
+    pub repository: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -132,14 +132,33 @@ pub struct RawPackageConfig {
     pub pre_major_inference: Option<String>,
 }
 
-/// The `[[package-set]]` key: deserializing it always fails, naming `[[package]]`.
+/// A key that moved: it is never `Some`, since deserializing it always fails with `K::MESSAGE`.
 #[derive(Clone, Debug)]
-pub struct RetiredPackageSet;
+pub struct Retired<K>(std::marker::PhantomData<K>);
 
-impl<'de> Deserialize<'de> for RetiredPackageSet {
+pub trait RetiredKey {
+    const MESSAGE: &'static str;
+}
+
+#[derive(Clone, Debug)]
+pub struct PackageSetMoved;
+
+impl RetiredKey for PackageSetMoved {
+    const MESSAGE: &'static str = "unknown field `package-set`: rename it to `[[package]]`";
+}
+
+#[derive(Clone, Debug)]
+pub struct ForgeRepositoryMoved;
+
+impl RetiredKey for ForgeRepositoryMoved {
+    const MESSAGE: &'static str = concat!(
+        "unknown field `forge-repository`: move it to `[changelog] repository`, ",
+        "which sets only changelog links; releases always go to `origin`'s GitHub repository"
+    );
+}
+
+impl<'de, K: RetiredKey> Deserialize<'de> for Retired<K> {
     fn deserialize<D: serde::Deserializer<'de>>(_: D) -> Result<Self, D::Error> {
-        Err(serde::de::Error::custom(
-            "unknown field `package-set`: rename it to `[[package]]`",
-        ))
+        Err(serde::de::Error::custom(K::MESSAGE))
     }
 }

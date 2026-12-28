@@ -153,7 +153,7 @@ fn write_same_name_cross_ecosystem_fixture(root: &std::path::Path) {
 
     std::fs::write(
         root.join("callisto.toml"),
-        "[release]\nproduct-package = \"cargo/shared\"\nforge-repository = \"example/shared\"\n\n\
+        "[release]\nproduct-package = \"cargo/shared\"\n\n\
          [[release.artifact]]\npackage = \"cargo/shared\"\ntarget = \"x86_64-unknown-linux-gnu\"\nasset-name = \"shared.tar.gz\"\n",
     )
     .unwrap();

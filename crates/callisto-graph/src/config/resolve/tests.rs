@@ -860,11 +860,6 @@ const RELEASE_HEAD: &str = "[release]\nproduct-package = \"cargo/demo\"\n";
 const ARTIFACT: &str =
     "\n[[release.artifact]]\npackage = \"cargo/demo\"\ntarget = \"aarch64-apple-darwin\"\nasset-name = \"demo.tar.gz\"\n";
 
-fn resolve_str(body: &str) -> Result<ResolvedConfig, ConfigError> {
-    let raw = toml::from_str::<RawConfig>(&format!("{RELEASE_HEAD}{body}{ARTIFACT}")).expect("parse");
-    resolve(Path::new("/workspace"), raw)
-}
-
 const TARGET_LIST: &str =
     "targets = [\"x86_64-unknown-linux-gnu\", \"aarch64-apple-darwin\", \"x86_64-apple-darwin\"]\n";
 
@@ -919,12 +914,8 @@ fn targets_and_asset_name_come_together() {
     assert!(detail(product_release("asset-name = \"demo-{target}.tar.gz\"\n")).contains("together"));
 }
 
-fn forge(config: &ResolvedConfig) -> Option<String> {
-    config
-        .product_release
-        .as_ref()
-        .and_then(|release| release.forge_repository.as_ref())
-        .map(GitHubRepository::as_slug)
+fn changelog_repository(config: &ResolvedConfig) -> Option<String> {
+    config.changelog_repository.as_ref().map(GitHubRepository::as_slug)
 }
 
 fn detail(result: Result<ResolvedConfig, ConfigError>) -> String {
@@ -935,16 +926,17 @@ fn detail(result: Result<ResolvedConfig, ConfigError>) -> String {
 }
 
 #[test]
-fn top_level_forge_repository_resolves() {
-    let config = resolve_str("forge-repository = \"orin-dx/callisto\"\n").unwrap();
-    assert_eq!(forge(&config).as_deref(), Some("orin-dx/callisto"));
+fn changelog_repository_resolves() {
+    let config = bare_resolve("[changelog]\nrepository = \"orin-dx/callisto\"\n");
+    assert_eq!(changelog_repository(&config).as_deref(), Some("orin-dx/callisto"));
+    assert_eq!(changelog_repository(&bare_resolve("")), None);
 }
 
 /// The removed `[release.profiles]` and `[init]` tables are unknown keys now, not silently accepted.
 #[test]
 fn removed_legacy_tables_are_rejected() {
     for body in [
-        "[release.profiles.production]\nforge-repository = \"orin-dx/legacy\"\n",
+        "[release.profiles.production]\nproduct-package = \"cargo/legacy\"\n",
         "[init]\necosystems = [\"cargo\"]\n",
     ] {
         assert!(toml::from_str::<RawConfig>(body).is_err(), "{body}");
@@ -952,22 +944,26 @@ fn removed_legacy_tables_are_rejected() {
 }
 
 #[test]
-fn an_invalid_forge_repository_is_rejected() {
-    assert!(detail(resolve_str("forge-repository = \"not a repo\"\n")).contains("not a repo"));
+fn an_invalid_changelog_repository_is_rejected() {
+    let raw = toml::from_str::<RawConfig>("[changelog]\nrepository = \"not a repo\"\n").expect("parse");
+    match resolve(Path::new("/workspace"), raw) {
+        Err(ConfigError::InvalidValue { message, .. }) => assert!(message.contains("not a repo"), "{message}"),
+        other => panic!("expected InvalidValue, got {:?}", other.map(|_| ())),
+    }
 }
 
 #[test]
 fn load_is_read_parse_then_resolve() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let content = format!(
-        "{RELEASE_HEAD}forge-repository = \"orin-dx/callisto\"\n{ARTIFACT}\n[cascade]\nmode = \"always\"\n\n[registries.corp]\nkind = \"npm\"\nurl = \"https://corp.example/\"\n\n[[package]]\nmatch = \"cargo/demo\"\npublish-to = [\"crates-io\"]\n"
+        "{RELEASE_HEAD}{ARTIFACT}\n[changelog]\nrepository = \"orin-dx/callisto\"\n\n[cascade]\nmode = \"always\"\n\n[registries.corp]\nkind = \"npm\"\nurl = \"https://corp.example/\"\n\n[[package]]\nmatch = \"cargo/demo\"\npublish-to = [\"crates-io\"]\n"
     );
     fs::write(tmp.path().join("callisto.toml"), &content).expect("write callisto.toml");
     let loaded = load(tmp.path()).unwrap();
     let resolved = resolve(tmp.path(), toml::from_str::<RawConfig>(&content).unwrap()).unwrap();
     assert_eq!(format!("{loaded:?}"), format!("{resolved:?}"));
     assert_eq!(loaded.cascade.mode, CascadeMode::Always);
-    assert_eq!(forge(&loaded).as_deref(), Some("orin-dx/callisto"));
+    assert_eq!(changelog_repository(&loaded).as_deref(), Some("orin-dx/callisto"));
 }
 
 fn bare_resolve(body: &str) -> ResolvedConfig {

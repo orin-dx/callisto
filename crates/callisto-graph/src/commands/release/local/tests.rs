@@ -686,7 +686,7 @@ fn artifact_slots_and_platform_packages_require_the_ci_route() {
     let config = std::fs::read_to_string(dir.path().join("callisto.toml")).unwrap();
     std::fs::write(
         dir.path().join("callisto.toml"),
-        format!("{config}[release]\nproduct-package = \"cargo/release-fixture\"\nforge-repository = \"example/release-fixture\"\n\n[[release.artifact]]\npackage = \"cargo/release-fixture\"\ntarget = \"x86_64-unknown-linux-gnu\"\nasset-name = \"fixture.tar.gz\"\n"),
+        format!("{config}[release]\nproduct-package = \"cargo/release-fixture\"\n\n[[release.artifact]]\npackage = \"cargo/release-fixture\"\ntarget = \"x86_64-unknown-linux-gnu\"\nasset-name = \"fixture.tar.gz\"\n"),
     )
     .unwrap();
     assert_eq!(route(dir.path()), Some(CiReleaseRoute::ArtifactSlots));

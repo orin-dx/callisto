@@ -405,7 +405,7 @@ fn fixed_versioning_writes_one_all_group_of_qualified_non_platform_members() {
     assert!(parse(&independent).is_empty());
 }
 
-// Targets and one asset-name template; a Windows target keeps an explicit `.zip` artifact; no forge-repository.
+// Targets and one asset-name template; a Windows target keeps an explicit `.zip` artifact.
 #[test]
 fn shipping_binaries_writes_release_targets_and_template() {
     let config = render_config(
@@ -415,7 +415,6 @@ fn shipping_binaries_writes_release_targets_and_template() {
     let doc = parse(&config);
     let release_table = doc["release"].as_table().unwrap();
     assert_eq!(release_table["product-package"].as_str(), Some("cargo/app"));
-    assert!(release_table.get("forge-repository").is_none());
     assert_eq!(
         release_table["targets"],
         toml::Value::Array(vec!["x86_64-unknown-linux-gnu".into()])

@@ -1,12 +1,5 @@
 use std::fs;
 
-const HEAD: &str = "[release]\nproduct-package = \"cargo/demo\"\n\n[[release.artifact]]\npackage = \"cargo/demo\"\ntarget = \"aarch64-apple-darwin\"\nasset-name = \"callisto-aarch64-apple-darwin.tar.gz\"\n\n[[release.artifact]]\npackage = \"cargo/demo\"\ntarget = \"x86_64-unknown-linux-gnu\"\nasset-name = \"callisto-x86_64-unknown-linux-gnu.tar.gz\"\n\n[[release.artifact]]\npackage = \"cargo/demo\"\ntarget = \"x86_64-unknown-linux-musl\"\nasset-name = \"callisto-x86_64-unknown-linux-musl.tar.gz\"\n\n[[release.artifact]]\npackage = \"cargo/demo\"\ntarget = \"wasm32-wasip1\"\nasset-name = \"callisto-moon.wasm\"\n";
-
-fn load(body: &str) -> Result<callisto_graph::ResolvedConfig, callisto_graph::error::ConfigError> {
-    let d = tempfile::tempdir().unwrap();
-    fs::write(d.path().join("callisto.toml"), format!("{HEAD}{body}")).unwrap();
-    load_config_at(d.path())
-}
 fn load_config_at(p: &std::path::Path) -> Result<callisto_graph::ResolvedConfig, callisto_graph::error::ConfigError> {
     callisto_graph::load_config(p)
 }
@@ -58,20 +51,6 @@ fn invalid_artifact_declarations_are_rejected() {
         fs::write(d.path().join("callisto.toml"), body).unwrap();
         assert!(load_config_at(d.path()).is_err(), "{label} must be rejected");
     }
-}
-#[test]
-fn a_profile_table_or_an_invalid_forge_repository_is_rejected() {
-    assert!(load("[release.profiles.production]\nforge-repository=\"o/a\"\n").is_err());
-    let d = tempfile::tempdir().unwrap();
-    fs::write(
-        d.path().join("callisto.toml"),
-        release(&format!(
-            "forge-repository = \"not a repo\"\n{}",
-            artifact("cargo/demo", "a", "ok.tar.gz")
-        )),
-    )
-    .unwrap();
-    assert!(load_config_at(d.path()).is_err());
 }
 #[test]
 fn red_d07_product_package_must_be_ecosystem_qualified() {
