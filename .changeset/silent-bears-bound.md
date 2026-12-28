@@ -1,5 +1,5 @@
 ---
-callisto-cli: patch
+callisto-cli: minor
 ---
 
 **Release plans no longer record a trust profile.** The field only ever held `gitCommit`, so the plan file is smaller and carries one less value to check.
