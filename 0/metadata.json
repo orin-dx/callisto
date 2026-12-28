@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAXDT18MC6EB5T6JTXWZXQJ3",
+  "session_id": "7201d860-5cbf-4e1f-b2f7-802c063a6ec5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T04:16:25.100812Z",
+  "branch": "wp-dx-changelog-diff-init",
+  "checkpoints_count": 6,
+  "save_step_count": 16,
+  "files_touched": [],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "7e4d486d8d1d",
+  "previous_checkpoint_id": "01MAXD4BW2A3HVZMD4XWK3SB65",
+  "checkpoint_transcript_start": 2054,
+  "transcript_lines_at_start": 2054,
+  "token_usage": {
+    "input_tokens": 266721,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 4942025,
+    "output_tokens": 11205,
+    "api_call_count": 23
+  },
+  "session_token_usage": {
+    "input_tokens": 6201134,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 194290811,
+    "output_tokens": 524616,
+    "api_call_count": 729
+  },
+  "redaction": {
+    "replacements": 115,
+    "layers": {
+      "betterleaks": 24,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 5,
+      "entropy": 90,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 32
+  }
+}
