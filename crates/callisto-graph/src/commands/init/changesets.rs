@@ -1,5 +1,6 @@
 //! `callisto init`'s reading of an existing Changesets `.changeset/config.json`.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use callisto_model::{BranchName, Diagnostic, DiagnosticCode, DiagnosticSeverity};
@@ -8,21 +9,53 @@ use serde_json::{Map, Value};
 
 use super::{InitAnswers, InitFacts, Versioning};
 
-/// One `[[fixed-group]]` carried over from a Changesets `fixed` group.
+/// One `[[fixed-group]]` or `[[linked-group]]` carried over from a Changesets config.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FixedGroup {
+pub struct MigratedGroup {
     pub name: String,
     /// Qualified package ids.
     pub members: Vec<String>,
+}
+
+#[derive(Clone, Copy)]
+enum ChangesetsGroupKind {
+    Fixed,
+    Linked,
+}
+
+impl ChangesetsGroupKind {
+    fn json_key(self) -> &'static str {
+        match self {
+            Self::Fixed => "fixed",
+            Self::Linked => "linked",
+        }
+    }
+
+    fn toml_table(self) -> &'static str {
+        match self {
+            Self::Fixed => "fixed-group",
+            Self::Linked => "linked-group",
+        }
+    }
+
+    fn name_prefix(self) -> &'static str {
+        match self {
+            Self::Fixed => "fixed-",
+            Self::Linked => "linked-",
+        }
+    }
 }
 
 /// What a Changesets config means for `callisto init`.
 #[derive(Clone, Debug, Default)]
 pub struct Migration {
     path: PathBuf,
-    fixed_groups: Vec<FixedGroup>,
+    fixed_groups: Vec<MigratedGroup>,
     /// `fixed` members that matched no npm package.
     fixed_unmatched: Vec<String>,
+    linked_groups: Vec<MigratedGroup>,
+    /// `linked` members that matched no npm package.
+    linked_unmatched: Vec<String>,
     /// `baseBranch`, which becomes the generated workflow's branch filter.
     pub base_branch: Option<BranchName>,
     /// Scoped npm packages that would publish as public.
@@ -40,7 +73,8 @@ fn config_path(root: &Path) -> PathBuf {
 /// The config's top-level object; `None` when the file is absent, unreadable, or not a JSON object.
 fn read(root: &Path) -> Option<Map<String, Value>> {
     let text = std::fs::read_to_string(config_path(root)).ok()?;
-    match serde_json::from_str(&text) {
+    let clean = text.strip_prefix('\u{FEFF}').unwrap_or(&text);
+    match serde_json::from_str(clean) {
         Ok(Value::Object(config)) => Some(config),
         _ => None,
     }
@@ -67,6 +101,14 @@ fn branch(value: &Value) -> Option<BranchName> {
     BranchName::from_full_ref(&format!("refs/heads/{}", value.as_str()?))
 }
 
+fn format_unmatched(patterns: &[String]) -> String {
+    if patterns.is_empty() {
+        return String::new();
+    }
+    let formatted: Vec<String> = patterns.iter().map(|pattern| format!("`{pattern}`")).collect();
+    format!(" No npm package matches {}.", formatted.join(", "))
+}
+
 /// Reads `root`'s Changesets config against the detected packages.
 pub fn migrate(root: &Path, facts: &InitFacts) -> Migration {
     let Some(config) = read(root) else {
@@ -79,12 +121,8 @@ pub fn migrate(root: &Path, facts: &InitFacts) -> Migration {
     for (key, value) in &config {
         let nothing_to_drop = value.as_array().is_some_and(Vec::is_empty);
         match key.as_str() {
-            "fixed" => migration.translate_fixed(value, facts),
-            "linked" if nothing_to_drop => {}
-            "linked" => migration.warn(
-                "linked",
-                "is not translated: write a `[[linked-group]]` with the same members by hand",
-            ),
+            "fixed" => migration.translate_groups(ChangesetsGroupKind::Fixed, value, facts),
+            "linked" => migration.translate_groups(ChangesetsGroupKind::Linked, value, facts),
             "ignore" if nothing_to_drop => {}
             "ignore" => migration.warn(
                 "ignore",
@@ -155,9 +193,12 @@ impl Migration {
         }
     }
 
-    fn translate_fixed(&mut self, value: &Value, facts: &InitFacts) {
+    fn translate_groups(&mut self, kind: ChangesetsGroupKind, value: &Value, facts: &InitFacts) {
         let Ok(groups) = serde_json::from_value::<Vec<Vec<String>>>(value.clone()) else {
-            self.warn("fixed", "is not a list of lists of package names and is not translated");
+            self.warn(
+                kind.json_key(),
+                "is not a list of lists of package names and is not translated",
+            );
             return;
         };
         // Every name in a Changesets config is an npm package name, whatever the package's primary id.
@@ -167,17 +208,19 @@ impl Migration {
             .filter(|package| !package.platform)
             .filter_map(|package| Some((package.npm_name.as_deref()?, package.id.as_str())))
             .collect();
+        let mut translated = Vec::new();
+        let mut unmatched = Vec::new();
         for (index, patterns) in groups.iter().enumerate() {
-            let name = format!("fixed-{}", index + 1);
+            let name = format!("{}{}", kind.name_prefix(), index + 1);
             if !patterns.iter().all(|pattern| is_plain(pattern)) {
-                self.hold_back(&name, patterns, &npm);
+                self.hold_back(kind, &name, patterns, &npm);
                 continue;
             }
             let mut members: Vec<String> = Vec::new();
             for pattern in patterns {
                 let matched = matching(pattern, &npm);
                 if matched.is_empty() {
-                    self.fixed_unmatched.push(pattern.clone());
+                    unmatched.push(pattern.clone());
                 }
                 for id in matched {
                     if !members.iter().any(|member| member == id) {
@@ -186,13 +229,23 @@ impl Migration {
                 }
             }
             if !members.is_empty() {
-                self.fixed_groups.push(FixedGroup { name, members });
+                translated.push(MigratedGroup { name, members });
+            }
+        }
+        match kind {
+            ChangesetsGroupKind::Fixed => {
+                self.fixed_groups = translated;
+                self.fixed_unmatched = unmatched;
+            }
+            ChangesetsGroupKind::Linked => {
+                self.linked_groups = translated;
+                self.linked_unmatched = unmatched;
             }
         }
     }
 
     /// Warns that a group is not written, with the block to paste once its members are reviewed.
-    fn hold_back(&mut self, name: &str, patterns: &[String], npm: &[(&str, &str)]) {
+    fn hold_back(&mut self, kind: ChangesetsGroupKind, name: &str, patterns: &[String], npm: &[(&str, &str)]) {
         let excluded: Vec<&str> = patterns
             .iter()
             .filter_map(|pattern| pattern.strip_prefix('!'))
@@ -217,50 +270,95 @@ impl Migration {
         let listed: Vec<String> = members.iter().map(|member| format!("\"{member}\"")).collect();
         let shown: Vec<String> = patterns.iter().map(|pattern| format!("`{pattern}`")).collect();
         self.warn(
-            "fixed",
+            kind.json_key(),
             &format!(
                 "group {} ({}) uses patterns that Changesets matches differently from a plain glob, so it is not \
-                 written. Check these members, then paste the block into callisto.toml:\n[[fixed-group]]\nname = \
+                 written. Check these members, then paste the block into callisto.toml:\n[[{}]]\nname = \
                  \"{name}\"\nmembers = [{}]",
-                name.trim_start_matches("fixed-"),
+                name.trim_start_matches(kind.name_prefix()),
                 shown.join(", "),
+                kind.toml_table(),
                 listed.join(", ")
             ),
         );
     }
 
-    /// Puts the carried-over `fixed` groups into `answers` and returns the warning that says what became of them.
-    pub fn apply_fixed_groups(&self, answers: &mut InitAnswers) -> Option<Diagnostic> {
-        if self.fixed_groups.is_empty() && self.fixed_unmatched.is_empty() {
-            return None;
-        }
-        let unmatched = if self.fixed_unmatched.is_empty() {
-            String::new()
-        } else {
-            let patterns: Vec<String> = self
-                .fixed_unmatched
-                .iter()
-                .map(|pattern| format!("`{pattern}`"))
-                .collect();
-            format!(" No npm package matches {}.", patterns.join(", "))
-        };
+    /// Puts the carried-over `fixed` and `linked` groups into `answers` and returns the warnings that say what became
+    /// of them.
+    pub fn apply_groups(&self, answers: &mut InitAnswers) -> Vec<Diagnostic> {
+        let mut out = Vec::new();
+        let fixed_unmatched = format_unmatched(&self.fixed_unmatched);
+        let linked_unmatched = format_unmatched(&self.linked_unmatched);
+
         match answers.versioning {
-            Versioning::Fixed => Some(self.warning(format!(
-                "`fixed` is not translated: `--versioning fixed` already puts every package in one group.{unmatched}"
-            ))),
-            Versioning::Independent if self.fixed_groups.is_empty() => {
-                Some(self.warning(format!("`fixed` is not translated.{unmatched}")))
+            Versioning::Fixed => {
+                if !self.fixed_groups.is_empty() || !self.fixed_unmatched.is_empty() {
+                    out.push(self.warning(format!(
+                        "`fixed` is not translated: `--versioning fixed` already puts every package in one \
+                         group.{fixed_unmatched}"
+                    )));
+                }
+                if !self.linked_groups.is_empty() || !self.linked_unmatched.is_empty() {
+                    out.push(self.warning(format!(
+                        "`linked` is not translated: `--versioning fixed` already puts every package in one \
+                         group.{linked_unmatched}"
+                    )));
+                }
             }
             Versioning::Independent => {
-                answers.fixed_groups = self.fixed_groups.clone();
-                let names: Vec<&str> = self.fixed_groups.iter().map(|group| group.name.as_str()).collect();
-                Some(self.warning(format!(
-                    "`fixed` became `[[fixed-group]]` ({}), with each glob expanded to the npm packages that exist now: \
-                     add packages created later by hand.{unmatched}",
-                    names.join(", ")
-                )))
+                if !self.fixed_groups.is_empty() {
+                    answers.fixed_groups = self.fixed_groups.clone();
+                    let names: Vec<&str> = self.fixed_groups.iter().map(|group| group.name.as_str()).collect();
+                    out.push(self.warning(format!(
+                        "`fixed` became `[[fixed-group]]` ({}), with each glob expanded to the npm packages that exist \
+                         now: add packages created later by hand.{fixed_unmatched}",
+                        names.join(", ")
+                    )));
+                } else if !self.fixed_unmatched.is_empty() {
+                    out.push(self.warning(format!("`fixed` is not translated.{fixed_unmatched}")));
+                }
+
+                let fixed_members: BTreeSet<&str> = self
+                    .fixed_groups
+                    .iter()
+                    .flat_map(|group| group.members.iter().map(String::as_str))
+                    .collect();
+                let mut kept_linked = Vec::new();
+                for group in &self.linked_groups {
+                    let overlap: Vec<&str> = group
+                        .members
+                        .iter()
+                        .map(String::as_str)
+                        .filter(|member| fixed_members.contains(member))
+                        .collect();
+                    if overlap.is_empty() {
+                        kept_linked.push(group.clone());
+                    } else {
+                        out.push(self.warning(format!(
+                            "`linked` group `{}` overlaps a `fixed` group on {}, so it is not written: a package can \
+                             belong to at most one group",
+                            group.name,
+                            overlap.join(", ")
+                        )));
+                    }
+                }
+                if !kept_linked.is_empty() {
+                    let names = kept_linked
+                        .iter()
+                        .map(|group| group.name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    answers.linked_groups = kept_linked;
+                    out.push(self.warning(format!(
+                        "`linked` became `[[linked-group]]` ({names}), with each glob expanded to the npm packages that \
+                         exist now: add packages created later by hand.{linked_unmatched}"
+                    )));
+                } else if !self.linked_unmatched.is_empty() {
+                    out.push(self.warning(format!("`linked` is not translated.{linked_unmatched}")));
+                }
             }
         }
+        out
     }
 
     /// The warning for a `baseBranch` that no generated workflow consumes.

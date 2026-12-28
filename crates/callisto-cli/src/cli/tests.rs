@@ -26,6 +26,7 @@ fn command_name_matches_every_clap_subcommand_name() {
             no_refresh_lockfiles: false,
             strict: false,
             allow_empty_changesets: false,
+            diff: false,
             emit_decision: None,
             emit_preview: None,
         }),
@@ -443,4 +444,23 @@ fn report_name_includes_the_subcommand_where_its_report_does() {
         ]),
         ReleasePrCommitPlanReport::COMMAND
     );
+}
+
+#[test]
+fn version_diff_parses_with_dry_run_before_or_after_subcommand() {
+    use clap::Parser;
+
+    let before = Cli::try_parse_from(["callisto", "--dry-run", "version", "--diff"]).unwrap();
+    assert!(before.global.dry_run);
+    assert!(matches!(
+        before.command,
+        Command::Version(VersionArgs { diff: true, .. })
+    ));
+
+    let after = Cli::try_parse_from(["callisto", "version", "--dry-run", "--diff"]).unwrap();
+    assert!(after.global.dry_run);
+    assert!(matches!(
+        after.command,
+        Command::Version(VersionArgs { diff: true, .. })
+    ));
 }

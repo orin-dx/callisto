@@ -11,7 +11,7 @@
   "api_surface": [
     {
       "name": "callisto version",
-      "signature": "callisto version [--strict] [--allow-empty-changesets] [--no-refresh-lockfiles] [--emit-decision <PATH>] [--emit-preview <PATH>] [--dry-run]",
+      "signature": "callisto version [--strict] [--allow-empty-changesets] [--no-refresh-lockfiles] [--diff] [--emit-decision <PATH>] [--emit-preview <PATH>] [--dry-run]",
       "description": "Computes the version plan from pending changesets, inference, cascade and groups, then applies it to disk and stages it in git."
     },
     {
@@ -271,7 +271,7 @@
     },
     {
       "id": "VER-APPLY-07A",
-      "criterion": "With `[changelog] layout = \"grouped\"` (the default) a section is the `## {version}` heading, a line `_{YYYY-MM-DD}_` (UTC date of the run) that gains ` · [compare]({url})` only when a GitHub repository is known (`[release] forge-repository`, else the `origin` remote) and the previous version has a tag (a package's first release has no link), then `### Major Changes`, `### Minor Changes` and `### Patch Changes` groups in that order, each holding its entries in changeset order and omitted when it has none; dependency updates sit under Patch Changes. A section whose only entries are a fixed or linked group's \"Released together with\" or \"Joined\" line has no group headings, since the package made no change of its own. With `layout = \"flat\"` the section is the heading and one bullet list, with no date line or groups, exactly as before layouts existed. Any other `layout` value is a configuration error. A rerun, `find_section` and the release notes read both layouts through the `## {version}` heading alone, and a section is added above an existing changelog of either layout."
+      "criterion": "With `[changelog] layout = \"grouped\"` (the default) a section is the `## {version}` heading, a line `_{YYYY-MM-DD}_` (UTC date of the run) that gains ` · [compare]({url})` only when a GitHub repository is known (`[release] forge-repository`, else the `origin` remote) and the previous version has a tag (a package's first release has no link), then `### Major Changes`, `### Minor Changes` and `### Patch Changes` groups in that order, each holding its entries in changeset order and omitted when it has none; dependency updates sit under Patch Changes. Each changeset entry whose adding commit on the first-parent history names a pull request gets ` ([#N](https://github.com/{slug}/pull/N))` appended to the end of its first line (headline) when a GitHub repository is known, or ` (#N)` otherwise; continuation bullets and marker paragraphs stay below without modification. A section whose only entries are a fixed or linked group's \"Released together with\" or \"Joined\" line has no group headings, since the package made no change of its own. With `layout = \"flat\"` the section is the heading and one bullet list, with no date line, PR attribution or groups, exactly as before layouts existed. Any other `layout` value is a configuration error. A rerun, `find_section` and the release notes read both layouts through the `## {version}` heading alone, and a section is added above an existing changelog of either layout."
     },
     {
       "id": "VER-APPLY-08",
@@ -279,7 +279,7 @@
     },
     {
       "id": "VER-APPLY-09",
-      "criterion": "`version --dry-run` prints the computed plan (text output starts with `[DRY-RUN]`) and writes, deletes and stages nothing."
+      "criterion": "`version --dry-run` prints the computed plan (text output starts with `[DRY-RUN]`) and writes, deletes and stages nothing. With `--diff` (text format only; rejected with exit 2 unless `--dry-run` is set), it also computes the planned manifest, changelog, `pre.json` and changeset edits in memory without an apply permit and prints compact unified diffs with 3 lines of context, skipping lockfiles and omitting unchanged files."
     },
     {
       "id": "VER-APPLY-10",

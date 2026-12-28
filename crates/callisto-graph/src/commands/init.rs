@@ -18,7 +18,7 @@ use crate::{DependencyResolver, ProjectLocator, ResolvedConfig, Workspace};
 
 pub mod changesets;
 
-use changesets::FixedGroup;
+use changesets::MigratedGroup;
 
 /// Content of the scaffolded `.changeset/README.md`.
 pub const CHANGESET_README: &str = "# Changesets
@@ -243,8 +243,10 @@ pub struct BinaryRelease {
 pub struct InitAnswers {
     pub versioning: Versioning,
     pub binaries: Option<BinaryRelease>,
-    /// Groups carried over from a Changesets config; unused under `Versioning::Fixed`.
-    pub fixed_groups: Vec<FixedGroup>,
+    /// Fixed groups carried over from a Changesets config; unused under `Versioning::Fixed`.
+    pub fixed_groups: Vec<MigratedGroup>,
+    /// Linked groups carried over from a Changesets config; unused under `Versioning::Fixed`.
+    pub linked_groups: Vec<MigratedGroup>,
 }
 
 fn io_err(path: &Path) -> impl Fn(std::io::Error) -> GraphError + '_ {
@@ -387,6 +389,7 @@ fn detect_facts<L: ProjectLocator, R: CommandRunner>(
                     versioning: Versioning::Independent,
                     binaries: None,
                     fixed_groups: Vec::new(),
+                    linked_groups: Vec::new(),
                 },
             ),
         )?;
@@ -577,8 +580,18 @@ pub fn render_config(facts: &InitFacts, answers: &InitAnswers) -> String {
     use toml_edit::{value, Array, ArrayOfTables, DocumentMut, Item, Table};
 
     let mut doc = DocumentMut::new();
-    let groups: Vec<FixedGroup> = match answers.versioning {
-        Versioning::Fixed => vec![FixedGroup {
+    let group_tables = |groups: &[MigratedGroup]| {
+        let mut tables = ArrayOfTables::new();
+        for group in groups.iter().filter(|group| !group.members.is_empty()) {
+            let mut table = Table::new();
+            table["name"] = value(group.name.as_str());
+            table["members"] = value(group.members.iter().map(String::as_str).collect::<Array>());
+            tables.push(table);
+        }
+        tables
+    };
+    let fixed_groups: Vec<MigratedGroup> = match answers.versioning {
+        Versioning::Fixed => vec![MigratedGroup {
             name: "all".to_owned(),
             members: facts
                 .packages
@@ -589,15 +602,15 @@ pub fn render_config(facts: &InitFacts, answers: &InitAnswers) -> String {
         }],
         Versioning::Independent => answers.fixed_groups.clone(),
     };
-    let mut fixed = ArrayOfTables::new();
-    for group in groups.iter().filter(|group| !group.members.is_empty()) {
-        let mut table = Table::new();
-        table["name"] = value(group.name.as_str());
-        table["members"] = value(group.members.iter().map(String::as_str).collect::<Array>());
-        fixed.push(table);
-    }
+    let fixed = group_tables(&fixed_groups);
     if !fixed.is_empty() {
         doc["fixed-group"] = Item::ArrayOfTables(fixed);
+    }
+    if answers.versioning == Versioning::Independent {
+        let linked = group_tables(&answers.linked_groups);
+        if !linked.is_empty() {
+            doc["linked-group"] = Item::ArrayOfTables(linked);
+        }
     }
     let mut rules: BTreeMap<&str, Table> = BTreeMap::new();
     for (package, template) in &facts.tag_templates {

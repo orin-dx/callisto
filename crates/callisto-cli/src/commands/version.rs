@@ -58,6 +58,21 @@ fn open_checkpoint_tree<'g, 'r>(
 }
 
 pub fn handle(args: VersionArgs, global: &GlobalArgs) -> Result<ExitCode, CliError> {
+    if args.diff && !global.dry_run {
+        // Checked here rather than via clap `requires` so `--dry-run` works both before and after `version`.
+        use clap::CommandFactory;
+        let mut cmd = crate::cli::Cli::command();
+        let sub = cmd
+            .find_subcommand_mut("version")
+            .expect("version subcommand is registered");
+        let err = sub.error(
+            clap::error::ErrorKind::MissingRequiredArgument,
+            "the following required arguments were not provided:\n  --dry-run",
+        );
+        crate::output::advise(&mut std::io::stderr(), format_args!("{err}"));
+        return Ok(ExitCode::from(2));
+    }
+
     if global.dry_run {
         for (flag, set) in [
             ("emit-decision", args.emit_decision.is_some()),
@@ -218,6 +233,12 @@ pub fn handle(args: VersionArgs, global: &GlobalArgs) -> Result<ExitCode, CliErr
         git.delete_checkpoint(VERSION_CHECKPOINT).map_err(GraphError::from)?;
     }
 
+    let planned_diffs = if global.dry_run && args.diff && global.format == OutputFormat::Text && !has_errors {
+        Some(callisto_graph::apply::preview_version_plan(&ws.root, &plan)?)
+    } else {
+        None
+    };
+
     let report = plan.to_report(&ws.report_ids(), outcome.lockfile_refresh_results);
 
     if global.dry_run && global.format == OutputFormat::Text {
@@ -226,7 +247,22 @@ pub fn handle(args: VersionArgs, global: &GlobalArgs) -> Result<ExitCode, CliErr
 
     match global.format {
         OutputFormat::Json => emit_report(&mut crate::output::stdout(), &report, global.dry_run)?,
-        OutputFormat::Text => render::render_version(&report, &ws.config, &mut crate::output::stdout())?,
+        OutputFormat::Text => {
+            render::render_version(&report, &ws.config, &mut crate::output::stdout())?;
+            if let Some(diffs) = planned_diffs.filter(|diffs| !diffs.is_empty()) {
+                use std::io::Write;
+                let mut out = crate::color::stdout();
+                writeln!(out)?;
+                for diff in &diffs {
+                    let rendered = render::diff::render_unified_diff(
+                        &diff.original,
+                        &diff.proposed,
+                        &diff.path.display().to_string(),
+                    );
+                    write!(out, "{rendered}")?;
+                }
+            }
+        }
     }
 
     // Mirrors the pattern in status.rs: diagnostics ride in the report so the

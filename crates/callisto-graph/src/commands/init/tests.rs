@@ -75,6 +75,7 @@ fn release(targets: &[&str]) -> InitAnswers {
             targets: targets.iter().map(|target| (*target).to_owned()).collect(),
         }),
         fixed_groups: Vec::new(),
+        linked_groups: Vec::new(),
     }
 }
 
@@ -82,6 +83,7 @@ pub(in crate::commands::init) const INDEPENDENT: InitAnswers = InitAnswers {
     versioning: Versioning::Independent,
     binaries: None,
     fixed_groups: Vec::new(),
+    linked_groups: Vec::new(),
 };
 
 // The default-branch line names where the branch came from.
@@ -384,6 +386,7 @@ fn fixed_versioning_writes_one_all_group_of_qualified_non_platform_members() {
             versioning: Versioning::Fixed,
             binaries: None,
             fixed_groups: Vec::new(),
+            linked_groups: Vec::new(),
         },
     ));
     let groups = fixed["fixed-group"].as_array().unwrap();

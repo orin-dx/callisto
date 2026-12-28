@@ -22,16 +22,21 @@ pub struct CargoToml {
 
 impl CargoToml {
     pub fn open(decl: &ManifestDecl, ctx: &OpenContext<'_>) -> Result<Self, ManifestError> {
+        let abs_path = ctx.workspace_root.join(&decl.path);
+        let content = fs::read_to_string(&abs_path).map_err(|e| ManifestError::Read {
+            path: decl.path.clone(),
+            message: e.to_string(),
+        })?;
+        Self::from_source(decl, &content, ctx)
+    }
+
+    /// Parses a `Cargo.toml` manifest from in-memory `content` without reading disk.
+    pub fn from_source(decl: &ManifestDecl, content: &str, ctx: &OpenContext<'_>) -> Result<Self, ManifestError> {
         let rel_path = decl.path.clone();
         let abs_path = ctx.workspace_root.join(&rel_path);
 
-        let content = fs::read_to_string(&abs_path).map_err(|e| ManifestError::Read {
-            path: rel_path.clone(),
-            message: e.to_string(),
-        })?;
-
-        let fingerprint = crate::common::FormatFingerprint::detect(&content);
-        let clean_content = content.strip_prefix('\u{FEFF}').unwrap_or(&content);
+        let fingerprint = crate::common::FormatFingerprint::detect(content);
+        let clean_content = content.strip_prefix('\u{FEFF}').unwrap_or(content);
 
         let doc: toml_edit::DocumentMut =
             clean_content
@@ -413,8 +418,12 @@ fn workspace_package_version(doc: &toml_edit::DocumentMut, path: &Path) -> Resul
 }
 
 impl Manifest for CargoToml {
+    fn render(&self) -> Result<String, ManifestError> {
+        Ok(self.fingerprint.apply(&self.document.to_string()))
+    }
+
     fn persist(&mut self, permit: &ApplyPermit) -> Result<(), ManifestError> {
-        let text = self.fingerprint.apply(&self.document.to_string());
+        let text = self.render()?;
         callisto_model::atomic::atomic_write(&self.absolute, &text, permit).map_err(|e| ManifestError::Write {
             path: self.path.clone(),
             message: e.to_string(),
@@ -978,6 +987,24 @@ impl WorkspaceCargoResolver {
         Self::read_from(rel_path, absolute_path)
     }
 
+    /// Parses a Cargo workspace root manifest from in-memory `content` without reading disk.
+    pub fn from_source(workspace_root: &Path, root_manifest: &Path, content: &str) -> Result<Self, ManifestError> {
+        let rel_path = workspace_relative(root_manifest).map_err(|e| ManifestError::Read {
+            path: root_manifest.to_path_buf(),
+            message: e.to_string(),
+        })?;
+        let absolute_path = workspace_root.join(&rel_path);
+        let fingerprint = crate::common::FormatFingerprint::detect(content);
+        let doc = parse_manifest(&rel_path, content)?;
+
+        Ok(WorkspaceCargoResolver {
+            root_path: rel_path,
+            absolute_path,
+            document: doc,
+            fingerprint,
+        })
+    }
+
     fn read_from(rel_path: PathBuf, absolute_path: PathBuf) -> Result<Self, ManifestError> {
         crate::record_resolver_load_call();
         let content = fs::read_to_string(&absolute_path).map_err(|e| ManifestError::Read {
@@ -1107,13 +1134,18 @@ impl WorkspaceCargoResolver {
         Ok(())
     }
 
+    /// Renders the in-memory document with its original line endings and byte-order mark preserved.
+    pub fn render(&self) -> String {
+        self.fingerprint.apply(&self.document.to_string())
+    }
+
     /// Flushes the in-memory document to disk via
     /// [`callisto_model::atomic::atomic_write`]. Distinct, explicitly-called step --
     /// see [`Self::write_version`]/[`Self::write_dependency`]'s docs --
     /// mirroring the `Manifest` trait's `persist` across `CargoToml`,
     /// `PackageJson`, and `PyprojectToml`.
     pub fn persist(&mut self, permit: &ApplyPermit) -> Result<(), ManifestError> {
-        let text = self.fingerprint.apply(&self.document.to_string());
+        let text = self.render();
         callisto_model::atomic::atomic_write(&self.absolute_path, &text, permit).map_err(|e| ManifestError::Write {
             path: self.root_path.clone(),
             message: e.to_string(),

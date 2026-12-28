@@ -114,6 +114,7 @@ fn version_dry_run_writes_nothing() {
                     no_refresh_lockfiles: true,
                     strict: false,
                     allow_empty_changesets: false,
+                    diff: false,
                     emit_decision: None,
                     emit_preview: None,
                 },
@@ -377,4 +378,70 @@ fn pre_dry_run_json_output_fields_are_correct() {
         "path should be the relative pre.json path"
     );
     assert!(exit_json["content"].is_string(), "content should be a JSON string");
+}
+
+#[test]
+fn version_dry_run_diff_renders_unified_diff_and_writes_nothing() {
+    let dir = setup_repo();
+    let root = dir.path();
+    seed_initialized_workspace(root);
+
+    let root_str = root.to_str().unwrap();
+    for args in [
+        vec!["--format", "text", "--dry-run", "--cwd", root_str, "version", "--diff"],
+        vec!["--format", "text", "--cwd", root_str, "version", "--dry-run", "--diff"],
+    ] {
+        assert_no_disk_mutation(root, || {
+            let out = callisto_fixtures::git::fixture_command(env!("CARGO_BIN_EXE_callisto"))
+                .args(&args)
+                .env("NO_COLOR", "1")
+                .output()
+                .expect("callisto binary should be invocable");
+
+            assert!(
+                out.status.success(),
+                "version --dry-run --diff ({args:?}) should exit 0; stderr: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            let text = String::from_utf8(out.stdout).expect("stdout is UTF-8");
+            assert!(text.contains("[DRY-RUN]"), "got:\n{text}");
+            assert!(text.contains("--- crates/core/Cargo.toml (original)"), "got:\n{text}");
+            assert!(text.contains("+++ crates/core/Cargo.toml (proposed)"), "got:\n{text}");
+            assert!(text.contains("-version = \"0.1.0\""), "got:\n{text}");
+            assert!(text.contains("+version = \"0.2.0\""), "got:\n{text}");
+            assert!(text.contains("--- crates/core/CHANGELOG.md (original)"), "got:\n{text}");
+            assert!(text.contains("+## 0.2.0"), "got:\n{text}");
+            assert!(text.contains("@@ "), "unified hunk header expected, got:\n{text}");
+            assert!(
+                !text.contains("\x1b["),
+                "NO_COLOR must strip ANSI escapes, got:\n{text}"
+            );
+        });
+    }
+}
+
+#[test]
+fn version_diff_without_dry_run_exits_2() {
+    let dir = setup_repo();
+    let root = dir.path();
+    seed_initialized_workspace(root);
+
+    assert_no_disk_mutation(root, || {
+        let out = callisto_fixtures::git::fixture_command(env!("CARGO_BIN_EXE_callisto"))
+            .args(["--cwd", root.to_str().unwrap(), "version", "--diff"])
+            .output()
+            .expect("callisto binary should be invocable");
+
+        assert_eq!(
+            out.status.code(),
+            Some(2),
+            "version --diff without --dry-run must exit 2; stderr: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            stderr.contains("--dry-run"),
+            "stderr should mention --dry-run, got:\n{stderr}"
+        );
+    });
 }

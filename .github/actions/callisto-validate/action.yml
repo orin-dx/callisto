@@ -1,6 +1,12 @@
 name: 'Callisto Validate Action'
 description: 'Validates pending changesets, package discovery, configuration health, and release plan DAG'
 
+inputs:
+  since:
+    description: 'Git ref to check for changed packages missing a changeset (passed to `callisto status --check --since`)'
+    required: false
+    default: ''
+
 runs:
   using: 'composite'
   steps:
@@ -16,8 +22,15 @@ runs:
 
     - name: Validate Configuration, Package Discovery & Changesets
       shell: bash
+      env:
+        INPUT_SINCE: ${{ inputs.since }}
       # `callisto status --check` exits 0 with no error diagnostics, else 1; `shell: bash` fails the step on it.
-      run: callisto status --check
+      run: |
+        if [ -n "$INPUT_SINCE" ]; then
+          callisto status --check --since "$INPUT_SINCE"
+        else
+          callisto status --check
+        fi
 
     - name: Pre-Flight Release Plan Simulation (DAG Pre-Check)
       shell: bash

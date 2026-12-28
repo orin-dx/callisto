@@ -6,6 +6,63 @@ use callisto_model::{ApplyPermit, Version};
 
 use crate::changelog::ChangelogError;
 
+/// Computes the updated changelog text after prepending `rendered` for `display_name`
+/// to `existing` (`None` when the file does not exist yet). Returns `None` when the
+/// version heading is already present and the file should stay unchanged.
+pub fn prepend_text(existing: Option<&str>, display_name: &str, rendered: &str) -> Option<String> {
+    let fallback;
+    let existing = match existing {
+        Some(text) => text,
+        None => {
+            fallback = format!("# {display_name}\n\n");
+            fallback.as_str()
+        }
+    };
+
+    // Normalise CRLF → LF so the prefix patterns always match, then restore
+    // the original line endings on the way out if the file used CRLF.
+    let had_crlf = existing.contains("\r\n");
+    let (bom, existing) = match existing.strip_prefix('\u{feff}') {
+        Some(rest) => ("\u{feff}", rest),
+        None => ("", existing),
+    };
+    let normalised = if had_crlf {
+        existing.replace("\r\n", "\n")
+    } else {
+        existing.to_owned()
+    };
+
+    // A rerun must not duplicate a version heading: skip the write when it already exists. The heading is the
+    // first line of `rendered` (e.g. "## 1.0.0").
+    let version_heading = rendered.lines().next().unwrap_or("").trim();
+    if !version_heading.is_empty() && has_heading(&normalised, version_heading) {
+        return None;
+    }
+
+    // The package title is the one H1, so a leading title of any wording gives way to it. Front matter stays on top.
+    let (front, body) = split_front_matter(&normalised);
+    let rest = strip_leading_title(body);
+
+    let mut new_content = String::from(bom);
+    new_content.push_str(front);
+    if !front.is_empty() && !front.ends_with('\n') {
+        new_content.push('\n');
+    }
+    new_content.push_str(&format!("# {display_name}\n\n"));
+    new_content.push_str(rendered);
+    if !rendered.ends_with('\n') {
+        new_content.push('\n');
+    }
+    new_content.push('\n');
+    new_content.push_str(rest);
+
+    if had_crlf {
+        new_content = new_content.replace('\n', "\r\n");
+    }
+
+    Some(new_content)
+}
+
 /// Prepend a rendered changelog entry for `display_name` to the
 /// changelog file at `changelog_path` (relative to `root`).
 ///
@@ -31,53 +88,14 @@ pub fn prepend(
         })?;
     }
 
-    let existing = callisto_model::strict_fs::read_optional(&full_path)
-        .map_err(|e| ChangelogError::ReadFailed {
-            path: changelog_path.to_path_buf(),
-            message: e.to_string(),
-        })?
-        .unwrap_or_else(|| format!("# {display_name}\n\n"));
+    let existing = callisto_model::strict_fs::read_optional(&full_path).map_err(|e| ChangelogError::ReadFailed {
+        path: changelog_path.to_path_buf(),
+        message: e.to_string(),
+    })?;
 
-    // Normalise CRLF → LF so the prefix patterns always match, then restore
-    // the original line endings on the way out if the file used CRLF.
-    let had_crlf = existing.contains("\r\n");
-    let (bom, existing) = match existing.strip_prefix('\u{feff}') {
-        Some(rest) => ("\u{feff}", rest),
-        None => ("", existing.as_str()),
-    };
-    let normalised = if had_crlf {
-        existing.replace("\r\n", "\n")
-    } else {
-        existing.to_owned()
-    };
-
-    // A rerun must not duplicate a version heading: skip the write when it already exists. The heading is the
-    // first line of `rendered` (e.g. "## 1.0.0").
-    let version_heading = rendered.lines().next().unwrap_or("").trim();
-    if !version_heading.is_empty() && has_heading(&normalised, version_heading) {
+    let Some(new_content) = prepend_text(existing.as_deref(), display_name, rendered) else {
         return Ok(());
-    }
-
-    // The package title is the one H1, so a leading title of any wording gives way to it. Front matter stays on top.
-    let (front, body) = split_front_matter(&normalised);
-    let rest = strip_leading_title(body);
-
-    let mut new_content = String::from(bom);
-    new_content.push_str(front);
-    if !front.is_empty() && !front.ends_with('\n') {
-        new_content.push('\n');
-    }
-    new_content.push_str(&format!("# {display_name}\n\n"));
-    new_content.push_str(rendered);
-    if !rendered.ends_with('\n') {
-        new_content.push('\n');
-    }
-    new_content.push('\n');
-    new_content.push_str(rest);
-
-    if had_crlf {
-        new_content = new_content.replace('\n', "\r\n");
-    }
+    };
 
     callisto_model::atomic::atomic_write(&full_path, &new_content, permit).map_err(|e| ChangelogError::WriteFailed {
         path: changelog_path.to_path_buf(),

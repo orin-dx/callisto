@@ -1,6 +1,6 @@
 use callisto_model::{GroupKind, Severity};
 
-use crate::changelog::{ChangeSource, ChangelogError, ChangelogInput, ChangelogLayout};
+use crate::changelog::{ChangeSource, ChangelogError, ChangelogInput, ChangelogLayout, ChangelogStyle};
 
 pub(crate) fn indent_changeset_summary(summary: &str) -> Option<String> {
     let summary = summary.trim_end_matches('\n');
@@ -30,12 +30,33 @@ pub(crate) const GROUP_UNION_PREFIX: &str = "- Released together with the `";
 /// The opening of the bullet saying a package joined a group.
 pub(crate) const GROUP_JOIN_PREFIX: &str = "- Joined the `";
 
+/// PR attribution suffix for a changeset bullet headline, or empty when no PR is known.
+fn pr_suffix(filename: &str, style: &ChangelogStyle) -> String {
+    let id = filename
+        .strip_prefix(crate::aggregate::ARCHIVED_ID_PREFIX)
+        .unwrap_or(filename);
+    let Some(&pr) = style.changeset_prs.get(id) else {
+        return String::new();
+    };
+    match style.repository.as_deref() {
+        Some(slug) => format!(" ([#{pr}](https://github.com/{slug}/pull/{pr}))"),
+        None => format!(" (#{pr})"),
+    }
+}
+
 /// The bullet for one entry; `None` for a dependency update (rendered as one block) and for an empty summary.
-fn entry_bullet(source: &ChangeSource) -> Option<String> {
+fn entry_bullet(source: &ChangeSource, style: Option<&ChangelogStyle>) -> Option<String> {
     match source {
-        ChangeSource::Changeset { summary, .. } => {
-            indent_changeset_summary(summary).map(|indented| format!("- {indented}\n"))
-        }
+        ChangeSource::Changeset { filename, summary } => indent_changeset_summary(summary).map(|indented| {
+            let suffix = style.map(|s| pr_suffix(filename, s)).unwrap_or_default();
+            if suffix.is_empty() {
+                format!("- {indented}\n")
+            } else if let Some((first, rest)) = indented.split_once('\n') {
+                format!("- {first}{suffix}\n{rest}\n")
+            } else {
+                format!("- {indented}{suffix}\n")
+            }
+        }),
         ChangeSource::Commit { subject, sha } => Some(commit_bullet(subject, sha.short())),
         ChangeSource::DependencyUpdate { .. } => None,
         ChangeSource::PeerEscalation { dependency, to } => Some(peer_bullet(&dependency.display_name(), to.render())),
@@ -123,7 +144,7 @@ pub fn render_section(input: &ChangelogInput) -> Result<String, ChangelogError> 
     match input.style.layout {
         ChangelogLayout::Flat => {
             for entry in &input.entries {
-                if let Some(bullet) = entry_bullet(&entry.source) {
+                if let Some(bullet) = entry_bullet(&entry.source, None) {
                     out.push_str(&bullet);
                 }
             }
@@ -141,7 +162,12 @@ pub fn render_section(input: &ChangelogInput) -> Result<String, ChangelogError> 
                     ChangeSource::GroupUnion { .. } | ChangeSource::NewGroupMember { .. }
                 )
             }) {
-                out.extend(input.entries.iter().filter_map(|entry| entry_bullet(&entry.source)));
+                out.extend(
+                    input
+                        .entries
+                        .iter()
+                        .filter_map(|entry| entry_bullet(&entry.source, None)),
+                );
                 return Ok(out);
             }
             let mut groups = Vec::new();
@@ -153,7 +179,7 @@ pub fn render_section(input: &ChangelogInput) -> Result<String, ChangelogError> 
                     .entries
                     .iter()
                     .filter(|entry| entry.severity == severity)
-                    .filter_map(|entry| entry_bullet(&entry.source))
+                    .filter_map(|entry| entry_bullet(&entry.source, Some(&input.style)))
                     .collect();
                 // Dependency updates always sit under Patch, whatever severity their entry carries.
                 if severity == Severity::Patch {

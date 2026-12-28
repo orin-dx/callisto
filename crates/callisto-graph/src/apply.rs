@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use callisto_manifests::{open, Manifest, OpenContext, WorkspaceCargoResolver};
+use callisto_manifests::{open, CargoToml, Manifest, OpenContext, PackageJson, PyprojectToml, WorkspaceCargoResolver};
 use callisto_model::vcs::GitAccess;
 use callisto_model::{
     ApplyPermit, CommandError, CommandRunner, DepKind, Ecosystem, LockfileRefreshResult, ManifestFormat, ManifestRole,
@@ -123,6 +123,251 @@ fn path_exists(root: &Path, path: &Path) -> Result<bool, GraphError> {
         path: path.to_path_buf(),
         message: e.to_string(),
     })
+}
+
+/// The original and proposed contents of one workspace-relative file edited by a [`VersionPlan`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlannedFileDiff {
+    pub path: PathBuf,
+    pub original: String,
+    pub proposed: String,
+}
+
+/// Computes the exact file edits `plan` would perform on `root`, purely in memory with zero disk writes.
+///
+/// Covers manifests (including mixed workspace-root `Cargo.toml` and platform/optional-dependency updates),
+/// changelogs, `pre.json` updates or deletion, consumed changesets, and archived changesets. Skips lockfiles,
+/// omits unchanged files, and returns diffs sorted by workspace-relative path.
+pub fn preview_version_plan(root: &Path, plan: &VersionPlan) -> Result<Vec<PlannedFileDiff>, GraphError> {
+    let mut originals: BTreeMap<PathBuf, String> = BTreeMap::new();
+    let mut overlay: BTreeMap<PathBuf, String> = BTreeMap::new();
+
+    let ctx = OpenContext::for_workspace_root(root)?;
+    let classification = classify_manifest_writes(plan);
+
+    for step in write_steps(plan, &classification) {
+        preview_write_step(&step, plan, root, &ctx, &mut originals, &mut overlay)?;
+    }
+
+    for cl in &plan.changelog_writes {
+        let rendered = crate::changelog::render_section(&cl.input)?;
+        let current = if let Some(text) = overlay.get(&cl.changelog_path) {
+            Some(text.clone())
+        } else {
+            let disk = callisto_model::strict_fs::read_optional(&root.join(&cl.changelog_path)).map_err(|e| {
+                crate::changelog::ChangelogError::ReadFailed {
+                    path: cl.changelog_path.clone(),
+                    message: e.to_string(),
+                }
+            })?;
+            originals
+                .entry(cl.changelog_path.clone())
+                .or_insert_with(|| disk.clone().unwrap_or_default());
+            disk
+        };
+        if let Some(updated) =
+            crate::changelog::prepend_text(current.as_deref(), &cl.input.package.display_name(), &rendered)
+        {
+            overlay.insert(cl.changelog_path.clone(), updated);
+        }
+    }
+
+    for cs_path in &plan.consumed_changesets {
+        preview_delete(root, cs_path, &mut originals, &mut overlay)?;
+    }
+
+    for archived in &plan.archived_changesets {
+        preview_delete(root, &archived.from, &mut originals, &mut overlay)?;
+        if !archived.duplicate {
+            if !originals.contains_key(&archived.to) {
+                let existing = callisto_model::strict_fs::read_optional(&root.join(&archived.to))
+                    .map_err(|e| GraphError::ApplyIo {
+                        path: archived.to.clone(),
+                        message: e.to_string(),
+                    })?
+                    .unwrap_or_default();
+                originals.insert(archived.to.clone(), existing);
+            }
+            overlay.insert(archived.to.clone(), archived.text.clone());
+        }
+    }
+
+    if let Some(ref pre_state) = plan.pre_state_update {
+        let rel_pre_path = plan.pre_json_path.clone();
+        let original = match &plan.pre_json_original_text {
+            Some(existing) => existing.clone(),
+            None => callisto_model::strict_fs::read_optional(&root.join(&rel_pre_path))
+                .map_err(|e| GraphError::ApplyIo {
+                    path: rel_pre_path.clone(),
+                    message: e.to_string(),
+                })?
+                .unwrap_or_default(),
+        };
+        let proposed = match &plan.pre_json_original_text {
+            Some(existing) => callisto_model::format::write_pre_json_preserving(pre_state, existing),
+            None => callisto_model::format::write_pre_json(pre_state),
+        };
+        originals.entry(rel_pre_path.clone()).or_insert(original);
+        overlay.insert(rel_pre_path, proposed);
+    } else if let Some(rel_pre_path) = &plan.delete_pre_json {
+        preview_delete(root, rel_pre_path, &mut originals, &mut overlay)?;
+    }
+
+    let diffs = overlay
+        .into_iter()
+        .filter_map(|(path, proposed)| {
+            let original = originals.remove(&path).unwrap_or_default();
+            (original != proposed).then_some(PlannedFileDiff {
+                path,
+                original,
+                proposed,
+            })
+        })
+        .collect();
+    Ok(diffs)
+}
+
+fn preview_delete(
+    root: &Path,
+    path: &Path,
+    originals: &mut BTreeMap<PathBuf, String>,
+    overlay: &mut BTreeMap<PathBuf, String>,
+) -> Result<(), GraphError> {
+    if let Some(existing) =
+        callisto_model::strict_fs::read_optional(&root.join(path)).map_err(|e| GraphError::ApplyIo {
+            path: path.to_path_buf(),
+            message: e.to_string(),
+        })?
+    {
+        originals.entry(path.to_path_buf()).or_insert(existing);
+        overlay.insert(path.to_path_buf(), String::new());
+    }
+    Ok(())
+}
+
+/// Returns the latest in-memory text of `path`, reading from disk once and recording it in `originals` if absent.
+fn manifest_text_for_preview(
+    root: &Path,
+    path: &Path,
+    originals: &mut BTreeMap<PathBuf, String>,
+    overlay: &BTreeMap<PathBuf, String>,
+) -> Result<String, GraphError> {
+    if let Some(text) = overlay.get(path) {
+        return Ok(text.clone());
+    }
+    let content = fs::read_to_string(root.join(path)).map_err(|e| callisto_model::ManifestError::Read {
+        path: path.to_path_buf(),
+        message: e.to_string(),
+    })?;
+    originals.entry(path.to_path_buf()).or_insert_with(|| content.clone());
+    Ok(content)
+}
+
+fn open_canonical_from_source(
+    path: &Path,
+    content: &str,
+    ctx: &OpenContext<'_>,
+) -> Result<Box<dyn Manifest>, GraphError> {
+    let fmt = callisto_model::ManifestFormat::from_path(path)?;
+    let decl = callisto_model::ManifestDecl::new(path, ManifestRole::Canonical, fmt)?;
+    let manifest: Box<dyn Manifest> = match fmt {
+        ManifestFormat::CargoToml => Box::new(CargoToml::from_source(&decl, content, ctx)?),
+        ManifestFormat::PackageJson => Box::new(PackageJson::from_source(&decl, content, ctx)?),
+        ManifestFormat::PyprojectToml => Box::new(PyprojectToml::from_source(&decl, content, ctx)?),
+        other => {
+            return Err(callisto_model::ManifestError::ReadOnlyFormat {
+                path: path.to_path_buf(),
+                format: other,
+                reason: "not implemented yet",
+            }
+            .into());
+        }
+    };
+    Ok(manifest)
+}
+
+fn preview_write_step(
+    step: &WriteStep<'_>,
+    plan: &VersionPlan,
+    root: &Path,
+    ctx: &OpenContext<'_>,
+    originals: &mut BTreeMap<PathBuf, String>,
+    overlay: &mut BTreeMap<PathBuf, String>,
+) -> Result<(), GraphError> {
+    match step {
+        WriteStep::Manifest { path, group } => {
+            let content = manifest_text_for_preview(root, path, originals, overlay)?;
+            let mut handle = open_canonical_from_source(path, &content, ctx)?;
+            let mut mutated = false;
+            if let Some((bump_idx, target_version)) = &group.bump {
+                let bump = &plan.bumps[*bump_idx];
+                mutated = write_version_guarded(handle.as_mut(), path, &bump.from, target_version)?;
+            }
+            for rewrite_idx in &group.rewrite_indices {
+                rewrite_dependency(handle.as_mut(), &plan.rewrites[*rewrite_idx])?;
+                mutated = true;
+            }
+            if mutated {
+                overlay.insert((*path).clone(), handle.render()?);
+            }
+        }
+        WriteStep::WorkspaceRoot { root_manifest, group } => {
+            let content = manifest_text_for_preview(root, root_manifest, originals, overlay)?;
+            let mut ws_res = WorkspaceCargoResolver::from_source(root, root_manifest, &content)?;
+            let mut mutated = false;
+            if let Some((_, target_version)) = &group.bump {
+                ws_res.write_version(target_version)?;
+                mutated = true;
+            }
+            for rewrite_idx in &group.rewrite_indices {
+                let rewrite = &plan.rewrites[*rewrite_idx];
+                ws_res.write_dependency(&rewrite.key.name, rewrite.to.clone())?;
+                mutated = true;
+            }
+            if mutated {
+                overlay.insert((*root_manifest).clone(), ws_res.render());
+            }
+        }
+        WriteStep::MixedManifestVersion { path, bump } => {
+            let content = manifest_text_for_preview(root, path, originals, overlay)?;
+            let mut handle = open_canonical_from_source(path, &content, ctx)?;
+            if write_version_guarded(handle.as_mut(), path, &bump.from, &bump.to)? {
+                overlay.insert((*path).clone(), handle.render()?);
+            }
+        }
+        WriteStep::MixedWorkspaceVersion { root_manifest, to } => {
+            let content = manifest_text_for_preview(root, root_manifest, originals, overlay)?;
+            let mut ws_res = WorkspaceCargoResolver::from_source(root, root_manifest, &content)?;
+            ws_res.write_version(to)?;
+            overlay.insert((*root_manifest).clone(), ws_res.render());
+        }
+        WriteStep::MixedManifestRewrite { path, rewrite } => {
+            let content = manifest_text_for_preview(root, path, originals, overlay)?;
+            let mut handle = open_canonical_from_source(path, &content, ctx)?;
+            rewrite_dependency(handle.as_mut(), rewrite)?;
+            overlay.insert((*path).clone(), handle.render()?);
+        }
+        WriteStep::MixedWorkspaceRewrite { root_manifest, rewrite } => {
+            let content = manifest_text_for_preview(root, root_manifest, originals, overlay)?;
+            let mut ws_res = WorkspaceCargoResolver::from_source(root, root_manifest, &content)?;
+            ws_res.write_dependency(&rewrite.key.name, rewrite.to.clone())?;
+            overlay.insert((*root_manifest).clone(), ws_res.render());
+        }
+        WriteStep::PlatformVersion(write) => {
+            let content = manifest_text_for_preview(root, &write.manifest, originals, overlay)?;
+            let mut handle = open_canonical_from_source(&write.manifest, &content, ctx)?;
+            if write_version_guarded(handle.as_mut(), &write.manifest, &write.from, &write.version)? {
+                overlay.insert(write.manifest.clone(), handle.render()?);
+            }
+        }
+        WriteStep::OptionalDependencies(update) => {
+            let content = manifest_text_for_preview(root, &update.manifest, originals, overlay)?;
+            let mut handle = open_canonical_from_source(&update.manifest, &content, ctx)?;
+            handle.update_optional_dependencies(&update.updates)?;
+            overlay.insert(update.manifest.clone(), handle.render()?);
+        }
+    }
+    Ok(())
 }
 
 /// Proof that [`validate_plan`] passed, carrying the resolved Cargo workspaces and lockfile directories so
