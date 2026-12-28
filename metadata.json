@@ -1,0 +1,26 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZ6WSCWRSPJ2WB23Y9HZ9T6",
+  "strategy": "manual-commit",
+  "branch": "worktree-wp-breaking-changeset-minor",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/silent-bears-bound.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 36,
+    "cache_creation_tokens": 17869,
+    "cache_read_tokens": 4743527,
+    "output_tokens": 6615,
+    "api_call_count": 18
+  },
+  "written_by_commits": [
+    "935078e7d2127b21ff1fad8f377ea2cec86f3bd8"
+  ]
+}
