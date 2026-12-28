@@ -153,6 +153,17 @@ def check(path):
     # The build handoff carries the intent it was built for; it must be the one planning produced.
     if not any(HANDOFF_CMP in str(s.get("run", "")) for s in ex.get("steps", [])):
         errs.append("execute must compare the build handoff's intent with the planned intent")
+    # execute holds registry credentials, so it must consume the verified coordinator artifact instead of restoring a shared Cargo cache or compiling locally.
+    for step in ex.get("steps", []):
+        uses = str(step.get("uses", ""))
+        if "setup-callisto" in uses or "setup-rust" in uses:
+            errs.append(f"execute must not run {uses}; download and verify the coordinator-binary artifact instead")
+    if "build-coordinator" not in needs or not any(
+        "sha256sum -c -" in str(s.get("run", ""))
+        and (s.get("env") or {}).get("EXPECTED_SHA256") == "${{ needs.build-coordinator.outputs.sha256 }}"
+        for s in ex.get("steps", [])
+    ):
+        errs.append("execute must verify the coordinator-binary SHA-256 against build-coordinator's output")
     return errs
 
 

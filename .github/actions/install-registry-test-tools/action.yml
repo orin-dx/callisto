@@ -9,7 +9,7 @@ runs:
       uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
       with:
         tool: uv@0.12.19
-    - name: Cache package downloads
+    - name: Cache package downloads and compiled tools
       if: runner.os == 'Linux'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
@@ -17,6 +17,7 @@ runs:
           ~/.npm
           ~/.cache/uv
           ~/.cache/pip
+          target/real-tools/cargo
         key: real-tools-${{ runner.os }}-${{ hashFiles('justfile', '.github/actions/install-registry-test-tools/action.yml') }}
     - name: Install the local registries
       if: runner.os == 'Linux'
@@ -26,6 +27,6 @@ runs:
       if: runner.os == 'Linux'
       shell: bash
       run: | # zizmor: ignore[github-env] the PATH entries are fixed children of the checkout, not attacker-controlled input.
-        for dir in venv/bin npm/node_modules/.bin cargo/bin; do
+        for dir in corepack/bin venv/bin npm/node_modules/.bin cargo/bin; do
           echo "$PWD/target/real-tools/$dir" >> "$GITHUB_PATH"
         done
