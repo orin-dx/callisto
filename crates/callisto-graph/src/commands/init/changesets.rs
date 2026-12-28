@@ -306,42 +306,49 @@ impl Migration {
                 }
             }
             Versioning::Independent => {
-                if !self.fixed_groups.is_empty() {
-                    answers.fixed_groups = self.fixed_groups.clone();
-                    let names: Vec<&str> = self.fixed_groups.iter().map(|group| group.name.as_str()).collect();
+                let mut claimed: BTreeSet<String> = BTreeSet::new();
+                let mut keep_disjoint =
+                    |kind: &str, groups: &[MigratedGroup], out: &mut Vec<Diagnostic>| -> Vec<MigratedGroup> {
+                        let mut kept = Vec::new();
+                        for group in groups {
+                            let overlap: Vec<&str> = group
+                                .members
+                                .iter()
+                                .map(String::as_str)
+                                .filter(|member| claimed.contains(*member))
+                                .collect();
+                            if overlap.is_empty() {
+                                claimed.extend(group.members.iter().cloned());
+                                kept.push(group.clone());
+                            } else {
+                                out.push(self.warning(format!(
+                                    "`{kind}` group `{}` overlaps an earlier group on {}, so it is not written: a \
+                                     package can belong to at most one group",
+                                    group.name,
+                                    overlap.join(", ")
+                                )));
+                            }
+                        }
+                        kept
+                    };
+
+                let kept_fixed = keep_disjoint("fixed", &self.fixed_groups, &mut out);
+                if !kept_fixed.is_empty() {
+                    let names = kept_fixed
+                        .iter()
+                        .map(|group| group.name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    answers.fixed_groups = kept_fixed;
                     out.push(self.warning(format!(
-                        "`fixed` became `[[fixed-group]]` ({}), with each glob expanded to the npm packages that exist \
-                         now: add packages created later by hand.{fixed_unmatched}",
-                        names.join(", ")
+                        "`fixed` became `[[fixed-group]]` ({names}), with each glob expanded to the npm packages that \
+                         exist now: add packages created later by hand.{fixed_unmatched}"
                     )));
                 } else if !self.fixed_unmatched.is_empty() {
                     out.push(self.warning(format!("`fixed` is not translated.{fixed_unmatched}")));
                 }
 
-                let fixed_members: BTreeSet<&str> = self
-                    .fixed_groups
-                    .iter()
-                    .flat_map(|group| group.members.iter().map(String::as_str))
-                    .collect();
-                let mut kept_linked = Vec::new();
-                for group in &self.linked_groups {
-                    let overlap: Vec<&str> = group
-                        .members
-                        .iter()
-                        .map(String::as_str)
-                        .filter(|member| fixed_members.contains(member))
-                        .collect();
-                    if overlap.is_empty() {
-                        kept_linked.push(group.clone());
-                    } else {
-                        out.push(self.warning(format!(
-                            "`linked` group `{}` overlaps a `fixed` group on {}, so it is not written: a package can \
-                             belong to at most one group",
-                            group.name,
-                            overlap.join(", ")
-                        )));
-                    }
-                }
+                let kept_linked = keep_disjoint("linked", &self.linked_groups, &mut out);
                 if !kept_linked.is_empty() {
                     let names = kept_linked
                         .iter()

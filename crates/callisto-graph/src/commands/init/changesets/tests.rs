@@ -458,6 +458,38 @@ fn linked_group_overlapping_fixed_group_is_held_back_with_warning() {
     assert!(crate::config::resolve(dir.path(), raw).is_ok());
 }
 
+// Two `linked` groups that share a member cannot both be written without triggering E249; keep the first and hold back
+// the overlapping later group with a warning so the generated config resolves cleanly.
+#[test]
+fn overlapping_linked_groups_hold_back_later_group_with_warning() {
+    let dir = npm_workspace(Some(
+        r#"{"linked":[["@acme/c*","tool"],["@acme/core","@acme/utils"]],"access":"public"}"#,
+    ));
+    let facts = detect_in(dir.path()).unwrap();
+    let migration = migrate(dir.path(), &facts);
+    let mut answers = INDEPENDENT;
+    let warnings = migration.apply_groups(&mut answers);
+
+    assert_eq!(
+        answers.linked_groups,
+        vec![MigratedGroup {
+            name: "linked-1".to_owned(),
+            members: ["npm/@acme/cli", "npm/@acme/core", "npm/tool"]
+                .map(str::to_owned)
+                .to_vec(),
+        }]
+    );
+    assert!(
+        warnings
+            .iter()
+            .any(|d| d.message.contains("linked-2") && d.message.contains("npm/@acme/core")),
+        "{warnings:?}"
+    );
+    let rendered = render_config(&facts, &answers);
+    let raw = crate::config::resolve::parse_raw(&dir.path().join("callisto.toml"), &rendered).unwrap();
+    assert!(crate::config::resolve(dir.path(), raw).is_ok());
+}
+
 // `baseBranch` has no config key; it is reported only when no workflow consumes it.
 #[test]
 fn base_branch_is_reported_unused_only_when_present() {

@@ -1165,11 +1165,14 @@ fn a_linked_group_releases_only_changed_members_as_changesets_does() {
             commit(root, "changesets");
             let init = callisto(root, &["init", "--yes"]);
             assert!(init.status.success(), "init failed: {}", stderr_of(&init));
-            let mut toml = fs::read_to_string(root.join("callisto.toml")).unwrap();
-            toml.push_str(
-                "\n[[linked-group]]\nname = \"abg\"\nmembers = [\"npm/alpha\", \"npm/beta\", \"npm/gamma\"]\n",
+            let config = fs::read_to_string(root.join("callisto.toml")).unwrap();
+            assert!(
+                config.contains("[[linked-group]]")
+                    && config.contains("npm/alpha")
+                    && config.contains("npm/beta")
+                    && config.contains("npm/gamma"),
+                "init must write the linked group: {config}"
             );
-            fs::write(root.join("callisto.toml"), toml).unwrap();
             commit(root, "callisto");
 
             let planned = callisto_planned_versions(root);
