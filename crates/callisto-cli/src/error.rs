@@ -330,7 +330,7 @@ pub enum CliError {
     #[error("this workspace cannot release locally: {reason}")]
     #[diagnostic(
         code(E239),
-        help("release this workspace through the GitHub Actions workflow (`callisto init --workflow` generates `.github/workflows/callisto-release.yml`); `callisto release --dry-run` still previews the plan locally")
+        help("release it from CI: `callisto init --workflow` generates a workflow for the targets it supports; a hand-written workflow runs `callisto release plan`, `callisto release artifact-manifest`, then `callisto release execute`; `callisto release --dry-run` still previews it locally")
     )]
     ReleaseRequiresCiRoute { reason: String },
 
