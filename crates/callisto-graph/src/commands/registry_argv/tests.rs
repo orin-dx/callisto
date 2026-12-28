@@ -750,3 +750,66 @@ fn classify_twine_output_private_index_conflict_without_skip_existing_is_a_typed
     let out = output(1, "", "HTTPError: 409 Conflict from http://127.0.0.1:18081/\nConflict");
     assert!(matches!(classify_twine_output(&out), Err(RegistryError::Other(_))));
 }
+
+#[test]
+fn utf8_bom_is_tolerated_in_cargo_toml_yarnrc_and_bunfig() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::write(
+        root.join("Cargo.toml"),
+        "\u{FEFF}[package]\nname = \"demo\"\nversion = \"1.2.3\"\n",
+    )
+    .unwrap();
+    let argv = cargo_publish_argv(
+        root,
+        Path::new("."),
+        "demo",
+        &Version::semver(1, 2, 3),
+        None,
+        CargoVerification::Build,
+    )
+    .unwrap();
+    assert_eq!(argv.program, "cargo");
+
+    let yarn_dir = tempfile::tempdir().unwrap();
+    std::fs::write(yarn_dir.path().join("yarn.lock"), "").unwrap();
+    std::fs::write(
+        yarn_dir.path().join(".yarnrc.yml"),
+        "\u{FEFF}npmPublishRegistry: https://npm.example/\n",
+    )
+    .unwrap();
+    let err = require_registry_npm_publish_honors(yarn_dir.path(), Path::new(".")).unwrap_err();
+    assert!(
+        matches!(
+            err,
+            GraphError::UnsupportedRelease {
+                feature: crate::error::UnsupportedReleaseFeature::NpmRegistryConfig {
+                    file: ".yarnrc.yml",
+                    ..
+                }
+            }
+        ),
+        "{err:?}"
+    );
+
+    let bun_dir = tempfile::tempdir().unwrap();
+    std::fs::write(bun_dir.path().join("bun.lock"), "").unwrap();
+    std::fs::write(
+        bun_dir.path().join("bunfig.toml"),
+        "\u{FEFF}[install]\nregistry = \"https://npm.example/\"\n",
+    )
+    .unwrap();
+    let err = require_registry_npm_publish_honors(bun_dir.path(), Path::new(".")).unwrap_err();
+    assert!(
+        matches!(
+            err,
+            GraphError::UnsupportedRelease {
+                feature: crate::error::UnsupportedReleaseFeature::NpmRegistryConfig {
+                    file: "bunfig.toml",
+                    ..
+                }
+            }
+        ),
+        "{err:?}"
+    );
+}

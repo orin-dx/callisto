@@ -296,22 +296,6 @@ fn run_argv(
         .run_with_timeout(&argv.program, &args, &argv.cwd, timeout)?)
 }
 
-/// Withheld from a build backend or a pack, which run project code and need none of them.
-const RELEASE_CREDENTIALS: &[&str] = &[
-    "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
-    "ACTIONS_ID_TOKEN_REQUEST_URL",
-    "CARGO_REGISTRY_TOKEN",
-    "GH_TOKEN",
-    "GITHUB_TOKEN",
-    "NPM_CONFIG_TOKEN",
-    "NPM_CONFIG_USERCONFIG",
-    "NPM_TOKEN",
-    "NODE_AUTH_TOKEN",
-    "PYPI_TOKEN",
-    "TWINE_PASSWORD",
-    "TWINE_USERNAME",
-];
-
 fn run_build_argv(context: &ProviderContext<'_>, argv: &registry_argv::Argv) -> Result<CommandOutput, GraphError> {
     let args: Vec<&str> = argv.args.iter().map(String::as_str).collect();
     Ok(context.runner().run_with_timeout_env_filtered(
@@ -319,7 +303,7 @@ fn run_build_argv(context: &ProviderContext<'_>, argv: &registry_argv::Argv) -> 
         &args,
         &argv.cwd,
         timeouts::PUBLISH,
-        RELEASE_CREDENTIALS,
+        callisto_model::CredentialPolicy::build_withheld(),
     )?)
 }
 

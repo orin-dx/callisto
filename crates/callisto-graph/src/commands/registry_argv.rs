@@ -116,8 +116,9 @@ fn verify_cargo_ondisk_version(
         path: manifest_path.clone(),
         message: error.to_string(),
     })?;
+    let contents = callisto_model::strict_fs::strip_bom(&contents);
     // Read `version` via `toml::Value`: `version.workspace = true` makes it a table, not a string.
-    let parsed = toml::from_str::<toml::Value>(&contents).map_err(|error| GraphError::ReleaseInputRead {
+    let parsed = toml::from_str::<toml::Value>(contents).map_err(|error| GraphError::ReleaseInputRead {
         path: manifest_path.clone(),
         message: error.to_string(),
     })?;
@@ -134,7 +135,7 @@ fn verify_cargo_ondisk_version(
         s.to_string()
     } else if version_value.get("workspace").and_then(toml::Value::as_bool) == Some(true) {
         let member = package_dir.join("Cargo.toml");
-        let document = callisto_manifests::parse_manifest(&member, &contents)?;
+        let document = callisto_manifests::parse_manifest(&member, contents)?;
         let root_manifest = callisto_manifests::enclosing_workspace_manifest(workspace_root, &member, &document)?
             .ok_or_else(|| GraphError::ReleaseInputRead {
                 path: manifest_path.clone(),
@@ -301,10 +302,12 @@ pub(crate) fn require_registry_npm_publish_honors(workspace_root: &Path, package
             let Some(text) = read(".yarnrc.yml")? else {
                 return Ok(());
             };
-            let docs = yaml_rust2::YamlLoader::load_from_str(&text).map_err(|error| GraphError::ReleaseInputRead {
-                path: workspace.join(".yarnrc.yml"),
-                message: error.to_string(),
-            })?;
+            let docs = yaml_rust2::YamlLoader::load_from_str(callisto_model::strict_fs::strip_bom(&text)).map_err(
+                |error| GraphError::ReleaseInputRead {
+                    path: workspace.join(".yarnrc.yml"),
+                    message: error.to_string(),
+                },
+            )?;
             let Some(config) = docs.first() else {
                 return Ok(());
             };
@@ -329,9 +332,11 @@ pub(crate) fn require_registry_npm_publish_honors(workspace_root: &Path, package
             let Some(text) = read("bunfig.toml")? else {
                 return Ok(());
             };
-            let config: toml::Table = toml::from_str(&text).map_err(|error| GraphError::ReleaseInputRead {
-                path: workspace.join("bunfig.toml"),
-                message: error.to_string(),
+            let config: toml::Table = toml::from_str(callisto_model::strict_fs::strip_bom(&text)).map_err(|error| {
+                GraphError::ReleaseInputRead {
+                    path: workspace.join("bunfig.toml"),
+                    message: error.to_string(),
+                }
             })?;
             let install = config.get("install").and_then(toml::Value::as_table);
             if install.is_some_and(|install| install.contains_key("registry")) {

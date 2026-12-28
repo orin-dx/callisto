@@ -69,7 +69,7 @@ pub(crate) fn parse_package_json(pkg_json_path: &Path) -> Result<Option<serde_js
     else {
         return Ok(None);
     };
-    let val: serde_json::Value = serde_json::from_str(&content).map_err(|e| {
+    let val: serde_json::Value = serde_json::from_str(callisto_model::strict_fs::strip_bom(&content)).map_err(|e| {
         GraphError::Manifest(ManifestError::Parse {
             path: pkg_json_path.to_path_buf(),
             format: ManifestFormat::PackageJson,
@@ -137,13 +137,15 @@ pub(crate) fn parse_pyproject_toml(pyproject_path: &Path) -> Result<Option<toml:
     else {
         return Ok(None);
     };
-    let val = toml::from_str::<toml::Value>(&content).map_err(|e: toml::de::Error| {
-        GraphError::Manifest(ManifestError::Parse {
-            path: pyproject_path.to_path_buf(),
-            format: ManifestFormat::PyprojectToml,
-            message: e.to_string(),
-        })
-    })?;
+    let val = toml::from_str::<toml::Value>(callisto_model::strict_fs::strip_bom(&content)).map_err(
+        |e: toml::de::Error| {
+            GraphError::Manifest(ManifestError::Parse {
+                path: pyproject_path.to_path_buf(),
+                format: ManifestFormat::PyprojectToml,
+                message: e.to_string(),
+            })
+        },
+    )?;
     Ok(Some(val))
 }
 

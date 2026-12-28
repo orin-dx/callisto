@@ -15,14 +15,24 @@ use crate::locate::{declares_npm_workspace, declares_python_workspace};
 pub(crate) use callisto_manifests::npm::NPM_LOCKFILES;
 pub(crate) const PYPI_LOCKFILES: [&str; 4] = ["uv.lock", "poetry.lock", "pdm.lock", "Pipfile.lock"];
 
+const NPM_MARKERS: [&str; NPM_LOCKFILES.len() + 1] = {
+    let mut markers = [""; NPM_LOCKFILES.len() + 1];
+    let mut i = 0;
+    while i < NPM_LOCKFILES.len() {
+        markers[i] = NPM_LOCKFILES[i];
+        i += 1;
+    }
+    markers[NPM_LOCKFILES.len()] = "pnpm-workspace.yaml";
+    markers
+};
+
 /// The npm workspace directory, relative to `root`, that owns the package at `package_dir`.
 ///
 /// # Errors
 ///
 /// A manifest or marker on the way up cannot be read or understood.
 pub(crate) fn npm_workspace_dir(root: &Path, package_dir: &Path) -> Result<PathBuf, GraphError> {
-    let markers: Vec<&str> = NPM_LOCKFILES.iter().copied().chain(["pnpm-workspace.yaml"]).collect();
-    owner(root, package_dir, declares_npm_workspace, &markers)
+    owner(root, package_dir, declares_npm_workspace, &NPM_MARKERS)
 }
 
 /// The Python (uv) workspace directory, relative to `root`, that owns the package at `package_dir`.
@@ -40,13 +50,12 @@ fn owner(
     declares: impl Fn(&Path) -> Result<bool, crate::locate::LocateError>,
     markers: &[&str],
 ) -> Result<PathBuf, GraphError> {
-    let dirs: Vec<&Path> = package_dir.ancestors().collect();
-    for dir in &dirs {
+    for dir in package_dir.ancestors() {
         if declares(&root.join(dir))? {
             return Ok(relative(dir));
         }
     }
-    for dir in &dirs {
+    for dir in package_dir.ancestors() {
         for marker in markers {
             let path = root.join(dir).join(marker);
             let present = callisto_model::strict_fs::exists(&path).map_err(|error| GraphError::ReleaseInputRead {

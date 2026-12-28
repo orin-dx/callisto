@@ -724,3 +724,37 @@ fn add_release_artifact_groups_rejects_a_package_with_napi_targets() {
         "{error}"
     );
 }
+
+#[test]
+fn parse_package_json_and_pyproject_toml_tolerate_leading_utf8_bom() {
+    let tmp = tempfile::tempdir().unwrap();
+    let pkg_json = tmp.path().join("package.json");
+    let pyproject = tmp.path().join("pyproject.toml");
+    std::fs::write(
+        &pkg_json,
+        "\u{FEFF}{\"engines\":{\"node\":\">=20\"},\"napi\":{\"targets\":[\"aarch64-apple-darwin\"]}}",
+    )
+    .unwrap();
+    std::fs::write(
+        &pyproject,
+        "\u{FEFF}[project]\nrequires-python = \">=3.11\"\n[tool.maturin]\ntargets = [\"x86_64-unknown-linux-gnu\"]\n",
+    )
+    .unwrap();
+
+    let pkg_val = parse_package_json(&pkg_json).unwrap().unwrap();
+    assert_eq!(read_engines_node(&pkg_json, &pkg_val).unwrap().as_deref(), Some(">=20"));
+    assert_eq!(
+        read_napi_targets(&pkg_json, &pkg_val).unwrap(),
+        NapiTargetsField::Present(vec!["aarch64-apple-darwin".to_owned()])
+    );
+
+    let py_val = parse_pyproject_toml(&pyproject).unwrap().unwrap();
+    assert_eq!(
+        read_requires_python(&pyproject, &py_val).unwrap().as_deref(),
+        Some(">=3.11")
+    );
+    assert_eq!(
+        read_maturin_targets(&pyproject, &py_val).unwrap(),
+        Some(vec!["x86_64-unknown-linux-gnu".to_owned()])
+    );
+}

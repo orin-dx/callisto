@@ -1,4 +1,9 @@
+use std::ffi::{OsStr, OsString};
+use std::path::Path;
+use std::process::Command;
 use std::time::Duration;
+
+use crate::RegistryKey;
 
 #[derive(Debug, thiserror::Error, Clone, PartialEq, Eq)]
 pub enum RegistryError {
@@ -158,7 +163,7 @@ fn mask_bearer(text: &str) -> String {
 /// Filters an env-var snapshot down to registry-credential values this
 /// codebase's publish flow reads: the names in [`SECRET_CREDENTIAL_ENV`], plus any
 /// `CARGO_REGISTRIES_<NAME>_TOKEN` (operator-configured, unbounded name,
-/// so matched by pattern). `GITHUB_TOKEN`/`GH_TOKEN` cover GitHub Actions'
+/// matched ASCII case-insensitively). `GITHUB_TOKEN`/`GH_TOKEN` cover GitHub Actions'
 /// ambient credential -- `redact_url_userinfo` already catches its most
 /// realistic leak shape (an authenticated remote URL) independently, but
 /// matching the env var names directly is cheap insurance against other
@@ -171,7 +176,7 @@ pub fn known_credential_env_values(vars: impl Iterator<Item = (String, String)>)
     vars.filter(|(key, value)| {
         !value.is_empty()
             && (SECRET_CREDENTIAL_ENV.contains(&key.as_str())
-                || (key.starts_with("CARGO_REGISTRIES_") && key.ends_with("_TOKEN"))
+                || CredentialPolicy::is_named_cargo_registry_token(OsStr::new(key))
                 || (value.len() >= MIN_SECRET_VALUE_LEN && SECRET_NAME_SUFFIXES.iter().any(|s| key.ends_with(s))))
     })
     .map(|(_, value)| value)
@@ -197,6 +202,163 @@ pub const SECRET_CREDENTIAL_ENV: &[&str] = &[
     "GITHUB_TOKEN",
     "GH_TOKEN",
 ];
+
+/// Single source of truth for release credentials and least-privilege child-process environments.
+pub struct CredentialPolicy;
+
+impl CredentialPolicy {
+    /// Every release credential environment variable handled across build isolation, publisher runs, and child
+    /// processes.
+    pub const RELEASE_CREDENTIALS: &[&str] = &[
+        // The job's OIDC request: npm needs it for provenance and trusted publishing, twine for trusted publishing.
+        "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
+        "ACTIONS_ID_TOKEN_REQUEST_URL",
+        "CARGO_REGISTRY_TOKEN",
+        "GH_TOKEN",
+        "GITHUB_TOKEN",
+        "NPM_CONFIG_TOKEN",
+        "NPM_CONFIG_USERCONFIG",
+        "NPM_TOKEN",
+        "NODE_AUTH_TOKEN",
+        "PYPI_TOKEN",
+        "CALLISTO_PUBLISH_NPM_CONFIG",
+        "TWINE_USERNAME",
+        "TWINE_PASSWORD",
+    ];
+
+    /// Credential inputs supplied to a publisher step and scrubbed before setting the target tool's explicit variables.
+    pub const ACTION_SECRET_INPUTS: &[&str] = &[
+        "CARGO_REGISTRY_TOKEN",
+        "GH_TOKEN",
+        "GITHUB_TOKEN",
+        "NPM_TOKEN",
+        "PYPI_TOKEN",
+        "CALLISTO_PUBLISH_NPM_CONFIG",
+        "TWINE_USERNAME",
+        "TWINE_PASSWORD",
+    ];
+
+    /// Every release credential withheld from a build backend or pack step that executes project code.
+    pub fn build_withheld() -> &'static [&'static str] {
+        Self::RELEASE_CREDENTIALS
+    }
+
+    /// The executable basename of `program`, or `program` itself when it has no file name component.
+    pub fn tool_name(program: &str) -> &str {
+        Path::new(program)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(program)
+    }
+
+    /// The release credentials `tool` reads from its own environment. Every other release credential is removed from
+    /// its child process, so a tool never sees a secret it does not use.
+    pub fn credentials_needed_by(tool: &str) -> &'static [&'static str] {
+        match tool {
+            "npm" | "pnpm" | "yarn" | "bun" => &[
+                "NPM_CONFIG_TOKEN",
+                "NPM_CONFIG_USERCONFIG",
+                "NPM_TOKEN",
+                "NODE_AUTH_TOKEN",
+                "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
+                "ACTIONS_ID_TOKEN_REQUEST_URL",
+            ],
+            "twine" => &["ACTIONS_ID_TOKEN_REQUEST_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_URL"],
+            "cargo" => &["CARGO_REGISTRY_TOKEN"],
+            // `gh` reads GH_TOKEN, and GITHUB_TOKEN when that is unset; it runs the attestation check and every forge
+            // call, and refuses to run without a token.
+            "gh" => &["GH_TOKEN", "GITHUB_TOKEN"],
+            _ => &[],
+        }
+    }
+
+    /// Release credentials `program` does not use and must never inherit.
+    pub fn unrelated_credentials(program: &str) -> Vec<&'static str> {
+        let tool = Self::tool_name(program);
+        let keep = Self::credentials_needed_by(tool);
+        Self::RELEASE_CREDENTIALS
+            .iter()
+            .copied()
+            .filter(|credential| !keep.contains(credential))
+            .collect()
+    }
+
+    /// Whether `name` matches Cargo's named-registry token shape (`CARGO_REGISTRIES_<NAME>_TOKEN`, ASCII
+    /// case-insensitive, with a non-empty registry name).
+    pub fn is_named_cargo_registry_token(name: &OsStr) -> bool {
+        const PREFIX: &[u8] = b"CARGO_REGISTRIES_";
+        const SUFFIX: &[u8] = b"_TOKEN";
+        let bytes = name.as_encoded_bytes();
+        bytes.len() > PREFIX.len() + SUFFIX.len()
+            && bytes
+                .get(..PREFIX.len())
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case(PREFIX))
+            && bytes
+                .get(bytes.len() - SUFFIX.len()..)
+                .is_some_and(|suffix| suffix.eq_ignore_ascii_case(SUFFIX))
+    }
+
+    /// The Cargo environment variable carrying the registry token for `registry_key` (`None` or `"crates-io"` maps to
+    /// `CARGO_REGISTRY_TOKEN`; a named registry maps to `CARGO_REGISTRIES_<UPPER_UNDERSCORE>_TOKEN`).
+    pub fn cargo_registry_token_env(registry_key: Option<&str>) -> String {
+        match registry_key {
+            None | Some(RegistryKey::CRATES_IO) => "CARGO_REGISTRY_TOKEN".to_owned(),
+            Some(name) => {
+                let normalized = name.to_ascii_uppercase().replace('-', "_");
+                format!("CARGO_REGISTRIES_{normalized}_TOKEN")
+            }
+        }
+    }
+
+    /// Applies Callisto's child-process credential policy (and [`crate::vcs::GIT_ENVIRONMENT`] for `git`) to `command`.
+    ///
+    /// For Cargo children, inherited named Cargo registry tokens are stripped when `remove` includes
+    /// `CARGO_REGISTRY_TOKEN` *before* applying `set`, so a publisher can pass only the single target registry's token
+    /// while a credential-free build (`set` empty) receives none. For non-Cargo children, named Cargo registry tokens
+    /// are stripped after `set`, so they never reach non-Cargo tools even if present in `set`.
+    pub fn apply_to_command(command: &mut Command, program: &str, remove: &[&str], set: &[(&str, &str)]) {
+        let tool = Self::tool_name(program);
+        if tool == "git" {
+            command.envs(crate::vcs::GIT_ENVIRONMENT);
+        }
+        for name in Self::unrelated_credentials(program)
+            .into_iter()
+            .chain(remove.iter().copied())
+        {
+            command.env_remove(name);
+        }
+        let cargo_credentials_withheld = remove
+            .iter()
+            .any(|name| name.eq_ignore_ascii_case("CARGO_REGISTRY_TOKEN"));
+        if tool == "cargo" {
+            if cargo_credentials_withheld {
+                for (name, _) in std::env::vars_os() {
+                    if Self::is_named_cargo_registry_token(&name) {
+                        command.env_remove(name);
+                    }
+                }
+            }
+            command.envs(set.iter().copied());
+        } else {
+            command.envs(set.iter().copied());
+            let names: Vec<OsString> = std::env::vars_os()
+                .map(|(name, _)| name)
+                .chain(command.get_envs().map(|(name, _)| name.to_owned()))
+                .filter(|name| Self::is_named_cargo_registry_token(name))
+                .collect();
+            for name in names {
+                command.env_remove(name);
+            }
+        }
+    }
+
+    /// Builds a [`Command`] for `program` with [`Self::apply_to_command`] applied.
+    pub fn child_command(program: &str, remove: &[&str], set: &[(&str, &str)]) -> Command {
+        let mut command = Command::new(program);
+        Self::apply_to_command(&mut command, program, remove, set);
+        command
+    }
+}
 
 /// The one definition of "how this workspace redacts a subprocess's stderr":
 /// [`redact_known_secrets`] over [`known_credential_env_values`] of the live

@@ -990,10 +990,6 @@ case "$1" in
   publish|info) key=$1 ;;
   *) printf 'error: no such command: `%s`\n' "$1" >&2; exit 1 ;;
 esac
-if [ "$key" = publish ] && [ -z "$CARGO_REGISTRY_TOKEN" ]; then
-  echo "error: no token found, please run \`cargo login\`" >&2
-  exit 101
-fi
 for a in "$@"; do
   case "$a" in
     -*)
@@ -1012,6 +1008,22 @@ for a in "$@"; do
   if [ "$prev" = --registry ]; then registry=$a; fi
   prev=$a
 done
+if [ "$key" = publish ]; then
+  if [ -n "$registry" ]; then
+    if [ -n "$CARGO_REGISTRY_TOKEN" ]; then
+      echo "error: default CARGO_REGISTRY_TOKEN leaked to named registry $registry" >&2
+      exit 101
+    fi
+    reg_key=$(printf '%s' "$registry" | tr 'a-z-' 'A-Z_')
+    token=$(eval "printf '%s' \"\${{CARGO_REGISTRIES_${{reg_key}}_TOKEN:-}}\"")
+  else
+    token=$CARGO_REGISTRY_TOKEN
+  fi
+  if [ -z "$token" ]; then
+    echo "error: no token found, please run \`cargo login\`" >&2
+    exit 101
+  fi
+fi
 
 if [ "$key" = info ]; then
   spec=$2

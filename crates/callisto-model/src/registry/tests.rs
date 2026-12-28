@@ -233,3 +233,118 @@ fn known_credential_env_values_matches_github_token_names() {
     assert!(values.contains(&"gh-secret".to_string()));
     assert!(values.contains(&"gh-cli-secret".to_string()));
 }
+
+#[test]
+fn known_credential_env_values_matches_named_cargo_tokens_case_insensitively() {
+    let snapshot = vec![
+        ("cargo_registries_private_token".to_string(), "short".to_string()),
+        ("Cargo_Registries_Corp_Token".to_string(), "abc".to_string()),
+        ("CARGO_REGISTRIES_TOKEN".to_string(), "overlap".to_string()),
+        ("CARGO_REGISTRIES__TOKEN".to_string(), "empty".to_string()),
+    ];
+    assert_eq!(known_credential_env_values(snapshot.into_iter()), ["short", "abc"]);
+}
+
+#[test]
+fn is_named_cargo_registry_token_checks_prefix_suffix_and_non_empty_name_case_insensitively() {
+    for yes in [
+        "CARGO_REGISTRIES_PRIVATE_TOKEN",
+        "cargo_registries_private_token",
+        "Cargo_Registries_A_Token",
+    ] {
+        assert!(
+            CredentialPolicy::is_named_cargo_registry_token(OsStr::new(yes)),
+            "{yes}"
+        );
+    }
+    for no in [
+        "CARGO_REGISTRY_TOKEN",
+        "CARGO_REGISTRIES_TOKEN",
+        "CARGO_REGISTRIES__TOKEN",
+        "CARGO_REGISTRIES_PRIVATE_INDEX",
+        "MY_CARGO_REGISTRIES_PRIVATE_TOKEN",
+    ] {
+        assert!(!CredentialPolicy::is_named_cargo_registry_token(OsStr::new(no)), "{no}");
+    }
+}
+
+#[test]
+fn cargo_registry_token_env_maps_default_and_named_registries() {
+    assert_eq!(CredentialPolicy::cargo_registry_token_env(None), "CARGO_REGISTRY_TOKEN");
+    assert_eq!(
+        CredentialPolicy::cargo_registry_token_env(Some(RegistryKey::CRATES_IO)),
+        "CARGO_REGISTRY_TOKEN"
+    );
+    assert_eq!(
+        CredentialPolicy::cargo_registry_token_env(Some("my-reg")),
+        "CARGO_REGISTRIES_MY_REG_TOKEN"
+    );
+    assert_eq!(
+        CredentialPolicy::cargo_registry_token_env(Some("corp_internal-2")),
+        "CARGO_REGISTRIES_CORP_INTERNAL_2_TOKEN"
+    );
+}
+
+#[test]
+fn every_credential_in_policy_is_redacted_or_known_not_to_be_secret() {
+    const NOT_SECRET: &[&str] = &[
+        "TWINE_USERNAME",
+        "CALLISTO_PUBLISH_NPM_CONFIG",
+        "NPM_CONFIG_USERCONFIG",
+        "ACTIONS_ID_TOKEN_REQUEST_URL",
+    ];
+    for name in CredentialPolicy::RELEASE_CREDENTIALS
+        .iter()
+        .chain(CredentialPolicy::ACTION_SECRET_INPUTS)
+        .chain(CredentialPolicy::build_withheld())
+    {
+        assert!(
+            SECRET_CREDENTIAL_ENV.contains(name) || NOT_SECRET.contains(name),
+            "`{name}` is neither redacted from output nor listed as carrying no secret"
+        );
+    }
+}
+
+#[test]
+fn every_release_credential_reaches_only_the_tools_that_use_it() {
+    let owners: &[(&str, &[&str])] = &[
+        ("NPM_CONFIG_TOKEN", &["npm", "pnpm", "yarn", "bun"]),
+        ("NPM_CONFIG_USERCONFIG", &["npm", "pnpm", "yarn", "bun"]),
+        ("NPM_TOKEN", &["npm", "pnpm", "yarn", "bun"]),
+        ("NODE_AUTH_TOKEN", &["npm", "pnpm", "yarn", "bun"]),
+        (
+            "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
+            &["npm", "pnpm", "yarn", "bun", "twine"],
+        ),
+        ("ACTIONS_ID_TOKEN_REQUEST_URL", &["npm", "pnpm", "yarn", "bun", "twine"]),
+        ("CARGO_REGISTRY_TOKEN", &["cargo"]),
+        ("GH_TOKEN", &["gh"]),
+        ("GITHUB_TOKEN", &["gh"]),
+        ("PYPI_TOKEN", &[]),
+        ("CALLISTO_PUBLISH_NPM_CONFIG", &[]),
+        ("TWINE_USERNAME", &[]),
+        ("TWINE_PASSWORD", &[]),
+    ];
+    let tools = [
+        "npm", "pnpm", "yarn", "bun", "cargo", "gh", "git", "curl", "uv", "twine", "python3", "env", "sh",
+    ];
+    assert_eq!(
+        owners.len(),
+        CredentialPolicy::RELEASE_CREDENTIALS.len(),
+        "every release credential needs an owner row"
+    );
+    for (credential, owning_tools) in owners {
+        assert!(
+            CredentialPolicy::RELEASE_CREDENTIALS.contains(credential),
+            "{credential} is not a release credential"
+        );
+        for tool in tools {
+            let kept = !CredentialPolicy::unrelated_credentials(tool).contains(credential);
+            assert_eq!(
+                kept,
+                owning_tools.contains(&tool),
+                "{credential} must be kept by exactly {owning_tools:?}, but `{tool}` kept={kept}"
+            );
+        }
+    }
+}

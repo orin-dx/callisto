@@ -291,7 +291,7 @@ impl Editor {
             .tempfile()
             .map_err(failed)?;
         let _editor_owns_ctrl_c = editor_owns_ctrl_c::enter().map_err(failed)?;
-        let status = crate::runner::child_command(program, &[], &[])
+        let status = callisto_model::CredentialPolicy::child_command(program, &[], &[])
             .args(args)
             .arg(file.path())
             .stdout(std::io::stderr())

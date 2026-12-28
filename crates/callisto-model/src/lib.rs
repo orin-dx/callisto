@@ -66,6 +66,8 @@ pub use matrix::*;
 pub mod registry;
 pub use registry::*;
 
+pub mod runner;
+
 pub mod release;
 pub use release::*;
 

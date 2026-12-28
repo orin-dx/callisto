@@ -1060,7 +1060,9 @@ fn cargo_registry_env() -> RigEnv {
         CARGO_REGISTRY,
         &format!("\n[registries.{CARGO_REGISTRY}]\nkind = \"cargo\"\n"),
     );
-    RigEnv::from_fixture(dir, sha, plan_intent, "core-crate@0.2.0")
+    let mut env = RigEnv::from_fixture(dir, sha, plan_intent, "core-crate@0.2.0");
+    env.rig.set("CARGO_REGISTRIES_MY_REG_TOKEN", "fake-my-reg-token");
+    env
 }
 
 /// A `kind = "cargo"` registry named in `publish-to` is where cargo publishes and where it observes: both name it with
@@ -1259,7 +1261,7 @@ fn cargo_manifest_publish_array_routes_to_named_registry_without_package_overrid
     .trim()
     .to_owned();
 
-    let e = RigEnv::from_fixture(
+    let mut e = RigEnv::from_fixture(
         dir,
         sha,
         |root, external, sha| {
@@ -1282,6 +1284,7 @@ fn cargo_manifest_publish_array_routes_to_named_registry_without_package_overrid
         },
         "core-crate@0.2.0",
     );
+    e.rig.set("CARGO_REGISTRIES_MY_REG_TOKEN", "fake-my-reg-token");
     let out = e.run(&[]);
     assert!(out.status.success(), "{}", stderr(&out));
 

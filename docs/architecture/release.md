@@ -30,7 +30,7 @@ both:   intent -> ReleaseRunEnvelopeV1::new -> execute_release -> ReleaseReceipt
 
 - `plan_loaded_release` is the one derivation behind both `callisto release --dry-run` and the real run.
 - A tag proves only that the tag was created. `incomplete_tagged_releases` observes every operation of the packages tagged on HEAD and keeps any not exactly satisfied; a tag on another commit is never observed.
-- `ci_release_route` sends a workspace with artifact slots or platform builds to the CI route before anything runs.
+- `ci_release_route` sends a workspace with artifact slots or platform builds to the CI route before anything runs; `--dry-run` skips it so previews do not compute the build matrix.
 - `expand_selection` (group members) and `require_dependencies_selected` (unselected unreleased dependencies) apply to both routes.
 
 ## Managed release PR and workflow
@@ -61,9 +61,9 @@ The generated release action (`mode: release`, or `mode: execute` on a handoff d
 
 - npm: copy existing user config to a mode-0600 temporary file, add an npmjs entry interpolating `NPM_TOKEN`, point `npm` at it, and remove it on exit. The original config is unchanged. `NPM_TOKEN` remains available for `.npmrc` interpolation. Custom registries use native configuration. Only `npm` publishes, whichever package manager packed the tarball, so no pnpm, yarn or bun auth is mapped, and a registry set only in a yarn workspace's `.yarnrc.yml` or a bun workspace's `bunfig.toml` is refused (E168) when the intent is derived, because `npm publish <tarball>` would not honor it.
 - PyPI: map `PYPI_TOKEN` to `TWINE_USERNAME=__token__` and `TWINE_PASSWORD` for upload. The build backend receives no registry or forge credentials.
-- Cargo: pass `CARGO_REGISTRY_TOKEN` through to Cargo.
+- Cargo: pass only the target registry's token (`CARGO_REGISTRY_TOKEN` for crates.io or `CARGO_REGISTRIES_<NAME>_TOKEN` for a named registry) through `run_with_timeout_publisher`; unrelated Cargo tokens are stripped.
 
-The CLI runner also passes `CARGO_REGISTRIES_*_TOKEN` only to Cargo. Other child processes receive neither the default nor named Cargo registry tokens.
+`callisto_model::CredentialPolicy` is the single source of truth for release credentials and least-privilege child environments, and `callisto_model::runner::run_command_bounded` backs every `CliCommandRunner` subprocess with 10 MiB bounded pipe-draining. Named Cargo tokens (`CARGO_REGISTRIES_*_TOKEN`, matched ASCII case-insensitively) reach only Cargo children (such as `cargo fetch --locked` and `cargo info`), are withheld from `cargo package`, and are scoped to the single target registry during `cargo publish`. Other child processes receive neither the default nor named Cargo registry tokens.
 
 ## Run envelope and state (`release/execution.rs`)
 

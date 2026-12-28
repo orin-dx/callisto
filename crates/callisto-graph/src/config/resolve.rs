@@ -483,6 +483,7 @@ pub(crate) fn load_text(root: &Path, content: Option<&str>) -> Result<ResolvedCo
 
 /// Parses `callisto.toml` text, telling a syntax error from an unknown key and from a misfit value.
 pub fn parse_raw(path: &Path, text: &str) -> Result<RawConfig, ConfigError> {
+    let text = callisto_model::strict_fs::strip_bom(text);
     let error = match toml::from_str::<RawConfig>(text) {
         Ok(raw) => return Ok(raw),
         Err(error) => error,
