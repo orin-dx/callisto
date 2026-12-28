@@ -292,17 +292,20 @@ pub enum CliError {
     #[diagnostic(code(E231), help("pass both --orchestration-revision and --artifact-repository"))]
     ReleaseOrchestrationFlagsRequired,
 
-    #[error("release intent declares no binary artifact slots and the manifest seals no Python files; omit --artifact-manifest and --artifact-dir")]
+    #[error("release intent declares no binary artifact slots and the manifest seals no Python distributions or npm tarballs; omit --artifact-manifest and --artifact-dir")]
     #[diagnostic(
         code(E232),
         help(
-            "drop --artifact-manifest and --artifact-dir for an intent without artifact slots or sealed Python files"
+            "drop --artifact-manifest and --artifact-dir for an intent without binary artifact slots or sealed Python or npm packages"
         )
     )]
     ReleaseUnexpectedArtifactInputs,
 
-    #[error("release intent declares binary artifact slots or the manifest seals Python files; provide both --artifact-manifest and --artifact-dir")]
-    #[diagnostic(code(E233), help("pass both --artifact-manifest and --artifact-dir"))]
+    #[error("release intent declares binary artifact slots or seals Python distributions or npm tarballs; provide both --artifact-manifest and --artifact-dir")]
+    #[diagnostic(
+        code(E233),
+        help("pass both --artifact-manifest and --artifact-dir containing the built binary assets, Python distributions, or npm tarballs")
+    )]
     ReleaseMissingArtifactInputs,
 
     #[error("cannot issue terminal release receipt: {detail}")]
@@ -327,7 +330,7 @@ pub enum CliError {
     #[error("this workspace cannot release locally: {reason}")]
     #[diagnostic(
         code(E239),
-        help("release it from CI with `callisto release plan`, `callisto release artifact-manifest`, then `callisto release execute`; `callisto release --dry-run` still previews it locally")
+        help("release this workspace through the GitHub Actions workflow (`callisto init --workflow` generates `.github/workflows/callisto-release.yml`); `callisto release --dry-run` still previews the plan locally")
     )]
     ReleaseRequiresCiRoute { reason: String },
 

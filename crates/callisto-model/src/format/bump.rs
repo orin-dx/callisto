@@ -287,16 +287,30 @@ fn next_counter(previous: Option<u64>, overflow: impl Fn() -> BumpError) -> Resu
 #[derive(Clone, Debug, thiserror::Error, miette::Diagnostic, PartialEq, Eq)]
 pub enum BumpError {
     #[error("bump requires a SemVer version; `{raw}` was parsed as {grammar:?}")]
-    #[diagnostic(code(E035))]
+    #[diagnostic(
+        code(E035),
+        help("Use a valid SemVer version (such as `1.2.3`) for Cargo and npm packages.")
+    )]
     NotSemVer { raw: String, grammar: VersionGrammar },
     #[error("bump requires a PEP 440 version; `{raw}` was parsed as {grammar:?}")]
-    #[diagnostic(code(E037))]
+    #[diagnostic(
+        code(E037),
+        help("Use a valid PEP 440 version (such as `1.2.3` or `1.2.3b0`) for Python packages.")
+    )]
     NotPep440 { raw: String, grammar: VersionGrammar },
     #[error("internal error computing bumped version `{raw}`: {message}")]
-    #[diagnostic(code(E038))]
+    #[diagnostic(
+        code(E038),
+        help(
+            "Check the package's current version and prerelease tag; if both are valid, report this as a Callisto bug."
+        )
+    )]
     ComputedVersionInvalid { raw: String, message: String },
     #[error("version component overflow while bumping `{raw}`")]
-    #[diagnostic(code(E039))]
+    #[diagnostic(
+        code(E039),
+        help("A version component exceeded the maximum supported integer; inspect the package's current version in its manifest.")
+    )]
     Overflow { raw: String },
 }
 

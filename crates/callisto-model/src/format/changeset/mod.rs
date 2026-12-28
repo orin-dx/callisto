@@ -54,12 +54,18 @@ pub enum ParseError {
 
     /// A key is not a non-empty YAML string.
     #[error("package name {found} is not a non-empty string")]
-    #[diagnostic(code(E045))]
+    #[diagnostic(
+        code(E045),
+        help("Use a non-empty package name in the changeset frontmatter, for example `\"my-pkg\": patch`.")
+    )]
     InvalidName { found: String },
 
     /// The change type is not exactly one of `major | minor | patch | none`.
     #[error("invalid change type {found} for package {name:?}: expected one of major, minor, patch, none (lowercase)")]
-    #[diagnostic(code(E046))]
+    #[diagnostic(
+        code(E046),
+        help("Change the severity for `{name}` to `major`, `minor`, `patch`, or `none` (lowercase).")
+    )]
     InvalidSeverity { name: String, found: String },
 
     /// The reserved `_` key holds something other than a YAML mapping or list.
@@ -80,7 +86,7 @@ pub enum WriteError {
 
     /// `entries[index]`'s name is the empty string.
     #[error("entry {index} has an empty package name")]
-    #[diagnostic(code(E057))]
+    #[diagnostic(code(E057), help("Provide a non-empty package name for every changeset entry."))]
     EmptyName { index: usize },
 
     /// `entries[index]`'s name would not read back as itself: it holds a `"`, CR or LF (the grammar has no

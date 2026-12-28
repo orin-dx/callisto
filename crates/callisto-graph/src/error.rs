@@ -649,7 +649,7 @@ pub enum GraphError {
     #[error("release precondition unmet: requires {requirement}")]
     #[diagnostic(
         code(E170),
-        help("Satisfy the reported precondition (for example a detached HEAD or a configured GitHub remote) before retrying.")
+        help("Satisfy the reported precondition before retrying (CI release commands require a detached HEAD at the release commit, the workspace at the repository root, and a GitHub `origin` remote).")
     )]
     ReleasePreconditionUnmet {
         requirement: ReleasePreconditionRequirement,
@@ -724,7 +724,7 @@ pub enum GraphError {
     #[error("provider observation is not usable as release evidence: {source}")]
     #[diagnostic(
         code(E177),
-        help("This is an internal callisto defect: a provider adapter produced evidence that does not belong to the operation's role. Report it with the full error detail.")
+        help("This is an internal Callisto defect: a release status check returned unexpected data. Report it with the full error detail.")
     )]
     ReleaseProviderObservation {
         source: callisto_model::ProviderObservationError,
@@ -742,10 +742,10 @@ pub enum GraphError {
         cause: callisto_model::ProviderIndeterminateCause,
     },
 
-    #[error("[release] has no forge repository: origin is not a GitHub repository and no forge-repository is set")]
+    #[error("[release] has no forge repository: `origin` is not a GitHub repository and `[release] forge-repository` is not set")]
     #[diagnostic(
         code(E198),
-        help("Point origin at the GitHub repository, or set `[release] forge-repository`.")
+        help("Point the `origin` Git remote at your GitHub repository (releases always publish to `origin`; `[release] forge-repository` alone does not supply a GitHub push remote).")
     )]
     ReleaseForgeRepositoryMissing,
 
@@ -791,7 +791,7 @@ pub enum GraphError {
     #[error("no package produces a binary artifact, so there is nothing to ship")]
     #[diagnostic(
         code(E188),
-        help("Remove --artifact-target, or add a binary target ([[bin]], an npm `bin`, or [project.scripts]).")
+        help("Remove --artifact-target for a registry-only release, or add a Cargo binary target (`[[bin]]` or `src/main.rs`).")
     )]
     InitNoBinaryPackage,
 

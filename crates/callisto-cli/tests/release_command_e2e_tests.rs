@@ -401,8 +401,8 @@ fn artifact_slot_workspace_names_the_ci_route() {
     assert!(!run.status.success());
     let err = stderr(&run);
     assert!(err.contains("E239"), "{err}");
-    for route in ["release plan", "release artifact-manifest", "release execute"] {
-        assert!(err.contains(route), "missing `{route}`: {err}");
+    for expected in ["callisto init --workflow", "callisto-release.yml", "release --dry-run"] {
+        assert!(err.contains(expected), "missing `{expected}`: {err}");
     }
     assert_no_effects(&rig, root);
 

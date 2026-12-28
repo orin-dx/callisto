@@ -42,11 +42,17 @@ pub enum LocateError {
     NotAGitRepository { start: PathBuf },
 
     #[error("failed to walk filesystem under `{path}`: {message}")]
-    #[diagnostic(code(E031))]
+    #[diagnostic(
+        code(E031),
+        help("Check directory permissions and broken symlinks under `{}`.", path.display())
+    )]
     Walk { path: PathBuf, message: String },
 
     #[error("project path `{path}` is outside the workspace root `{root}`")]
-    #[diagnostic(code(E032))]
+    #[diagnostic(
+        code(E032),
+        help("Keep all workspace member paths inside `{}`.", root.display())
+    )]
     OutsideWorkspaceRoot { path: PathBuf, root: PathBuf },
 
     #[error("failed to parse manifest `{}`: {message}", .path.display())]
@@ -88,7 +94,10 @@ pub enum LocateError {
     /// (WorkspaceRootNotFound, Walk) from VCS errors (e.g., a git repository
     /// that could not be opened or queried during locate) can do so.
     #[error("VCS error during workspace location: {0}")]
-    #[diagnostic(code(E033))]
+    #[diagnostic(
+        code(E033),
+        help("Check that Git is installed and the repository is accessible, then retry.")
+    )]
     Vcs(Box<callisto_model::vcs::VcsError>),
 }
 

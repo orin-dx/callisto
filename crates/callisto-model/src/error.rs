@@ -4,8 +4,8 @@ use crate::{DepKind, ManifestFormat, ManifestRole, PackageId, VersionGrammar, Ve
 
 #[derive(Debug, thiserror::Error, miette::Diagnostic, Clone, PartialEq, Eq)]
 pub enum ModelError {
-    #[error("path `{path}` is absolute; callisto-model paths are workspace-root-relative")]
-    #[diagnostic(code(E001), help("Use a relative path relative to the workspace root."))]
+    #[error("path `{path}` is absolute; workspace paths must be relative to the workspace root")]
+    #[diagnostic(code(E001), help("Use a path relative to the workspace root."))]
     AbsolutePath { path: PathBuf },
 
     #[error("path `{path}` is not valid UTF-8; callisto serializes paths into its JSON contract")]
@@ -24,7 +24,10 @@ pub enum ModelError {
     InvalidCommitSha { raw: String, reason: String },
 
     #[error("manifest role {role:?} is not valid for format {format:?}")]
-    #[diagnostic(code(E005))]
+    #[diagnostic(
+        code(E005),
+        help("Check that the manifest matches its ecosystem and package layout.")
+    )]
     InvalidRoleForFormat { role: String, format: String },
 
     #[error("package `{package}` has no canonical manifest; at least one is required")]
@@ -41,7 +44,10 @@ pub enum ModelError {
         grammars: Vec<VersionGrammar>,
     },
     #[error("manifest path `{path}` has unsupported format")]
-    #[diagnostic(code(E009))]
+    #[diagnostic(
+        code(E009),
+        help("Callisto supports Cargo.toml, package.json, and pyproject.toml manifests.")
+    )]
     UnknownManifestFormat { path: PathBuf },
 }
 
@@ -103,11 +109,17 @@ pub enum ManifestError {
     WorkspaceInherited { path: PathBuf, key: String },
 
     #[error("`{path}` has no `{kind:?}` dependency named `{name}`")]
-    #[diagnostic(code(E017))]
+    #[diagnostic(
+        code(E017),
+        help("Verify the dependency name and section in `{}` before retrying.", path.display())
+    )]
     DependencyNotFound { path: PathBuf, name: String, kind: DepKind },
 
     #[error("operation `{operation}` is not supported for `{path}` ({format:?})")]
-    #[diagnostic(code(E018))]
+    #[diagnostic(
+        code(E018),
+        help("This manifest format does not support `{operation}`; update the file manually if needed.")
+    )]
     UnsupportedOperation {
         path: PathBuf,
         format: ManifestFormat,
@@ -115,11 +127,19 @@ pub enum ManifestError {
     },
 
     #[error("format-preserving write of `{path}` would not round-trip: {message}")]
-    #[diagnostic(code(E019), help("Ensure CST document retains formatting structure."))]
+    #[diagnostic(
+        code(E019),
+        help(
+            "Check the manifest for syntax or formatting issues; if the file is valid, report this as a Callisto bug."
+        )
+    )]
     FormattingNotPreserved { path: PathBuf, message: String },
 
     #[error("`{path}`: {message}")]
-    #[diagnostic(code(E027))]
+    #[diagnostic(
+        code(E027),
+        help("Check that `{}` is inside the workspace and well-formed; if it is, report this as a Callisto bug.", path.display())
+    )]
     InvariantViolation { path: PathBuf, message: String },
 
     #[error("`{path}` dependency `{name}` has a TOML value that is neither a string nor a table; refusing to silently no-op the rewrite")]
