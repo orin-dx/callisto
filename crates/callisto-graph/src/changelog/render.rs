@@ -3,12 +3,16 @@ use callisto_model::{GroupKind, Severity};
 use crate::changelog::{ChangeSource, ChangelogError, ChangelogInput, ChangelogLayout, ChangelogStyle};
 
 pub(crate) fn indent_changeset_summary(summary: &str) -> Option<String> {
-    let summary = summary.trim_end_matches('\n');
-    if summary.trim().is_empty() {
-        return None;
-    }
+    let normalized = summary.replace("\r\n", "\n").replace('\r', "\n");
+    let lines: Vec<&str> = normalized.split('\n').collect();
+    let first = lines.iter().position(|line| !line.trim().is_empty())?;
+    let last = lines
+        .iter()
+        .rposition(|line| !line.trim().is_empty())
+        .expect("a non-empty slice with a first non-blank line has a last one");
+
     let mut indented = String::new();
-    for (index, line) in summary.lines().enumerate() {
+    for (index, line) in lines[first..=last].iter().enumerate() {
         if index > 0 {
             indented.push('\n');
         }

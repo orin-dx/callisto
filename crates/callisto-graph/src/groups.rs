@@ -154,19 +154,18 @@ fn base_of<'a>(base: &'a BTreeMap<PackageId, Version>, id: &PackageId) -> &'a Ve
         .expect("group members resolve to workspace packages, which all have a base version")
 }
 
-/// `member`'s version under `severity`: the group's highest bump base bumped by it, the prerelease counter continuing
-/// from `current`.
-fn group_bump(
+/// A fixed or linked group's shared target version: its highest bump base bumped by `severity`, with the prerelease
+/// counter continuing from the group's highest live version.
+pub(crate) fn group_target(
     group: &GroupName,
     members: &[PackageId],
-    member: &PackageId,
-    current: &Version,
     base: &BTreeMap<PackageId, Version>,
     severity: Severity,
     pre: Option<&callisto_model::format::PreState>,
 ) -> Result<Version, GraphError> {
+    let (anchor, current) = highest(group, members, base, |id| base_of(base, id).clone())?;
     let (_, from) = highest(group, members, base, |id| bump_base(id, base_of(base, id), pre).clone())?;
-    versioned_bump(member, &from, current, severity, pre)
+    versioned_bump(anchor, &from, &current, severity, pre)
 }
 
 /// A fixed group's one shared version: its highest member version bumped by the group's severity.
@@ -177,20 +176,7 @@ pub fn fixed_group_target(
     severity: Severity,
     pre: Option<&callisto_model::format::PreState>,
 ) -> Result<Version, GraphError> {
-    let (anchor, current) = highest(group, members, base, |id| base_of(base, id).clone())?;
-    group_bump(group, members, anchor, &current, base, severity, pre)
-}
-
-/// A releasing linked-group member's version: the group's highest member version bumped by the group's severity.
-pub fn linked_member_target(
-    group: &GroupName,
-    members: &[PackageId],
-    member: &PackageId,
-    base: &BTreeMap<PackageId, Version>,
-    severity: Severity,
-    pre: Option<&callisto_model::format::PreState>,
-) -> Result<Version, GraphError> {
-    group_bump(group, members, member, base_of(base, member), base, severity, pre)
+    group_target(group, members, base, severity, pre)
 }
 
 #[cfg(test)]

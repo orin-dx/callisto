@@ -2072,3 +2072,49 @@ fn update_dependency_spec_refuses_a_cargo_or_unspecified_locator() {
     }
     assert_eq!(rendered(&manifest), TWO_EXTRAS);
 }
+
+#[test]
+fn write_version_updates_flit_version_when_poetry_table_lacks_version() {
+    let dir = tempdir().unwrap();
+    let content = "\
+[tool.poetry]
+name = \"my-pkg\"
+
+[tool.flit.metadata]
+module = \"my_pkg\"
+version = \"1.0.0\"
+";
+    let mut manifest = open_pyproject(dir.path(), content);
+    let new_v = Version::parse("1.2.0", VersionGrammar::Pep440).unwrap();
+    manifest.write_version(&new_v).unwrap();
+    let after = rendered(&manifest);
+    assert!(
+        after.contains("[tool.flit.metadata]\nmodule = \"my_pkg\"\nversion = \"1.2.0\""),
+        "{after}"
+    );
+    assert!(
+        !after.contains("[tool.poetry]\nname = \"my-pkg\"\nversion"),
+        "must not invent tool.poetry.version when flit owns version:\n{after}"
+    );
+    assert_eq!(manifest.current_version().unwrap(), new_v);
+}
+
+#[test]
+fn write_version_refuses_dynamic_project_version_even_when_poetry_table_exists_without_version() {
+    let dir = tempdir().unwrap();
+    let content = "\
+[project]
+name = \"dyn-pkg\"
+dynamic = [\"version\"]
+
+[tool.poetry]
+requires-poetry = \">=2.0\"
+";
+    let mut manifest = open_pyproject(dir.path(), content);
+    let new_v = Version::parse("0.2.0", VersionGrammar::Pep440).unwrap();
+    assert!(matches!(
+        manifest.write_version(&new_v),
+        Err(ManifestError::MissingField { .. })
+    ));
+    assert_eq!(rendered(&manifest), content);
+}

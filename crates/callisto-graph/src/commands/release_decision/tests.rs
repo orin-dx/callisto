@@ -881,3 +881,45 @@ fn a_package_that_moved_between_explicit_workspaces_reads_each_commit_s_own_work
     assert_eq!(after.version.render().to_string(), "0.3.1");
     assert_eq!(after.authority, std::path::Path::new("new/Cargo.toml"));
 }
+
+#[test]
+fn normalized_git_path_strips_leading_dot_slash_for_authority_matching() {
+    assert_eq!(
+        normalized_git_path(std::path::Path::new("./crates/a/Cargo.toml")).unwrap(),
+        "crates/a/Cargo.toml"
+    );
+    assert_eq!(
+        normalized_git_path(std::path::Path::new("./Cargo.toml")).unwrap(),
+        "Cargo.toml"
+    );
+}
+
+#[test]
+fn validate_selections_rejects_duplicates_and_non_releasing_packages() {
+    let runner = empty_runner();
+    let workspace = fixture_workspace(
+        &runner,
+        vec![publishing_cargo_package("pkg-a"), publishing_cargo_package("pkg-b")],
+    );
+    let a = ReleasePackageId::new(Ecosystem::Cargo, "pkg-a").unwrap();
+    let b = ReleasePackageId::new(Ecosystem::Cargo, "pkg-b").unwrap();
+
+    let dup =
+        derive_selected_release_decision(&workspace, &plan_bumping("pkg-a"), &[a.clone(), a.clone()]).unwrap_err();
+    assert!(matches!(
+        dup,
+        GraphError::ReleaseSelectionInvalid {
+            reason: ReleaseSelectionInvalidReason::Duplicate,
+            ..
+        }
+    ));
+
+    let not_released = derive_selected_release_decision(&workspace, &plan_bumping("pkg-a"), &[b]).unwrap_err();
+    assert!(matches!(
+        not_released,
+        GraphError::ReleaseSelectionInvalid {
+            reason: ReleaseSelectionInvalidReason::NotARelease,
+            ..
+        }
+    ));
+}

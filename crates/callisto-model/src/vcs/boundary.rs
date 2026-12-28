@@ -53,9 +53,10 @@ pub fn check_ignore_arg(path: &Path) -> String {
 pub struct GitStdout(String);
 
 impl GitStdout {
-    /// The stdout of a successful command; a failed one is handed back for the caller's own error.
+    /// The stdout of a successful, untruncated command; a failed or truncated one is handed back for the caller's own
+    /// error.
     pub fn of(output: CommandOutput) -> Result<Self, CommandOutput> {
-        if output.success() {
+        if output.success() && !output.stdout_truncated() {
             Ok(Self(output.stdout))
         } else {
             Err(output)

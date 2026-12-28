@@ -74,6 +74,16 @@ fn inventory(dir: &Path, package_name: &str, version: &Version) -> Result<Vec<Bu
         if !pypi_dist_belongs_to(&filename, package_name, version) {
             continue;
         }
+        // Check metadata without following symlinks or opening FIFOs.
+        let file_type = std::fs::symlink_metadata(&path).map_err(io_error)?.file_type();
+        if !file_type.is_file() {
+            let reason = if file_type.is_symlink() {
+                "symbolic links are not accepted as artifacts"
+            } else {
+                "artifact is not a regular file"
+            };
+            return Err(GraphError::UnsafeArtifactPath { path, reason });
+        }
         let file = std::fs::File::open(&path).map_err(io_error)?;
         let (digest, byte_length) = callisto_model::ArtifactDigest::from_reader(file).map_err(io_error)?;
         files.push(BuiltFile {

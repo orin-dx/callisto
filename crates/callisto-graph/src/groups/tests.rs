@@ -178,3 +178,31 @@ fn versioned_bump_in_pre_mode_never_lands_behind_the_live_version() {
 
     assert_eq!(next.render(), "1.1.0-beta.1");
 }
+
+#[test]
+fn group_target_aligns_linked_members_on_highest_live_prerelease_counter() {
+    let pkg_a = PackageId::bare("a").unwrap();
+    let pkg_b = PackageId::bare("b").unwrap();
+    let group = GroupName("linked".to_string());
+
+    let mut base = BTreeMap::new();
+    base.insert(
+        pkg_a.clone(),
+        Version::parse("1.1.0-beta.0", callisto_model::VersionGrammar::SemVer).unwrap(),
+    );
+    base.insert(pkg_b.clone(), Version::semver(1, 0, 0));
+
+    let mut initial_versions = indexmap::IndexMap::new();
+    initial_versions.insert("a".to_string(), Version::semver(1, 0, 0));
+    initial_versions.insert("b".to_string(), Version::semver(1, 0, 0));
+    let pre = callisto_model::format::PreState::v2(
+        callisto_model::format::PreMode::Pre,
+        "beta".to_string(),
+        initial_versions,
+        Vec::new(),
+    );
+
+    let members = vec![pkg_a, pkg_b];
+    let target = group_target(&group, &members, &base, Severity::Minor, Some(&pre)).unwrap();
+    assert_eq!(target.render(), "1.1.0-beta.1");
+}

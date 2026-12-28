@@ -437,3 +437,22 @@ fn all_tags_made_on_one_commit_by_another_package_are_foreign() {
         assert!(!index.is_tag_of(&pkg, &format!("foo@{version}")), "foo@{version}");
     }
 }
+
+#[test]
+fn record_skipped_deduplicates_identical_messages_across_calls() {
+    let diag = |msg: &str| Diagnostic {
+        code: DiagnosticCode::TagOwnedByAnotherPackage,
+        severity: DiagnosticSeverity::Warning,
+        message: msg.to_string(),
+        package: None,
+        path: None,
+        escalated_by: None,
+        governed_by: None,
+    };
+    let mut seen = std::collections::HashSet::new();
+    let mut diagnostics = Vec::new();
+    record_skipped(vec![diag("a"), diag("b"), diag("a")], &mut seen, &mut diagnostics);
+    record_skipped(vec![diag("b"), diag("c")], &mut seen, &mut diagnostics);
+    let messages: Vec<&str> = diagnostics.iter().map(|d| d.message.as_str()).collect();
+    assert_eq!(messages, ["a", "b", "c"]);
+}

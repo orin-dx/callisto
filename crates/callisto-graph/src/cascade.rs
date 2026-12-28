@@ -244,9 +244,8 @@ pub fn solve_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Resul
             let new_version = targets[&pkg].clone();
             let src_sev = out.severities[&pkg];
 
-            let dependents: Vec<DepEdge> = input.graph.dependents_of(&pkg).cloned().collect();
-            for edge in dependents {
-                let cov = coverage(&published_spec(&edge, input.base), &new_version).map_err(|source| {
+            for edge in input.graph.dependents_of(&pkg) {
+                let cov = coverage(&published_spec(edge, input.base), &new_version).map_err(|source| {
                     GraphError::GrammarMismatch {
                         from: edge.from.clone(),
                         to: edge.to.clone(),
@@ -256,26 +255,6 @@ pub fn solve_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Resul
 
                 let d = cascade_action(edge.kind, cov, src_sev, input.cfg);
 
-                if d.unknown_coverage && !matches!(edge.spec, DepSpec::Opaque(_)) {
-                    let code = match edge.spec {
-                        DepSpec::Catalog(_) => DiagnosticCode::CatalogSpecNotRewritten,
-                        _ => DiagnosticCode::RangeNotRoundTrippable,
-                    };
-                    out.diagnostics.push(Diagnostic {
-                        code,
-                        severity: DiagnosticSeverity::Warning,
-                        message: format!(
-                            "spec `{}` for `{}` could not be tested for coverage",
-                            edge.spec.render(),
-                            edge.to.display_name()
-                        ),
-                        package: Some(edge.from.clone()),
-                        path: Some(edge.from_manifest.clone()),
-                        governed_by: Some(ConfigKey::CASCADE_PRESERVE_NPM_RANGES),
-                        escalated_by: None,
-                    });
-                }
-
                 let cur_sev = out.severities.get(&edge.from).copied().unwrap_or(Severity::None);
                 if d.severity > cur_sev {
                     raise(
@@ -283,7 +262,7 @@ pub fn solve_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Resul
                         d.severity,
                         &d,
                         &pkg,
-                        &edge,
+                        edge,
                         &new_version,
                         &mut out,
                         &mut targets,
@@ -295,42 +274,40 @@ pub fn solve_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Resul
             }
         }
 
-        // A linked group moves only its releasing members, each to the group's highest version bumped by its highest
-        // severity.
+        // A linked group moves only its releasing members, each to the group's shared target version.
         for g in input.groups.linked.values() {
             let max_sev = g.max_severity(&out.severities);
             if max_sev == Severity::None {
                 continue;
             }
             let members: Vec<PackageId> = g.package_members().cloned().collect();
-            for id in &members {
-                if out.severities.get(id).is_none_or(|&sev| sev == Severity::None) {
+            let winner = crate::groups::group_target(&g.name, &members, input.base, max_sev, input.pre)?;
+            for id in members {
+                if out.severities.get(&id).is_none_or(|&sev| sev == Severity::None) {
                     continue;
                 }
                 let prev_sev = out.severities.insert(id.clone(), max_sev);
-                let target =
-                    crate::groups::linked_member_target(&g.name, &members, id, input.base, max_sev, input.pre)?;
-                let target_changed = targets.get(id) != Some(&target);
+                let target_changed = targets.get(&id) != Some(&winner);
                 if target_changed {
-                    targets.insert(id.clone(), target);
+                    targets.insert(id.clone(), winner.clone());
                     out.reasons
                         .insert(id.clone(), BumpReason::LinkedGroupUnion { group: g.name.clone() });
                 }
                 if target_changed || prev_sev != Some(max_sev) {
-                    worklist.insert(id.clone());
+                    worklist.insert(id);
                     changed = true;
                 }
             }
         }
 
-        // Fixed groups converge on `fixed_group_target`, not the max of per-member candidates.
+        // Fixed groups converge on `group_target`, not the max of per-member candidates.
         for g in input.groups.fixed.values() {
             let max_sev = g.max_severity(&out.severities);
             if max_sev == Severity::None {
                 continue;
             }
             let members: Vec<PackageId> = g.package_members().cloned().collect();
-            let winner = crate::groups::fixed_group_target(&g.name, &members, input.base, max_sev, input.pre)?;
+            let winner = crate::groups::group_target(&g.name, &members, input.base, max_sev, input.pre)?;
             for id in members {
                 let prev_sev = out.severities.insert(id.clone(), max_sev);
                 let target_changed = targets.get(&id) != Some(&winner);
@@ -376,6 +353,26 @@ pub fn solve_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Resul
                 src_sev,
                 input.cfg,
             );
+
+            if d.unknown_coverage && !matches!(edge.spec, DepSpec::Opaque(_)) {
+                let code = match edge.spec {
+                    DepSpec::Catalog(_) => DiagnosticCode::CatalogSpecNotRewritten,
+                    _ => DiagnosticCode::RangeNotRoundTrippable,
+                };
+                out.diagnostics.push(Diagnostic {
+                    code,
+                    severity: DiagnosticSeverity::Warning,
+                    message: format!(
+                        "spec `{}` for `{}` could not be tested for coverage",
+                        edge.spec.render(),
+                        edge.to.display_name()
+                    ),
+                    package: Some(edge.from.clone()),
+                    path: Some(edge.from_manifest.clone()),
+                    governed_by: Some(ConfigKey::CASCADE_PRESERVE_NPM_RANGES),
+                    escalated_by: None,
+                });
+            }
 
             if d.rewrite || d.severity > Severity::None {
                 out.dependency_updates

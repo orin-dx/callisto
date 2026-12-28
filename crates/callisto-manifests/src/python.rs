@@ -435,11 +435,51 @@ impl Manifest for PyprojectToml {
         let new_ver = v.render();
 
         let has_project_version = self.document.get("project").and_then(|p| p.get("version")).is_some();
+        let has_poetry_version = self
+            .document
+            .get("tool")
+            .and_then(|t| t.get("poetry"))
+            .and_then(|p| p.get("version"))
+            .is_some();
+        let has_flit_version = self
+            .document
+            .get("tool")
+            .and_then(|t| t.get("flit"))
+            .and_then(|f| f.get("metadata"))
+            .and_then(|m| m.get("version"))
+            .is_some();
 
+        // Dispatch by existing `version` key ownership matching `python_version` before any table-presence fallback.
         if has_project_version {
             if let Some(proj) = self.document.get_mut("project").and_then(|p| p.as_table_like_mut()) {
                 crate::common::set_scalar_preserving_decor(proj, "version", new_ver);
             }
+        } else if has_poetry_version {
+            if let Some(poetry) = self
+                .document
+                .get_mut("tool")
+                .and_then(|t| t.get_mut("poetry"))
+                .and_then(|p| p.as_table_like_mut())
+            {
+                crate::common::set_scalar_preserving_decor(poetry, "version", new_ver);
+            }
+        } else if has_flit_version {
+            if let Some(flit) = self
+                .document
+                .get_mut("tool")
+                .and_then(|t| t.get_mut("flit"))
+                .and_then(|f| f.get_mut("metadata"))
+                .and_then(|m| m.as_table_like_mut())
+            {
+                crate::common::set_scalar_preserving_decor(flit, "version", new_ver);
+            }
+        } else if project_has_dynamic_version(&self.document)
+            || self.document.get("project").is_some_and(|p| !p.is_table_like())
+        {
+            return Err(ManifestError::MissingField {
+                path: self.path.clone(),
+                field: "project.version / tool.poetry.version",
+            });
         } else if let Some(poetry) = self
             .document
             .get_mut("tool")
@@ -455,13 +495,6 @@ impl Manifest for PyprojectToml {
             .and_then(|m| m.as_table_like_mut())
         {
             crate::common::set_scalar_preserving_decor(flit, "version", new_ver);
-        } else if self.document.get("project").is_some_and(|p| !p.is_table_like())
-            || project_has_dynamic_version(&self.document)
-        {
-            return Err(ManifestError::MissingField {
-                path: self.path.clone(),
-                field: "project.version / tool.poetry.version",
-            });
         } else {
             self.document["project"]["version"] = value(new_ver);
         }

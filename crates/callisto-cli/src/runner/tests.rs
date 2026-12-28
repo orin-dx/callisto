@@ -1055,3 +1055,41 @@ fn run_and_run_with_stdin_cap_captured_output() {
         assert!(out.stdout.contains("[output truncated]"));
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn publisher_live_echo_redacts_secrets_passed_only_in_child_env() {
+    const CHILD_ENV: &str = "CALLISTO_PUBLISHER_CHILD_ENV_REDACT";
+    const SECRET: &str = "child-only-publisher-secret-9876";
+
+    if std::env::var(CHILD_ENV).is_ok() {
+        let runner = CliCommandRunner;
+        let out = runner
+            .run_with_timeout_publisher(
+                "sh",
+                &["-c", &format!("echo stdout={SECRET}; echo stderr={SECRET} >&2")],
+                Path::new("."),
+                Duration::from_secs(5),
+                &[("TWINE_PASSWORD", SECRET)],
+            )
+            .expect("publisher run");
+        assert!(out.stdout.contains(SECRET), "captured stdout stays raw");
+        assert!(out.stderr.contains(SECRET), "captured stderr stays raw");
+        return;
+    }
+
+    let exe = std::env::current_exe().expect("current_exe");
+    let output = std::process::Command::new(exe)
+        .arg("--exact")
+        .arg("runner::tests::publisher_live_echo_redacts_secrets_passed_only_in_child_env")
+        .arg("--nocapture")
+        .env(CHILD_ENV, "1")
+        .env_remove("TWINE_PASSWORD")
+        .output()
+        .expect("re-exec test binary");
+    assert!(output.status.success(), "child failed");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains(SECRET), "child-env secret leaked: {stderr}");
+    assert!(stderr.contains("stdout=[REDACTED]"), "got: {stderr}");
+    assert!(stderr.contains("stderr=[REDACTED]"), "got: {stderr}");
+}

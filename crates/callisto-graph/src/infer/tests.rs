@@ -82,3 +82,49 @@ fn shared_walk_attributes_each_commit_as_native_git_log_does() {
     );
     assert_eq!(native_log(&root, "%s", &[]).len(), 6);
 }
+
+#[test]
+fn multi_bound_inference_parses_shared_commits_once_and_matches_per_bound_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path();
+    init_repo(repo);
+    commit_file(repo, "a/f", "feat: a1");
+    let sha_a = GitAccess::new(repo, &GitRunner)
+        .resolve_commit("HEAD")
+        .unwrap()
+        .unwrap();
+    commit_file(repo, "b/f", "fix: b1");
+    let sha_b = GitAccess::new(repo, &GitRunner)
+        .resolve_commit("HEAD")
+        .unwrap()
+        .unwrap();
+    commit_file(repo, "a/f", "fix: a2");
+    commit_file(repo, "b/f", "feat: b2");
+    commit_file(repo, "c/f", "fix: c1");
+
+    let window = |path: &str, since: Option<CommitSha>| InferenceWindowSpec {
+        pathspecs: vec![PathBuf::from(path)],
+        since,
+        current_version: Version::parse("1.0.0", VersionGrammar::SemVer).unwrap(),
+        has_prior_release: true,
+        policy: PreMajorInferencePolicy::Off,
+    };
+    let windows = [window("a", Some(sha_a)), window("b", Some(sha_b)), window("c", None)];
+    let git = GitAccess::new(repo, &GitRunner);
+    let outcomes = CommitInference.infer(&git, &windows).unwrap();
+
+    let a_out = outcomes[0].as_ref().unwrap();
+    assert_eq!(a_out.severity, Severity::Patch);
+    assert_eq!(a_out.commit_count, 1);
+    assert_eq!(a_out.commits[0].1, "a2");
+
+    let b_out = outcomes[1].as_ref().unwrap();
+    assert_eq!(b_out.severity, Severity::Minor);
+    assert_eq!(b_out.commit_count, 1);
+    assert_eq!(b_out.commits[0].1, "b2");
+
+    let c_out = outcomes[2].as_ref().unwrap();
+    assert_eq!(c_out.severity, Severity::Patch);
+    assert_eq!(c_out.commit_count, 1);
+    assert_eq!(c_out.commits[0].1, "c1");
+}

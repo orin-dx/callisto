@@ -96,59 +96,54 @@ impl SeverityInference for CommitInference {
                 .collect()
         };
 
-        type BoundCommits = (Vec<usize>, Vec<(ParsedCommit, Vec<PathBuf>)>);
         // One bound runs the single-process path; multiple distinct tag commits batch into two processes total.
-        let batched: Vec<BoundCommits> = if by_bound.len() <= 1 {
-            let mut out = Vec::with_capacity(by_bound.len());
+        let (parsed_commits, groups) = if by_bound.len() <= 1 {
+            let mut commits = Vec::new();
+            let mut groups = Vec::with_capacity(by_bound.len());
             for (since, members) in by_bound {
                 let bound = since.map_or(InferenceWindow::FullHistory, |sha| {
                     InferenceWindow::SinceCommit(sha.clone())
                 });
-                let commits = fetch_commits(git, &bound, &union)?;
-                out.push((members, commits));
+                commits = fetch_commits(git, &bound, &union)?;
+                let indices: Vec<usize> = (0..commits.len()).collect();
+                groups.push((members, indices));
             }
-            out
+            (commits, groups)
         } else {
             let bounds: Vec<(Option<&CommitSha>, Vec<usize>)> = by_bound.into_iter().collect();
             let refs: Vec<Option<&CommitSha>> = bounds.iter().map(|(since, _)| *since).collect();
-            let raw_batches = git.commits_since_many(&refs, &union)?;
-            let mut parsed_cache: std::collections::HashMap<CommitSha, ParsedCommit> = std::collections::HashMap::new();
-            bounds
+            let history = git.commits_since_many(&refs, &union)?;
+            let parsed: Vec<(ParsedCommit, Vec<PathBuf>)> = history
+                .commits
                 .into_iter()
-                .zip(raw_batches)
-                .map(|((_, members), commits)| {
-                    let parsed = commits
-                        .into_iter()
-                        .map(|c| {
-                            let parsed = parsed_cache
-                                .entry(c.sha.clone())
-                                .or_insert_with(|| {
-                                    let message = match c.body {
-                                        Some(body) => format!("{}\n\n{}", c.summary, body),
-                                        None => c.summary,
-                                    };
-                                    parse_commit(c.sha, &message)
-                                })
-                                .clone();
-                            (parsed, c.files)
-                        })
-                        .collect();
-                    (members, parsed)
+                .map(|c| {
+                    let message = match c.body {
+                        Some(body) => format!("{}\n\n{}", c.summary, body),
+                        None => c.summary,
+                    };
+                    (parse_commit(c.sha, &message), c.files)
                 })
-                .collect()
+                .collect();
+            let groups: Vec<(Vec<usize>, Vec<usize>)> = bounds
+                .into_iter()
+                .zip(history.per_ref)
+                .map(|((_, members), indices)| (members, indices))
+                .collect();
+            (parsed, groups)
         };
 
-        for (members, commits) in batched {
+        for (members, commit_indices) in groups {
             let specs: Vec<Vec<PathBuf>> = members.iter().map(|&i| windows[i].pathspecs.clone()).collect();
             let owners = crate::changed::SpecIndex::new(&specs);
-            let mut by_member: Vec<Vec<ParsedCommit>> = vec![Vec::new(); members.len()];
-            for (commit, files) in commits {
+            let mut by_member: Vec<Vec<&ParsedCommit>> = vec![Vec::new(); members.len()];
+            for idx in commit_indices {
+                let (commit, files) = &parsed_commits[idx];
                 let mut touched: Vec<bool> = specs.iter().map(Vec::is_empty).collect();
-                for file in &files {
+                for file in files {
                     owners.owners_of(file, |member| touched[member] = true);
                 }
                 for (member, _) in touched.iter().enumerate().filter(|(_, touched)| **touched) {
-                    by_member[member].push(commit.clone());
+                    by_member[member].push(commit);
                 }
             }
             for (index, commits) in members.into_iter().zip(by_member) {
@@ -156,7 +151,11 @@ impl SeverityInference for CommitInference {
                     continue;
                 }
                 let window = &windows[index];
-                let raw = commits.iter().map(raw_severity_of).max().unwrap_or(Severity::None);
+                let raw = commits
+                    .iter()
+                    .map(|c| raw_severity_of(c))
+                    .max()
+                    .unwrap_or(Severity::None);
                 let (severity, remapped) = crate::aggregate::apply_pre_major(
                     raw,
                     window.policy,

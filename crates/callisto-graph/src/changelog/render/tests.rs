@@ -602,3 +602,54 @@ fn grouped_layout_appends_pr_links_to_headline_only_and_handles_archived_ids() {
         "flat layout must stay unchanged:\n{rendered_flat}"
     );
 }
+
+#[test]
+fn crlf_and_cr_summaries_render_cleanly_without_carriage_returns_before_pr_links() {
+    use std::collections::BTreeMap;
+
+    let mut prs = BTreeMap::new();
+    prs.insert("crlf-one".to_string(), 7);
+    prs.insert("cr-two".to_string(), 8);
+
+    let input = ChangelogInput {
+        package: PackageId::parse("my-pkg").unwrap(),
+        to: Some(Version::parse("1.0.1", VersionGrammar::SemVer).unwrap()),
+        entries: vec![
+            entry(
+                Severity::Patch,
+                ChangeSource::Changeset {
+                    filename: "crlf-one".to_string(),
+                    summary: "\r\nFix CRLF handling.\r\n\r\n- Keep bullet clean.\r\n\r\n".to_string(),
+                },
+            ),
+            entry(
+                Severity::Patch,
+                ChangeSource::Changeset {
+                    filename: "cr-two".to_string(),
+                    summary: "Fix bare CR.\r- Second line.\r".to_string(),
+                },
+            ),
+        ],
+        style: ChangelogStyle {
+            layout: ChangelogLayout::Grouped,
+            date: None,
+            compare_url: None,
+            repository: Some("orin-dx/callisto".to_string()),
+            changeset_prs: prs,
+        },
+    };
+    let rendered = render_section(&input).unwrap();
+    assert!(
+        !rendered.contains('\r'),
+        "lone CR found in rendered output: {rendered:?}"
+    );
+    assert_eq!(
+        rendered,
+        "## 1.0.1\n\n\
+         ### Patch Changes\n\n\
+         - Fix CRLF handling. ([#7](https://github.com/orin-dx/callisto/pull/7))\n\n  \
+         - Keep bullet clean.\n\
+         - Fix bare CR. ([#8](https://github.com/orin-dx/callisto/pull/8))\n  \
+         - Second line.\n"
+    );
+}

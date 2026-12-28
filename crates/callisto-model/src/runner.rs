@@ -112,7 +112,7 @@ pub fn capture_stream(
     }
     let mut text = String::from_utf8_lossy(&captured).into_owned();
     if truncated {
-        text.push_str("\n...[output truncated]\n");
+        text.push_str(crate::TRUNCATION_MARKER);
     }
     Ok(text)
 }
@@ -154,17 +154,19 @@ where
     })?;
 
     // Write stdin on its own thread while reader threads drain stdout/stderr so line protocols cannot deadlock.
-    let writer = if let Some(stdin_bytes) = options.stdin {
+    let writer_rx = if let Some(stdin_bytes) = options.stdin {
         let mut stdin_pipe = child.stdin.take().expect("stdin was requested as piped");
         if stdin_bytes.is_empty() {
             drop(stdin_pipe);
             None
         } else {
+            let (writer_tx, writer_rx) = std::sync::mpsc::channel::<std::io::Result<()>>();
             let payload = stdin_bytes.to_vec();
-            Some(std::thread::spawn(move || {
-                drop(stdin_pipe.write_all(&payload));
-                drop(stdin_pipe.flush());
-            }))
+            std::thread::spawn(move || {
+                let result = stdin_pipe.write_all(&payload).and_then(|()| stdin_pipe.flush());
+                drop(writer_tx.send(result));
+            });
+            Some(writer_rx)
         }
     } else {
         None
@@ -237,9 +239,6 @@ where
     // Bound the reader wait even after normal exit: a backgrounded descendant can still hold a pipe fd open.
     let stdout_result = stdout_rx.recv_timeout(READER_GRACE);
     let stderr_result = stderr_rx.recv_timeout(READER_GRACE);
-    if let Some(writer) = writer {
-        drop(writer.join());
-    }
     let (Ok(stdout), Ok(stderr)) = (stdout_result, stderr_result) else {
         return Err(CommandError::Io {
             program: program.to_string(),
@@ -248,6 +247,9 @@ where
                     .to_string(),
         });
     };
+    if let Some(writer_rx) = writer_rx {
+        drop(writer_rx.recv_timeout(READER_GRACE));
+    }
     let read_failed = |error: std::io::Error| CommandError::Io {
         program: program.to_string(),
         message: format!("reading its output failed: {error}"),

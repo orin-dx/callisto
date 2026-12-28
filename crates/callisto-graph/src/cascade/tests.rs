@@ -1951,3 +1951,156 @@ fn workspace_shorthand_cascades_when_the_new_version_leaves_its_published_range(
         [&npm("b"), &npm("d")]
     );
 }
+
+#[test]
+fn linked_group_in_pre_mode_aligns_prerelease_counters_for_two_and_three_members() {
+    use callisto_model::{
+        GroupKind, GroupName, ReleaseDecisionEntry, ReleaseDecisionV1, ReleaseInclusionReason, ReleasePackageId,
+        VersionGrammar,
+    };
+
+    for member_names in [&["pkg-a", "pkg-b"][..], &["pkg-a", "pkg-b", "pkg-c"][..]] {
+        let ids: Vec<PackageId> = member_names
+            .iter()
+            .map(|name| PackageId::parse(name).unwrap())
+            .collect();
+        let group_name = GroupName("suite".to_string());
+        let group = crate::config::groups::GroupDef {
+            name: group_name.clone(),
+            kind: GroupKind::Linked,
+            members: ids
+                .iter()
+                .cloned()
+                .map(crate::config::groups::GroupMember::Package)
+                .collect(),
+        };
+        let groups = GroupTable::try_from_groups(vec![], vec![group]).unwrap();
+        let graph = TestGraph {
+            packages: ids.iter().map(bare_package).collect(),
+            edges: Vec::new(),
+        };
+        let mut base = BTreeMap::new();
+        // First member already published 1.1.0-beta.0 in this pre cycle; other members remain at 1.0.0.
+        base.insert(
+            ids[0].clone(),
+            Version::parse("1.1.0-beta.0", VersionGrammar::SemVer).unwrap(),
+        );
+        for id in &ids[1..] {
+            base.insert(id.clone(), Version::semver(1, 0, 0));
+        }
+
+        let mut initial_versions = indexmap::IndexMap::new();
+        for name in member_names {
+            initial_versions.insert((*name).to_string(), Version::semver(1, 0, 0));
+        }
+        let pre = callisto_model::format::PreState::v2(
+            callisto_model::format::PreMode::Pre,
+            "beta".to_string(),
+            initial_versions,
+            Vec::new(),
+        );
+
+        // Seed only the first two members; in the 3-member case the third stays unreleased.
+        let seed = BTreeMap::from([(ids[0].clone(), Severity::Patch), (ids[1].clone(), Severity::Minor)]);
+        let cfg = CascadeConfig {
+            mode: CascadeMode::OutOfRange,
+            bump_severity: CascadeBumpSeverity::Patch,
+            peer_escalation: false,
+            preserve_npm_ranges: true,
+        };
+        let outcome = run_cascade(CascadeInput {
+            graph: &graph,
+            groups: &groups,
+            cfg: &cfg,
+            seed: &seed,
+            reasons: &BTreeMap::new(),
+            base: &base,
+            pre: Some(&pre),
+            identity: &IdentityIndex::default(),
+        })
+        .unwrap();
+
+        let target_a = outcome.targets.get(&ids[0]).unwrap().version();
+        let target_b = outcome.targets.get(&ids[1]).unwrap().version();
+        assert_eq!(target_a.render(), "1.1.0-beta.1", "{member_names:?}");
+        assert_eq!(target_b.render(), "1.1.0-beta.1", "{member_names:?}");
+        if ids.len() == 3 {
+            assert!(
+                outcome.targets.get(&ids[2]).is_none(),
+                "unseeded linked member must stay unreleased"
+            );
+        }
+
+        let entries = vec![
+            ReleaseDecisionEntry {
+                package: ReleasePackageId::new(Ecosystem::Cargo, member_names[0]).unwrap(),
+                target_version: target_a.clone(),
+                reasons: vec![ReleaseInclusionReason::LinkedGroup {
+                    group_id: group_name.0.clone(),
+                }],
+            },
+            ReleaseDecisionEntry {
+                package: ReleasePackageId::new(Ecosystem::Cargo, member_names[1]).unwrap(),
+                target_version: target_b.clone(),
+                reasons: vec![ReleaseInclusionReason::LinkedGroup {
+                    group_id: group_name.0.clone(),
+                }],
+            },
+        ];
+        ReleaseDecisionV1::new(entries).expect("aligned linked-group targets must form a valid release decision");
+    }
+}
+
+#[test]
+fn multi_pass_group_convergence_emits_catalog_warning_only_once() {
+    let lib = PackageId::parse("lib").unwrap();
+    let peer = PackageId::parse("peer").unwrap();
+    let app = PackageId::parse("app").unwrap();
+
+    let group = crate::config::groups::GroupDef {
+        name: callisto_model::GroupName("core".to_string()),
+        kind: callisto_model::GroupKind::Fixed,
+        members: vec![
+            crate::config::groups::GroupMember::Package(lib.clone()),
+            crate::config::groups::GroupMember::Package(peer.clone()),
+        ],
+    };
+    let groups = GroupTable::try_from_groups(vec![group], vec![]).unwrap();
+    let mut edge = make_dep_edge(&app, &lib, "^1.0.0", Ecosystem::Npm);
+    edge.spec = DepSpec::Catalog(Some("default".to_string()));
+    let graph = TestGraph {
+        packages: vec![bare_package(&lib), bare_package(&peer), bare_package(&app)],
+        edges: vec![edge],
+    };
+    let base = BTreeMap::from([
+        (lib.clone(), Version::semver(1, 0, 0)),
+        (peer.clone(), Version::semver(1, 0, 0)),
+        (app.clone(), Version::semver(1, 0, 0)),
+    ]);
+    // `lib` enters at Patch, then the fixed group raises it to Minor on a second worklist pass.
+    let seed = BTreeMap::from([(lib, Severity::Patch), (peer, Severity::Minor)]);
+    let cfg = CascadeConfig {
+        mode: CascadeMode::OutOfRange,
+        bump_severity: CascadeBumpSeverity::Patch,
+        peer_escalation: false,
+        preserve_npm_ranges: true,
+    };
+    let outcome = run_cascade(CascadeInput {
+        graph: &graph,
+        groups: &groups,
+        cfg: &cfg,
+        seed: &seed,
+        reasons: &BTreeMap::new(),
+        base: &base,
+        pre: None,
+        identity: &IdentityIndex::default(),
+    })
+    .unwrap();
+
+    let catalog_warnings: Vec<_> = outcome
+        .diagnostics
+        .iter()
+        .filter(|d| d.code == DiagnosticCode::CatalogSpecNotRewritten)
+        .collect();
+    assert_eq!(catalog_warnings.len(), 1, "{catalog_warnings:?}");
+}

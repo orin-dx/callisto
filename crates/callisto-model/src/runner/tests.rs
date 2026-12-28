@@ -162,3 +162,141 @@ fn cargo_publisher_child_receives_only_explicit_target_token() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn run_command_bounded_bounds_stdin_writer_when_descendant_holds_stdin_open() {
+    let large_stdin = vec![b'x'; 512 * 1024];
+    let started = Instant::now();
+    // Descendant inherits stdin (unread) while closing stdout/stderr, so the writer blocks on a full pipe.
+    let out = run_command_bounded(
+        "sh",
+        &["-c", "sleep 15 <&0 >/dev/null 2>&1 & exit 0"],
+        Path::new("."),
+        RunOptions {
+            timeout: Some(Duration::from_secs(10)),
+            stdin: Some(&large_stdin),
+            echo: LiveEcho::NONE,
+            live_secrets: Vec::new(),
+            child_env: ChildEnvironment::default(),
+        },
+        |_| {},
+    )
+    .unwrap();
+    let elapsed = started.elapsed();
+    assert!(out.success());
+    assert!(
+        elapsed < Duration::from_secs(10),
+        "writer wait must be bounded by READER_GRACE, not the descendant's 15s sleep; took {elapsed:?}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn npm_config_credentials_are_stripped_case_insensitively_across_tools() {
+    const CHILD: &str = "CALLISTO_TEST_NPM_CONFIG_CASE_CHILD";
+
+    if std::env::var_os(CHILD).is_some() {
+        let dir = tempfile::tempdir().unwrap();
+        let npm = dir.path().join("npm");
+        std::fs::write(&npm, "#!/bin/sh\nexec /usr/bin/env\n").unwrap();
+        std::fs::set_permissions(&npm, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+
+        let non_npm = run_command_bounded(
+            "/usr/bin/env",
+            &[],
+            Path::new("."),
+            RunOptions {
+                timeout: Some(Duration::from_secs(5)),
+                stdin: None,
+                echo: LiveEcho::NONE,
+                live_secrets: Vec::new(),
+                child_env: ChildEnvironment::default(),
+            },
+            |_| {},
+        )
+        .unwrap();
+        for forbidden in [
+            "npm_config_token=",
+            "npm_config_userconfig=",
+            "npm_config__auth=",
+            "npm_config__authToken=",
+            "Npm_Config__Password=",
+        ] {
+            assert!(
+                !non_npm.stdout.contains(forbidden),
+                "non-npm child inherited {forbidden}"
+            );
+        }
+
+        let npm_build = run_command_bounded(
+            npm.to_str().unwrap(),
+            &[],
+            Path::new("."),
+            RunOptions {
+                timeout: Some(Duration::from_secs(5)),
+                stdin: None,
+                echo: LiveEcho::NONE,
+                live_secrets: Vec::new(),
+                child_env: ChildEnvironment {
+                    remove: CredentialPolicy::build_withheld(),
+                    set: &[],
+                },
+            },
+            |_| {},
+        )
+        .unwrap();
+        for forbidden in [
+            "npm_config_token=",
+            "npm_config_userconfig=",
+            "npm_config__auth=",
+            "npm_config__authToken=",
+            "Npm_Config__Password=",
+        ] {
+            assert!(
+                !npm_build.stdout.contains(forbidden),
+                "build-isolated npm child inherited {forbidden}"
+            );
+        }
+
+        let npm_publish = run_command_bounded(
+            npm.to_str().unwrap(),
+            &[],
+            Path::new("."),
+            RunOptions {
+                timeout: Some(Duration::from_secs(5)),
+                stdin: None,
+                echo: LiveEcho::NONE,
+                live_secrets: Vec::new(),
+                child_env: ChildEnvironment {
+                    remove: CredentialPolicy::ACTION_SECRET_INPUTS,
+                    set: &[("NPM_CONFIG_USERCONFIG", "/tmp/explicit-npmrc")],
+                },
+            },
+            |_| {},
+        )
+        .unwrap();
+        assert!(npm_publish.stdout.contains("NPM_CONFIG_USERCONFIG=/tmp/explicit-npmrc"));
+        assert!(!npm_publish.stdout.contains("npm_config_userconfig="));
+        assert!(!npm_publish.stdout.contains("npm_config__authToken="));
+        return;
+    }
+
+    let exe = std::env::current_exe().unwrap();
+    let output = std::process::Command::new(exe)
+        .arg("--exact")
+        .arg("runner::tests::npm_config_credentials_are_stripped_case_insensitively_across_tools")
+        .env(CHILD, "1")
+        .env("npm_config_token", "tok-val")
+        .env("npm_config_userconfig", "/tmp/ambient-npmrc")
+        .env("npm_config__auth", "auth-val")
+        .env("npm_config__authToken", "authtoken-val")
+        .env("Npm_Config__Password", "pass-val")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "nested child test failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}

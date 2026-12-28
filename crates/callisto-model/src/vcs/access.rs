@@ -26,6 +26,13 @@ pub struct FirstParentAddition {
     pub files: Vec<PathBuf>,
 }
 
+/// Shared commit list returned by [`GitAccess::commits_since_many`], with per-ref index lists into [`Self::commits`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BatchCommitHistory {
+    pub commits: Vec<GitCommit>,
+    pub per_ref: Vec<Vec<usize>>,
+}
+
 /// The first-parent commits that changed each of a set of paths, from one `git log`.
 #[derive(Debug, Default)]
 pub struct FirstParentTouches {
@@ -227,14 +234,14 @@ impl<'r> GitAccess<'r> {
             root,
             stdin.as_bytes(),
         )?;
-        if !output.success() {
-            return Err(VcsError::Git(format!(
+        let output = GitStdout::of(output).map_err(|output| {
+            VcsError::Git(format!(
                 "`git hash-object --stdin-paths` failed in `{}`: {}",
                 root.display(),
                 output.redacted_stderr()
-            )));
-        }
-        let shas: Vec<&str> = output.stdout.lines().collect();
+            ))
+        })?;
+        let shas: Vec<&str> = output.lines().collect();
         if shas.len() != batchable.len() {
             return Err(VcsError::Git(format!(
                 "`git hash-object --stdin-paths` returned {} hashes for {} paths in `{}`",
@@ -439,6 +446,14 @@ fn check_release_worktree_status(status: &GitStdout) -> Result<(), VcsError> {
     }
 }
 
+/// Rejects a revision starting with `-` so Git cannot interpret it as a CLI flag.
+fn reject_flag_rev(rev: &str) -> Result<(), VcsError> {
+    if rev.starts_with('-') {
+        return Err(VcsError::Git(format!("git revision `{rev}` must not start with `-`")));
+    }
+    Ok(())
+}
+
 /// A Git probe that failed for a reason other than "the thing asked about is absent".
 fn probe_failed(args: &[&str], root: &Path, output: &CommandOutput) -> VcsError {
     VcsError::Git(format!(
@@ -469,6 +484,7 @@ impl GitAccess<'_> {
 
     /// The committer time of `rev` in whole seconds since the epoch.
     pub fn commit_time(&self, rev: &str) -> Result<u64, VcsError> {
+        reject_flag_rev(rev)?;
         let output = self.runner.run(
             "git",
             &["show", "-s", "--no-show-signature", "--format=%ct", rev],
@@ -487,6 +503,7 @@ impl GitAccess<'_> {
 
     /// Whether `path` (relative to this root) exists in `rev`'s tree; a revision that does not resolve has no paths.
     pub fn path_exists_at(&self, rev: &str, path: &Path) -> Result<bool, VcsError> {
+        reject_flag_rev(rev)?;
         let spec = format!("{rev}:./{}", path.display());
         let args = ["rev-parse", "--verify", "--quiet", &spec];
         let output = self.runner.run("git", &args, &self.root)?;
@@ -510,6 +527,7 @@ impl GitAccess<'_> {
         needles: &[&str],
         pathspecs: &[Pathspec],
     ) -> Result<Vec<PathBuf>, VcsError> {
+        reject_flag_rev(rev)?;
         let mut patterns = String::new();
         for needle in needles
             .iter()
@@ -553,6 +571,7 @@ impl GitAccess<'_> {
 
     /// The text of `path` (relative to this root) in `rev`'s tree, decoded lossily; fails if absent.
     pub fn show_at(&self, rev: &str, path: &Path) -> Result<String, VcsError> {
+        reject_flag_rev(rev)?;
         let spec = format!("{rev}:./{}", path.display());
         let args = ["show", &spec];
         let output = GitStdout::of(
@@ -591,6 +610,7 @@ impl GitAccess<'_> {
     /// Writes `rev`'s tree into the empty directory `dest` through a temporary index, with the committed attributes'
     /// filters applied, so neither the user's index nor their working tree is touched.
     pub fn export_tree(&self, rev: &str, dest: &Path) -> Result<(), VcsError> {
+        reject_flag_rev(rev)?;
         let scratch = tempfile::tempdir().map_err(|error| VcsError::Git(format!("temporary index: {error}")))?;
         let index = scratch.path().join("index");
         let env = [("GIT_INDEX_FILE", &*index.to_string_lossy())];
@@ -886,7 +906,7 @@ impl GitAccess<'_> {
         let output = self
             .runner
             .run_with_stdin("git", &["cat-file", "--batch"], &self.root, stdin.as_bytes())?;
-        if !output.success() {
+        if !output.success() || output.stdout_truncated() {
             return Err(BatchBlobError::NonZeroExit { output });
         }
         parse_batch_blobs(&output.stdout, objects)
@@ -936,7 +956,10 @@ impl GitAccess<'_> {
             .run_with_stdin("git", &["check-ignore", "-z", "--stdin"], &self.root, &stdin)?;
         match output.exit_code {
             Some(0) => {
-                let stdout = GitStdout::of(output).expect("exit_code == Some(0) is success");
+                let stdout = GitStdout::of(output).map_err(|output| CommandError::Failed {
+                    program: "git".to_string(),
+                    output,
+                })?;
                 let mut ignored = std::collections::BTreeSet::new();
                 for field in stdout.fields() {
                     if let Some(original) = by_arg.get(field) {
@@ -958,7 +981,12 @@ impl GitAccess<'_> {
 
     /// The merge-base commit between `rev_a` and `rev_b`, or `None` when either ref cannot be resolved.
     pub fn merge_base(&self, rev_a: &str, rev_b: &str) -> Result<Option<String>, VcsError> {
+        reject_flag_rev(rev_a)?;
+        reject_flag_rev(rev_b)?;
         let output = self.runner.run("git", &["merge-base", rev_a, rev_b], &self.root)?;
+        if output.stdout_truncated() {
+            return Err(probe_failed(&["merge-base", rev_a, rev_b], &self.root, &output));
+        }
         Ok(GitStdout::of(output).ok().map(|out| out.line().to_owned()))
     }
 
@@ -982,6 +1010,7 @@ impl GitAccess<'_> {
             "-m",
             "--no-renames",
             "--diff-filter=A",
+            "--relative",
             "-z",
             "--name-only",
             format.as_str(),
@@ -1044,6 +1073,9 @@ impl GitAccess<'_> {
     /// A `since_ref` that is given but does not resolve is
     /// [`VcsError::RefNotFound`], never a silent unbounded walk.
     pub fn commits_since(&self, since_ref: Option<&str>, pathspecs: &[PathBuf]) -> Result<Vec<GitCommit>, VcsError> {
+        if let Some(r) = since_ref {
+            reject_flag_rev(r)?;
+        }
         // `--name-only` lists each commit's files; the flags pin it against `diff.renames`,
         // `log.showRoot` and `diff.relative`, so every file a commit touched is listed relative to the root.
         let mut args: Vec<String> = [
@@ -1106,20 +1138,22 @@ impl GitAccess<'_> {
     }
 
     /// Lists non-merge commits reachable from `HEAD` for multiple `since_refs` in two Git processes (`rev-list --parents`
-    /// plus one bounded `git log`), returning results aligned with `since_refs`. Uses a dense topological bitset pass so
-    /// memory and CPU stay bounded even with hundreds of distinct tag commits across deep histories.
+    /// plus one bounded `git log`), returning a shared commit list and per-ref index lists aligned with `since_refs`.
     pub fn commits_since_many(
         &self,
         since_refs: &[Option<&CommitSha>],
         pathspecs: &[PathBuf],
-    ) -> Result<Vec<Vec<GitCommit>>, VcsError> {
+    ) -> Result<BatchCommitHistory, VcsError> {
         use std::collections::HashMap;
 
         if since_refs.is_empty() {
-            return Ok(Vec::new());
+            return Ok(BatchCommitHistory::default());
         }
         let Some(head) = self.resolve_commit("HEAD")? else {
-            return Ok(vec![Vec::new(); since_refs.len()]);
+            return Ok(BatchCommitHistory {
+                commits: Vec::new(),
+                per_ref: vec![Vec::new(); since_refs.len()],
+            });
         };
         let mut unique_refs: Vec<&CommitSha> = Vec::new();
         let mut ref_index: HashMap<&str, usize> = HashMap::new();
@@ -1240,7 +1274,10 @@ impl GitAccess<'_> {
             }
         }
         if !any_needed {
-            return Ok(vec![Vec::new(); since_refs.len()]);
+            return Ok(BatchCommitHistory {
+                commits: Vec::new(),
+                per_ref: vec![Vec::new(); since_refs.len()],
+            });
         }
 
         let mut log_stdin = String::from(head.as_str());
@@ -1284,7 +1321,7 @@ impl GitAccess<'_> {
             ))
         })?;
 
-        let all_commits: Vec<GitCommit> = log_out
+        let commits: Vec<GitCommit> = log_out
             .log_entries()?
             .into_iter()
             .map(|entry| {
@@ -1293,27 +1330,28 @@ impl GitAccess<'_> {
             })
             .collect::<Result<_, _>>()?;
 
-        let mut results = Vec::with_capacity(since_refs.len());
+        let mut per_ref = Vec::with_capacity(since_refs.len());
         for since_ref in since_refs {
             match since_ref {
-                None => results.push(all_commits.clone()),
+                None => per_ref.push((0..commits.len()).collect()),
                 Some(sha) => {
                     let bit = 1 + ref_index[sha.as_str()];
-                    results.push(
-                        all_commits
+                    per_ref.push(
+                        commits
                             .iter()
-                            .filter(|commit| {
+                            .enumerate()
+                            .filter_map(|(pos, commit)| {
                                 sha_to_idx
                                     .get(commit.sha.as_str())
                                     .is_none_or(|&idx| !has_bit(&masks, idx, bit))
+                                    .then_some(pos)
                             })
-                            .cloned()
                             .collect(),
                     );
                 }
             }
         }
-        Ok(results)
+        Ok(BatchCommitHistory { commits, per_ref })
     }
 
     /// Tracked paths relative to the root that differ between each commit in `bases` and `target`, in one
@@ -1387,6 +1425,7 @@ impl GitAccess<'_> {
     }
 
     fn diff_paths(&self, cached: bool, since_ref: &str, pathspecs: &[PathBuf]) -> Result<Vec<PathBuf>, VcsError> {
+        reject_flag_rev(since_ref)?;
         let pathspecs: Vec<Pathspec> = pathspecs.iter().map(|path| Pathspec::literal(path)).collect();
         let mut args = vec!["diff"];
         if cached {

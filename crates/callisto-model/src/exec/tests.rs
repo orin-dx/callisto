@@ -134,3 +134,30 @@ fn a_failure_summary_keeps_the_end_of_each_stream_within_the_line_and_byte_caps(
         "{summary}"
     );
 }
+
+#[test]
+fn stdout_truncated_detects_truncation_marker() {
+    let normal = CommandOutput {
+        exit_code: Some(0),
+        stdout: "normal output\n".to_owned(),
+        stderr: String::new(),
+    };
+    assert!(!normal.stdout_truncated());
+
+    let content_ending_in_marker = CommandOutput {
+        exit_code: Some(0),
+        stdout: format!("a file whose text ends like this{TRUNCATION_MARKER}"),
+        stderr: String::new(),
+    };
+    assert!(!content_ending_in_marker.stdout_truncated());
+
+    let truncated = CommandOutput {
+        exit_code: Some(0),
+        stdout: format!(
+            "{}{TRUNCATION_MARKER}",
+            "x".repeat(crate::runner::MAX_CAPTURED_OUTPUT_BYTES)
+        ),
+        stderr: String::new(),
+    };
+    assert!(truncated.stdout_truncated());
+}
