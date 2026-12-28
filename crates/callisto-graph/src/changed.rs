@@ -50,11 +50,8 @@ pub fn changed_since_ref(
     let mut paths = git.paths_differing_from(&base, &[])?;
     paths.extend(git.untracked_paths()?);
 
-    let dirs: Vec<(PathBuf, &PackageId)> = packages
-        .iter()
-        .flat_map(|pkg| package_paths(pkg).into_iter().map(move |dir| (dir, &pkg.id)))
-        .map(|(dir, id)| (if dir == Path::new(".") { PathBuf::new() } else { dir }, id))
-        .collect();
+    let specs: Vec<Vec<PathBuf>> = packages.iter().map(|pkg| package_paths(pkg)).collect();
+    let owners = SpecIndex::new(&specs);
     let mut changed = ChangedSince::default();
     for path in &paths {
         if let Ok(inside) = path.strip_prefix(changesets_dir) {
@@ -67,12 +64,8 @@ pub fn changed_since_ref(
             }
             continue;
         }
-        let owner = dirs
-            .iter()
-            .filter(|(dir, _)| path.starts_with(dir))
-            .max_by_key(|(dir, _)| dir.components().count());
-        if let Some((_, id)) = owner {
-            changed.packages.insert((*id).clone());
+        if let Some(owner) = owners.closest_owner_of(path) {
+            changed.packages.insert(packages[owner].id.clone());
         }
     }
     Ok(changed)
@@ -332,6 +325,18 @@ impl<'a> SpecIndex<'a> {
                 found(package);
             }
         }
+    }
+
+    /// The package whose directory holds `path` most closely (deepest matching ancestor, else the last `.` package).
+    pub(crate) fn closest_owner_of(&self, path: &Path) -> Option<usize> {
+        for directory in path.ancestors() {
+            if let Some(owners) = self.by_directory.get(directory)
+                && let Some(&package) = owners.last()
+            {
+                return Some(package);
+            }
+        }
+        self.everywhere.last().copied()
     }
 }
 

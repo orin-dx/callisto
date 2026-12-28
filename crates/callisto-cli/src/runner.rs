@@ -130,6 +130,9 @@ impl CommandRunner for CliCommandRunner {
         timeout: Duration,
         env: &[(&str, &str)],
     ) -> Result<CommandOutput, CommandError> {
+        let live_secrets = known_credential_env_values(
+            std::env::vars().chain(env.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))),
+        );
         run_bounded(
             program,
             args,
@@ -138,7 +141,7 @@ impl CommandRunner for CliCommandRunner {
                 timeout: Some(timeout),
                 stdin: None,
                 echo: LiveEcho::BOTH,
-                live_secrets: known_credential_env_values(std::env::vars()),
+                live_secrets,
                 child_env: ChildEnvironment {
                     remove: CredentialPolicy::ACTION_SECRET_INPUTS,
                     set: env,

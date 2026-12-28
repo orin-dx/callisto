@@ -184,3 +184,27 @@ fn a_set_is_built_once_per_package_directory_and_version() {
     .unwrap();
     assert_eq!(builds, 2);
 }
+
+#[cfg(unix)]
+#[test]
+fn inventory_rejects_a_symlinked_wheel_in_outdir() {
+    let dir = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let target = outside.path().join("real.whl");
+    std::fs::write(&target, "wheel bytes").unwrap();
+    std::os::unix::fs::symlink(&target, dir.path().join("my_pkg-1.0.0-py3-none-any.whl")).unwrap();
+    std::fs::write(dir.path().join("my_pkg-1.0.0.tar.gz"), "sdist bytes").unwrap();
+
+    let err = BuiltSet::from_dir(dir, "my-pkg", &version("1.0.0")).unwrap_err();
+    assert!(matches!(err, GraphError::UnsafeArtifactPath { .. }), "{err:?}");
+}
+
+#[test]
+fn inventory_rejects_a_non_regular_distribution_entry() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join("my_pkg-1.0.0-py3-none-any.whl")).unwrap();
+    std::fs::write(dir.path().join("my_pkg-1.0.0.tar.gz"), "sdist bytes").unwrap();
+
+    let err = BuiltSet::from_dir(dir, "my-pkg", &version("1.0.0")).unwrap_err();
+    assert!(matches!(err, GraphError::UnsafeArtifactPath { .. }), "{err:?}");
+}

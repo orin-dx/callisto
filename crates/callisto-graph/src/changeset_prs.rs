@@ -16,7 +16,7 @@ pub fn changeset_pull_requests(
     // A Changesets v3 pre cycle's archive gains notes in version commits; their pull request is not the author's.
     let archive = changesets_dir.join("pre");
     let additions = git.first_parent_additions(changesets_dir, Some(&archive))?;
-    Ok(changeset_prs(&additions))
+    Ok(changeset_prs(&additions, changesets_dir))
 }
 
 /// The pull request number in a commit subject: `Merge pull request #12 from ...` or `Title (#12)`.
@@ -28,17 +28,36 @@ fn pull_request_of(subject: &str) -> Option<u64> {
     tail.rsplit_once("(#")?.1.parse().ok()
 }
 
-fn changeset_prs(log: &[FirstParentAddition]) -> BTreeMap<String, u64> {
+/// The changeset id for a direct `.md` child of `changesets_dir`, excluding `README.md`.
+fn direct_changeset_id(path: &Path, changesets_dir: &Path) -> Option<String> {
+    let dir = if changesets_dir == Path::new(".") {
+        Path::new("")
+    } else {
+        changesets_dir
+    };
+    let inside = path.strip_prefix(dir).ok()?;
+    if inside.components().count() != 1 {
+        return None;
+    }
+    if inside.file_name().and_then(|name| name.to_str()) == Some("README.md") {
+        return None;
+    }
+    if inside.extension().is_none_or(|ext| ext != "md") {
+        return None;
+    }
+    inside.file_stem().and_then(|stem| stem.to_str()).map(str::to_owned)
+}
+
+fn changeset_prs(log: &[FirstParentAddition], changesets_dir: &Path) -> BTreeMap<String, u64> {
     let mut found = BTreeMap::new();
     for entry in log {
         let Some(pr) = pull_request_of(&entry.subject) else {
             continue;
         };
         for path in &entry.files {
-            // A changeset is known by its id, the file name without `.md`. The log is newest first and a released
-            // changeset's name can be reused, so the first addition seen is the file that exists now.
-            if let Some(id) = path.file_stem().and_then(|stem| stem.to_str()) {
-                found.entry(id.to_owned()).or_insert(pr);
+            // The log is newest first and a released changeset's name can be reused: the first addition seen wins.
+            if let Some(id) = direct_changeset_id(path, changesets_dir) {
+                found.entry(id).or_insert(pr);
             }
         }
     }

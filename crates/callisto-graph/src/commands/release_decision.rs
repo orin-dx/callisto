@@ -160,6 +160,8 @@ fn validate_selections<'s, R: callisto_model::CommandRunner, D: DependencyResolv
             reason: ReleaseSelectionInvalidReason::Duplicate,
         });
     }
+    let entry_packages: std::collections::HashSet<&ReleasePackageId> =
+        entries.iter().map(|entry| &entry.package).collect();
     for selection in selections {
         let Some(package) = owners.get(selection) else {
             let missing = callisto_model::PackageId::from(selection);
@@ -170,7 +172,7 @@ fn validate_selections<'s, R: callisto_model::CommandRunner, D: DependencyResolv
         };
         let reason = if !package.is_release_point() {
             ReleaseSelectionInvalidReason::NoDispatchableTarget
-        } else if !entries.iter().any(|entry| &entry.package == selection) {
+        } else if !entry_packages.contains(selection) {
             ReleaseSelectionInvalidReason::NotARelease
         } else {
             continue;
@@ -551,6 +553,7 @@ fn require_manifests_match_decision<R: CommandRunner, D: DependencyResolver>(
         .collect::<Result<_, GraphError>>()?;
     // Each Cargo manifest may inherit its version from a workspace manifest above it, so those are fetched too.
     let mut query_path_list: Vec<String> = manifest_queries.iter().map(|(path, _)| path.clone()).collect();
+    let mut seen_query_paths: std::collections::HashSet<String> = query_path_list.iter().cloned().collect();
     for (path, _) in manifest_queries
         .iter()
         .filter(|(_, ecosystem)| *ecosystem == Ecosystem::Cargo)
@@ -558,7 +561,7 @@ fn require_manifests_match_decision<R: CommandRunner, D: DependencyResolver>(
         for candidate in callisto_manifests::workspace_manifest_candidates(&workspace.root, std::path::Path::new(path))?
         {
             let candidate = normalized_git_path(&candidate)?;
-            if !query_path_list.contains(&candidate) {
+            if seen_query_paths.insert(candidate.clone()) {
                 query_path_list.push(candidate);
             }
         }
@@ -605,7 +608,8 @@ fn require_manifests_match_decision<R: CommandRunner, D: DependencyResolver>(
             let changed_version = before.version != after.version;
             match claimed.get(&id) {
                 Some(target_version) => {
-                    if !changed_paths.contains(after.authority.to_string_lossy().as_ref()) {
+                    let authority = normalized_git_path(&after.authority)?;
+                    if !changed_paths.contains(authority.as_str()) {
                         return Err(GraphError::ReleaseCommitVerificationFailed {
                             commit: release_commit.clone(),
                             reason: CommitVerificationFailure::ManifestNotInDiff,

@@ -45,17 +45,25 @@ impl<'a> SortedTags<'a> {
 }
 
 /// Records each skipped-tag warning once, however many packages scan the same tags.
-fn record_skipped(skipped: Vec<Diagnostic>, diagnostics: &mut Vec<Diagnostic>) {
+fn record_skipped(
+    skipped: Vec<Diagnostic>,
+    seen: &mut std::collections::HashSet<String>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
     for diagnostic in skipped {
-        if !diagnostics.iter().any(|seen| seen.message == diagnostic.message) {
+        if seen.insert(diagnostic.message.clone()) {
             diagnostics.push(diagnostic);
         }
     }
 }
 
 /// Keeps the chosen tag and records each skipped-tag warning once, however many packages scan the same tags.
-fn take_chosen(selection: LastTagSelection, diagnostics: &mut Vec<Diagnostic>) -> Option<LastTag> {
-    record_skipped(selection.skipped, diagnostics);
+fn take_chosen(
+    selection: LastTagSelection,
+    seen: &mut std::collections::HashSet<String>,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Option<LastTag> {
+    record_skipped(selection.skipped, seen, diagnostics);
     selection.chosen
 }
 
@@ -148,6 +156,7 @@ impl TagIndex {
         let mut templates = BTreeMap::new();
         let mut foreign: BTreeMap<PackageId, std::collections::BTreeSet<String>> = BTreeMap::new();
         let mut diagnostics = Vec::new();
+        let mut seen_skipped = std::collections::HashSet::new();
 
         // Fetch the raw tag list exactly once for the whole build, not once
         // per package -- see `fetch_all_tags` for why.
@@ -198,7 +207,7 @@ impl TagIndex {
                     None => rank_tags(&tmpl, grammar, all_tags.candidates(&tmpl).iter().copied())
                         .map_err(GraphError::from)?,
                 };
-                record_skipped(tags.skipped, &mut diagnostics);
+                record_skipped(tags.skipped, &mut seen_skipped, &mut diagnostics);
                 let mut chosen = None;
                 // Tags are read by commit, so the tags of one commit share its reads.
                 for tag in tags.ordered {
@@ -219,7 +228,7 @@ impl TagIndex {
                 }
                 chosen
             } else {
-                take_chosen(all_tags.select(&tmpl, grammar)?, &mut diagnostics)
+                take_chosen(all_tags.select(&tmpl, grammar)?, &mut seen_skipped, &mut diagnostics)
             };
             if chosen.is_none() {
                 let native_names: Vec<_> = identity.native_names(&pkg.id).collect();
@@ -227,7 +236,7 @@ impl TagIndex {
                     .map(|package_config| package_config.previous_tag_templates.as_slice())
                 {
                     for template in previous {
-                        chosen = take_chosen(all_tags.select(template, grammar)?, &mut diagnostics);
+                        chosen = take_chosen(all_tags.select(template, grammar)?, &mut seen_skipped, &mut diagnostics);
                         if chosen.is_some() {
                             break;
                         }
@@ -256,6 +265,7 @@ impl TagIndex {
                 }
                 chosen = take_chosen(
                     select_last_tag(&unqualified, grammar, owned).map_err(GraphError::from)?,
+                    &mut seen_skipped,
                     &mut diagnostics,
                 );
             }
@@ -265,7 +275,11 @@ impl TagIndex {
                     && let Ok(qualified_id) = pkg.id.with_ecosystem(manifest.ecosystem())
                 {
                     let qualified = TagTemplate::default_for(&qualified_id);
-                    let qualified_last = take_chosen(all_tags.select(&qualified, grammar)?, &mut diagnostics);
+                    let qualified_last = take_chosen(
+                        all_tags.select(&qualified, grammar)?,
+                        &mut seen_skipped,
+                        &mut diagnostics,
+                    );
                     chosen = newest(chosen, qualified_last);
                 }
             }

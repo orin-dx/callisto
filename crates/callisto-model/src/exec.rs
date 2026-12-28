@@ -10,6 +10,9 @@ pub const REQUIRED_GIT: &str = ">=2.20";
 /// The deadline for purely local git reads (`rev-parse`, `for-each-ref`, `remote get-url`, `diff --cached`).
 pub const LOCAL_GIT_TIMEOUT: Duration = Duration::from_secs(60);
 
+/// Marker appended to captured stdout or stderr when output exceeds [`crate::runner::MAX_CAPTURED_OUTPUT_BYTES`].
+pub const TRUNCATION_MARKER: &str = "\n...[output truncated]\n";
+
 /// Trait for executing subprocess commands.
 pub trait CommandRunner: Send + Sync {
     fn run(&self, program: &str, args: &[&str], cwd: &Path) -> Result<CommandOutput, CommandError>;
@@ -132,6 +135,13 @@ pub struct CommandOutput {
 impl CommandOutput {
     pub fn success(&self) -> bool {
         self.exit_code == Some(0)
+    }
+
+    /// Whether captured stdout hit the capture cap and must not be parsed as complete output.
+    pub fn stdout_truncated(&self) -> bool {
+        // The marker follows a full cap of captured bytes, so shorter output that merely ends with it is complete.
+        self.stdout.len() >= crate::runner::MAX_CAPTURED_OUTPUT_BYTES + TRUNCATION_MARKER.len()
+            && self.stdout.ends_with(TRUNCATION_MARKER)
     }
 
     pub fn stdout_trimmed(&self) -> &str {

@@ -63,6 +63,7 @@ const TOKEN_PREFIXES: &[(&str, usize)] = &[
     ("ghr_", 20),
     ("github_pat_", 20),
     ("pypi-", 20),
+    ("cio", 28),
 ];
 
 fn is_token_char(c: char) -> bool {
@@ -115,8 +116,17 @@ fn mask_after(
         let (before, from_prefix) = rest.split_at(position);
         let after_prefix = &from_prefix[prefix.len()..];
         let boundary_ok = !word_boundary || before.chars().next_back().is_none_or(|c| !is_token_char(c));
-        let measured = value_len(after_prefix);
-        let value = &after_prefix[..measured];
+        let (quote, unquoted) = if !word_boundary {
+            match after_prefix.as_bytes().first() {
+                Some(&b'"') => ("\"", &after_prefix[1..]),
+                Some(&b'\'') => ("'", &after_prefix[1..]),
+                _ => ("", after_prefix),
+            }
+        } else {
+            ("", after_prefix)
+        };
+        let measured = value_len(unquoted);
+        let value = &unquoted[..measured];
         let long_enough = value.chars().count() >= min_len && !value.starts_with("${");
         result.push_str(before);
         if boundary_ok && long_enough {
@@ -124,9 +134,10 @@ fn mask_after(
                 result.push_str("[REDACTED]");
             } else {
                 result.push_str(prefix);
+                result.push_str(quote);
                 result.push_str("[REDACTED]");
             }
-            rest = &after_prefix[measured..];
+            rest = &unquoted[measured..];
         } else {
             result.push_str(prefix);
             rest = after_prefix;
@@ -136,52 +147,90 @@ fn mask_after(
     result
 }
 
-/// Masks the credential after `Bearer ` (any case) when it is long enough to be one, so prose such as
-/// `Bearer authentication failed` is kept.
-fn mask_bearer(text: &str) -> String {
-    let lower = text.to_ascii_lowercase();
-    let mut result = String::with_capacity(text.len());
-    let mut cursor = 0;
-    while let Some(found) = lower[cursor..].find("bearer ") {
-        let start = cursor + found;
-        let value_start = start + "bearer ".len();
-        let value_len = text[value_start..]
-            .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>'))
-            .unwrap_or(text.len() - value_start);
-        result.push_str(&text[cursor..value_start]);
-        if value_len >= 16 {
-            result.push_str("[REDACTED]");
-            cursor = value_start + value_len;
-        } else {
-            cursor = value_start;
-        }
+/// Whether `value` after `Basic ` looks like a base64 credential rather than prose.
+fn looks_like_basic_credential(value: &str) -> bool {
+    if value.len() >= 16 {
+        return true;
     }
-    result.push_str(&text[cursor..]);
-    result
+    value.len() >= 8
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='))
+        && value[1..]
+            .bytes()
+            .any(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || matches!(b, b'+' | b'/' | b'='))
 }
 
-/// Filters an env-var snapshot down to registry-credential values this
-/// codebase's publish flow reads: the names in [`SECRET_CREDENTIAL_ENV`], plus any
-/// `CARGO_REGISTRIES_<NAME>_TOKEN` (operator-configured, unbounded name,
-/// matched ASCII case-insensitively). `GITHUB_TOKEN`/`GH_TOKEN` cover GitHub Actions'
-/// ambient credential -- `redact_url_userinfo` already catches its most
-/// realistic leak shape (an authenticated remote URL) independently, but
-/// matching the env var names directly is cheap insurance against other
-/// leak shapes.
-///
-/// Takes the snapshot as a parameter (callers pass `std::env::vars()`)
-/// rather than reading the environment directly -- deterministic, no
-/// process-env mutation in tests.
-pub fn known_credential_env_values(vars: impl Iterator<Item = (String, String)>) -> Vec<String> {
-    vars.filter(|(key, value)| {
-        !value.is_empty()
-            && (SECRET_CREDENTIAL_ENV.contains(&key.as_str())
-                || CredentialPolicy::is_named_cargo_registry_token(OsStr::new(key))
-                || (value.len() >= MIN_SECRET_VALUE_LEN && SECRET_NAME_SUFFIXES.iter().any(|s| key.ends_with(s))))
-    })
-    .map(|(_, value)| value)
-    .collect()
+/// Masks the credential after `Bearer ` or `Basic ` (any ASCII case), skipping an optional opening quote, when the
+/// value looks like a credential rather than prose such as `Bearer authentication failed`.
+fn mask_bearer(text: &str) -> String {
+    let mut current = text.to_string();
+    for (scheme, is_credential) in [
+        ("bearer ", (|value: &str| value.len() >= 16) as fn(&str) -> bool),
+        ("basic ", looks_like_basic_credential as fn(&str) -> bool),
+    ] {
+        let lower = current.to_ascii_lowercase();
+        let mut result = String::with_capacity(current.len());
+        let mut cursor = 0;
+        while let Some(found) = lower[cursor..].find(scheme) {
+            let start = cursor + found;
+            let boundary_ok = current[..start].chars().next_back().is_none_or(|c| !is_token_char(c));
+            let after_scheme = start + scheme.len();
+            let quote_len = usize::from(matches!(current.as_bytes().get(after_scheme), Some(&b'"' | &b'\'')));
+            let value_start = after_scheme + quote_len;
+            let value_len = current[value_start..]
+                .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>'))
+                .unwrap_or(current.len() - value_start);
+            let value = &current[value_start..value_start + value_len];
+            if boundary_ok && is_credential(value) {
+                result.push_str(&current[cursor..value_start]);
+                result.push_str("[REDACTED]");
+                cursor = value_start + value_len;
+            } else {
+                result.push_str(&current[cursor..after_scheme]);
+                cursor = after_scheme;
+            }
+        }
+        result.push_str(&current[cursor..]);
+        current = result;
+    }
+    current
 }
+
+pub fn known_credential_env_values(vars: impl Iterator<Item = (String, String)>) -> Vec<String> {
+    let mut secrets = Vec::new();
+    for (key, value) in vars {
+        if value.is_empty() {
+            continue;
+        }
+        let is_secret = SECRET_CREDENTIAL_ENV.contains(&key.as_str())
+            || CredentialPolicy::is_named_cargo_registry_token(OsStr::new(&key))
+            || CredentialPolicy::is_npm_config_secret(OsStr::new(&key))
+            || (value.len() >= MIN_SECRET_VALUE_LEN && SECRET_NAME_SUFFIXES.iter().any(|s| key.ends_with(s)));
+        if !is_secret {
+            continue;
+        }
+        if value.contains(['\n', '\r']) {
+            for line in value.split(['\n', '\r']) {
+                let trimmed = line.trim();
+                let non_ws = trimmed.chars().filter(|c| !c.is_whitespace()).count();
+                if non_ws >= MIN_SECRET_VALUE_LEN && trimmed != value {
+                    secrets.push(trimmed.to_owned());
+                }
+            }
+        }
+        secrets.push(value);
+    }
+    secrets
+}
+
+/// npm `npm_config_*` environment variables carrying secret values (matched ASCII case-insensitively).
+const NPM_CONFIG_SECRET_ENV: &[&str] = &[
+    "npm_config_token",
+    "npm_config__auth",
+    "npm_config__authtoken",
+    "npm_config__password",
+];
 
 /// Any variable named like a secret has its value redacted too, unless the value is so short that masking it would
 /// mangle ordinary text.
@@ -310,12 +359,28 @@ impl CredentialPolicy {
         }
     }
 
+    /// Whether `name` is an npm `npm_config_*` secret environment variable (ASCII case-insensitive).
+    pub fn is_npm_config_secret(name: &OsStr) -> bool {
+        name.to_str().is_some_and(|s| {
+            NPM_CONFIG_SECRET_ENV
+                .iter()
+                .any(|candidate| s.eq_ignore_ascii_case(candidate))
+        })
+    }
+
+    /// Whether `name` is an npm `npm_config_*` auth or userconfig environment variable (ASCII case-insensitive).
+    pub fn is_npm_config_credential(name: &OsStr) -> bool {
+        Self::is_npm_config_secret(name)
+            || name
+                .to_str()
+                .is_some_and(|s| s.eq_ignore_ascii_case("npm_config_userconfig"))
+    }
+
     /// Applies Callisto's child-process credential policy (and [`crate::vcs::GIT_ENVIRONMENT`] for `git`) to `command`.
     ///
-    /// For Cargo children, inherited named Cargo registry tokens are stripped when `remove` includes
-    /// `CARGO_REGISTRY_TOKEN` *before* applying `set`, so a publisher can pass only the single target registry's token
-    /// while a credential-free build (`set` empty) receives none. For non-Cargo children, named Cargo registry tokens
-    /// are stripped after `set`, so they never reach non-Cargo tools even if present in `set`.
+    /// For Cargo and npm-family children, inherited dynamic or case-insensitive credentials are stripped when `remove`
+    /// withholds that ecosystem's credentials *before* applying `set`, so a publisher receives only explicit overrides
+    /// while a credential-free build receives none. Non-owning tools never receive them, even if present in `set`.
     pub fn apply_to_command(command: &mut Command, program: &str, remove: &[&str], set: &[(&str, &str)]) {
         let tool = Self::tool_name(program);
         if tool == "git" {
@@ -330,25 +395,33 @@ impl CredentialPolicy {
         let cargo_credentials_withheld = remove
             .iter()
             .any(|name| name.eq_ignore_ascii_case("CARGO_REGISTRY_TOKEN"));
-        if tool == "cargo" {
-            if cargo_credentials_withheld {
-                for (name, _) in std::env::vars_os() {
-                    if Self::is_named_cargo_registry_token(&name) {
-                        command.env_remove(name);
-                    }
+        let is_npm_tool = matches!(tool, "npm" | "pnpm" | "yarn" | "bun");
+        let npm_credentials_withheld = remove
+            .iter()
+            .any(|name| name.eq_ignore_ascii_case("NPM_TOKEN") || Self::is_npm_config_credential(OsStr::new(name)));
+
+        if (tool == "cargo" && cargo_credentials_withheld) || (is_npm_tool && npm_credentials_withheld) {
+            for (name, _) in std::env::vars_os() {
+                if (tool == "cargo" && cargo_credentials_withheld && Self::is_named_cargo_registry_token(&name))
+                    || (is_npm_tool && npm_credentials_withheld && Self::is_npm_config_credential(&name))
+                {
+                    command.env_remove(name);
                 }
             }
-            command.envs(set.iter().copied());
-        } else {
-            command.envs(set.iter().copied());
-            let names: Vec<OsString> = std::env::vars_os()
-                .map(|(name, _)| name)
-                .chain(command.get_envs().map(|(name, _)| name.to_owned()))
-                .filter(|name| Self::is_named_cargo_registry_token(name))
-                .collect();
-            for name in names {
-                command.env_remove(name);
-            }
+        }
+
+        command.envs(set.iter().copied());
+
+        let strip_after: Vec<OsString> = std::env::vars_os()
+            .map(|(name, _)| name)
+            .chain(command.get_envs().map(|(name, _)| name.to_owned()))
+            .filter(|name| {
+                (tool != "cargo" && Self::is_named_cargo_registry_token(name))
+                    || (!is_npm_tool && Self::is_npm_config_credential(name))
+            })
+            .collect();
+        for name in strip_after {
+            command.env_remove(name);
         }
     }
 

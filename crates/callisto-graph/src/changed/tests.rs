@@ -828,6 +828,45 @@ fn a_covered_package_in_another_group_does_not_cover() {
     assert_eq!(out, [id("b")]);
 }
 
+#[test]
+fn changed_since_ref_attributes_each_file_to_its_closest_package_and_direct_changesets() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    init_repo(root);
+    for directory in [".", "pkg-a", "pkg-a/inner", "pkg-ab"] {
+        let prefix = if directory == "." {
+            String::new()
+        } else {
+            format!("{directory}/")
+        };
+        write(root, &format!("{prefix}Cargo.toml"), "[package]\n");
+    }
+    commit(root, "README.md", "init\n", "chore: init");
+    run_git(root, &["branch", "base-ref"]);
+
+    commit(root, "pkg-a/inner/src/lib.rs", "inner\n", "feat: inner");
+    commit(root, "top.rs", "root\n", "feat: root");
+    write(root, ".changeset/note.md", "---\n---\n\nNote\n");
+    write(root, ".changeset/sub/ignored.md", "nested\n");
+
+    let pkgs = [
+        make_pkg("."),
+        make_pkg("pkg-a"),
+        make_pkg("pkg-a/inner"),
+        make_pkg("pkg-ab"),
+    ];
+    let refs: Vec<&Package> = pkgs.iter().collect();
+    let git = GitAccess::new(root, &GitRunner);
+    let result = changed_since_ref(&refs, &git, "base-ref", Path::new(".changeset")).unwrap();
+
+    assert_eq!(
+        result.packages,
+        [id("root"), id("pkg-a/inner")].into_iter().collect(),
+        "nested file belongs only to pkg-a/inner, not pkg-a"
+    );
+    assert_eq!(result.changesets, ["note".to_string()].into_iter().collect());
+}
+
 mod props {
     use proptest::prelude::*;
 

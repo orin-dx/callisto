@@ -1257,7 +1257,7 @@ fn paths_differing_between_batch_and_commits_since_many_match_individual_queries
     let many = git
         .commits_since_many(&[Some(&older), Some(&parent), Some(&head), Some(&older), None], &[])
         .unwrap();
-    for (since, batched) in [
+    for (since, indices) in [
         Some(older.as_str()),
         Some(parent.as_str()),
         Some(head.as_str()),
@@ -1265,8 +1265,9 @@ fn paths_differing_between_batch_and_commits_since_many_match_individual_queries
         None,
     ]
     .into_iter()
-    .zip(many)
+    .zip(many.per_ref)
     {
+        let batched: Vec<_> = indices.into_iter().map(|i| many.commits[i].clone()).collect();
         let single = git.commits_since(since, &[]).unwrap();
         assert_eq!(batched, single, "since={since:?}");
     }
@@ -1281,5 +1282,50 @@ fn paths_differing_between_batch_and_commits_since_many_match_individual_queries
     )
     .unwrap();
     let peeled = git.commits_since_many(&[Some(&tag_sha)], &[]).unwrap();
-    assert_eq!(peeled[0], git.commits_since(Some(parent.as_str()), &[]).unwrap());
+    let peeled_commits: Vec<_> = peeled.per_ref[0].iter().map(|&i| peeled.commits[i].clone()).collect();
+    assert_eq!(peeled_commits, git.commits_since(Some(parent.as_str()), &[]).unwrap());
+}
+
+#[test]
+fn git_access_rejects_leading_dash_revisions_without_running_git() {
+    struct PanicRunner;
+    impl CommandRunner for PanicRunner {
+        fn run(&self, program: &str, args: &[&str], _cwd: &Path) -> Result<CommandOutput, CommandError> {
+            panic!("runner must not be called for flag-like revision: {program} {args:?}");
+        }
+        fn run_with_stdin(
+            &self,
+            program: &str,
+            args: &[&str],
+            _cwd: &Path,
+            _stdin: &[u8],
+        ) -> Result<CommandOutput, CommandError> {
+            panic!("runner must not be called for flag-like revision: {program} {args:?}");
+        }
+    }
+
+    let git = GitAccess::new(Path::new("."), &PanicRunner);
+    let flag = "--output=/tmp/pwn";
+    assert!(matches!(git.commit_time(flag), Err(VcsError::Git(_))));
+    assert!(matches!(
+        git.show_at(flag, Path::new("Cargo.toml")),
+        Err(VcsError::Git(_))
+    ));
+    assert!(matches!(
+        git.path_exists_at(flag, Path::new("Cargo.toml")),
+        Err(VcsError::Git(_))
+    ));
+    assert!(matches!(
+        git.files_containing_at(flag, &["x"], &[]),
+        Err(VcsError::Git(_))
+    ));
+    assert!(matches!(git.export_tree(flag, Path::new(".")), Err(VcsError::Git(_))));
+    assert!(matches!(git.merge_base(flag, "HEAD"), Err(VcsError::Git(_))));
+    assert!(matches!(git.merge_base("HEAD", "-n"), Err(VcsError::Git(_))));
+    assert!(matches!(git.commits_since(Some(flag), &[]), Err(VcsError::Git(_))));
+    assert!(matches!(git.paths_differing_from(flag, &[]), Err(VcsError::Git(_))));
+    assert!(matches!(
+        git.staged_paths_differing_from("-R", &[]),
+        Err(VcsError::Git(_))
+    ));
 }

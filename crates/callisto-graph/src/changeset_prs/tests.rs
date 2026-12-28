@@ -105,7 +105,34 @@ fn a_reused_changeset_name_keeps_the_newest_pull_request() {
         entry("Merge pull request #90 from o/new", &[".changeset/keen-cheetahs.md"]),
         entry("Merge pull request #12 from o/old", &[".changeset/keen-cheetahs.md"]),
     ];
-    assert_eq!(changeset_prs(&log).get("keen-cheetahs"), Some(&90));
+    assert_eq!(
+        changeset_prs(&log, Path::new(".changeset")).get("keen-cheetahs"),
+        Some(&90)
+    );
+}
+
+#[test]
+fn only_direct_markdown_children_of_changesets_dir_are_attributed() {
+    let log = [
+        entry(
+            "Merge pull request #50 from o/nested",
+            &[".changeset/sub/fix.md", ".changeset/README.md"],
+        ),
+        entry(
+            "Merge pull request #42 from o/feat",
+            &[
+                ".changeset/fix.md",
+                ".changeset/README.md",
+                ".changeset/config.json",
+                ".changeset/sub/nested.md",
+                ".changeset/pre/archived.md",
+                "other/outside.md",
+            ],
+        ),
+    ];
+    let found = changeset_prs(&log, Path::new(".changeset"));
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found.get("fix"), Some(&42));
 }
 
 #[test]
@@ -118,7 +145,7 @@ fn each_changeset_maps_to_the_pull_request_that_added_it() {
         entry("Merge pull request #480 from o/a", &[".changeset/c.md"]),
         entry("Merge branch 'main' into x", &[".changeset/d.md"]),
     ];
-    let found = changeset_prs(&log);
+    let found = changeset_prs(&log, Path::new(".changeset"));
     assert_eq!(found.get("a"), Some(&481));
     assert_eq!(found.get("b"), Some(&481));
     assert_eq!(found.get("c"), Some(&480));

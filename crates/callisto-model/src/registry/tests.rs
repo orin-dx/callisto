@@ -348,3 +348,83 @@ fn every_release_credential_reaches_only_the_tools_that_use_it() {
         }
     }
 }
+
+#[test]
+fn redacts_quoted_npmrc_and_bearer_and_basic_and_crates_io_tokens() {
+    assert_eq!(
+        redact_known_secrets("//registry.npmjs.org/:_authToken=\"secret123\" failed", &[]),
+        "//registry.npmjs.org/:_authToken=\"[REDACTED]\" failed"
+    );
+    assert_eq!(
+        redact_known_secrets("_auth='my-base64-auth' _password=\"pw123\"", &[]),
+        "_auth='[REDACTED]' _password=\"[REDACTED]\""
+    );
+    assert_eq!(
+        redact_known_secrets("_authToken=\"${NPM_TOKEN}\" _authToken=\"\"", &[]),
+        "_authToken=\"${NPM_TOKEN}\" _authToken=\"\""
+    );
+    assert_eq!(
+        redact_known_secrets("Authorization: Bearer \"abcdefghij0123456789xyz\"", &[]),
+        "Authorization: Bearer \"[REDACTED]\""
+    );
+    assert_eq!(
+        redact_known_secrets("Authorization: bearer 'abcdefghij0123456789xyz'", &[]),
+        "Authorization: bearer '[REDACTED]'"
+    );
+    assert_eq!(
+        redact_known_secrets("Authorization: Basic dXNlcjpwYXNz", &[]),
+        "Authorization: Basic [REDACTED]"
+    );
+    assert_eq!(
+        redact_known_secrets("Authorization: basic \"YWRtaW46c2VjcmV0MTIz\"", &[]),
+        "Authorization: basic \"[REDACTED]\""
+    );
+    for prose in [
+        "Basic authentication failed",
+        "Basic Configuration error",
+        "Bearer authentication failed",
+    ] {
+        assert_eq!(redact_known_secrets(prose, &[]), prose);
+    }
+    let cio = "cioabcdefghijklmnopqrstuvwxyz012345";
+    assert_eq!(
+        redact_known_secrets(&format!("token {cio} rejected"), &[]),
+        "token [REDACTED] rejected"
+    );
+    assert_eq!(redact_known_secrets("cio_short_word", &[]), "cio_short_word");
+}
+
+#[test]
+fn known_credential_env_values_covers_case_insensitive_npm_config_and_multiline_secrets() {
+    let pem = "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcw\nabc\n-----END PRIVATE KEY-----";
+    let snapshot = vec![
+        ("npm_config_token".to_string(), "tok-a".to_string()),
+        ("NPM_CONFIG__AUTH".to_string(), "auth-b".to_string()),
+        ("npm_config__authToken".to_string(), "at-c".to_string()),
+        ("Npm_Config__Password".to_string(), "pw-d".to_string()),
+        ("npm_config_userconfig".to_string(), "/tmp/npmrc".to_string()),
+        ("SIGNING_SECRET".to_string(), pem.to_string()),
+    ];
+    let secrets = known_credential_env_values(snapshot.into_iter());
+    for expected in [
+        "tok-a",
+        "auth-b",
+        "at-c",
+        "pw-d",
+        pem,
+        "-----BEGIN PRIVATE KEY-----",
+        "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcw",
+        "-----END PRIVATE KEY-----",
+    ] {
+        assert!(
+            secrets.contains(&expected.to_string()),
+            "missing {expected}: {secrets:?}"
+        );
+    }
+    assert!(!secrets.contains(&"/tmp/npmrc".to_string()));
+    assert!(!secrets.contains(&"abc".to_string()));
+    assert_eq!(
+        redact_known_secrets("leaked line: MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcw", &secrets),
+        "leaked line: [REDACTED]"
+    );
+}

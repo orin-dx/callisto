@@ -15,6 +15,20 @@ fn a_failed_command_has_no_stdout_to_read() {
 }
 
 #[test]
+fn a_truncated_command_has_no_stdout_to_read() {
+    let truncated = CommandOutput {
+        exit_code: Some(0),
+        stdout: format!(
+            "{}{}",
+            "x".repeat(crate::runner::MAX_CAPTURED_OUTPUT_BYTES),
+            crate::TRUNCATION_MARKER
+        ),
+        stderr: String::new(),
+    };
+    assert_eq!(GitStdout::of(truncated.clone()).unwrap_err(), truncated);
+}
+
+#[test]
 fn a_path_keeps_its_own_whitespace() {
     assert_eq!(stdout(" sub dir /\n").path(), PathBuf::from(" sub dir /"));
     assert_eq!(stdout("abc\n\n").line(), "abc\n");
