@@ -607,10 +607,14 @@ fn refresh_lockfiles_calls_the_right_npm_family_command_per_lockfile() {
             "npm",
             &["install", "--package-lock-only", "--ignore-scripts"],
         ),
-        ("pnpm-lock.yaml", "pnpm", &["install", "--lockfile-only"]),
+        (
+            "pnpm-lock.yaml",
+            "pnpm",
+            &["install", "--lockfile-only", "--ignore-scripts"],
+        ),
         ("yarn.lock", "yarn", &["install", "--mode", "update-lockfile"]),
-        ("bun.lock", "bun", &["install", "--lockfile-only"]),
-        ("bun.lockb", "bun", &["install", "--lockfile-only"]),
+        ("bun.lock", "bun", &["install", "--lockfile-only", "--ignore-scripts"]),
+        ("bun.lockb", "bun", &["install", "--lockfile-only", "--ignore-scripts"]),
     ];
 
     for (lockfile, program, args) in cases {
@@ -889,7 +893,7 @@ fn refresh_lockfiles_failure_stops_apply_with_coded_error_naming_command_and_loc
         "error must name the lockfile: {rendered}"
     );
     assert!(
-        rendered.contains("pnpm install --lockfile-only"),
+        rendered.contains("pnpm install --lockfile-only --ignore-scripts"),
         "error must name the command: {rendered}"
     );
     assert!(
@@ -1767,7 +1771,7 @@ fn classify_manifest_writes_partitions_by_path_with_correct_groups() {
 
     let classification = classify_manifest_writes(&plan);
 
-    assert!(classification.excluded.is_empty());
+    assert!(classification.resolver_batched.is_empty());
     assert_eq!(classification.batched.len(), 3);
 
     let g = classification.batched.get(&bump_only).unwrap();
@@ -1784,7 +1788,7 @@ fn classify_manifest_writes_partitions_by_path_with_correct_groups() {
 }
 
 #[test]
-fn classify_manifest_writes_excludes_cargo_workspace_package_mixed_path() {
+fn classify_manifest_writes_folds_hybrid_cargo_root_workspace_rewrites_into_manifest_group() {
     let p = PathBuf::from("Cargo.toml");
     let plan = VersionPlan {
         bumps: vec![PlannedBump {
@@ -1794,33 +1798,55 @@ fn classify_manifest_writes_excludes_cargo_workspace_package_mixed_path() {
             severity: Severity::Minor,
             governed_by: None,
             trigger: None,
-            writes: vec![VersionWriteTarget::CargoWorkspacePackage {
-                root_manifest: p.clone(),
-            }],
+            writes: vec![VersionWriteTarget::Manifest(p.clone())],
         }],
-        rewrites: vec![crate::cascade::SpecRewrite {
-            key: crate::cascade::RewriteKey {
-                locator: Default::default(),
-                target: DepWriteTarget::Manifest(p.clone()),
-                name: "helper".to_string(),
-                kind: Some(callisto_model::DepKind::Runtime),
+        rewrites: vec![
+            crate::cascade::SpecRewrite {
+                key: crate::cascade::RewriteKey {
+                    locator: Default::default(),
+                    target: DepWriteTarget::Manifest(p.clone()),
+                    name: "helper".to_string(),
+                    kind: Some(callisto_model::DepKind::Runtime),
+                },
+                dependency: PackageId::parse("cargo:helper").unwrap(),
+                from: callisto_model::DepSpec::Range(
+                    callisto_model::VersionReq::parse("^1.0.0", callisto_model::Ecosystem::Cargo).unwrap(),
+                    "^1.0.0".to_string(),
+                ),
+                to: callisto_model::DepSpec::Range(
+                    callisto_model::VersionReq::parse("^1.1.0", callisto_model::Ecosystem::Cargo).unwrap(),
+                    "^1.1.0".to_string(),
+                ),
             },
-            dependency: PackageId::parse("cargo:helper").unwrap(),
-            from: callisto_model::DepSpec::Range(
-                callisto_model::VersionReq::parse("^1.0.0", callisto_model::Ecosystem::Cargo).unwrap(),
-                "^1.0.0".to_string(),
-            ),
-            to: callisto_model::DepSpec::Range(
-                callisto_model::VersionReq::parse("^1.1.0", callisto_model::Ecosystem::Cargo).unwrap(),
-                "^1.1.0".to_string(),
-            ),
-        }],
+            crate::cascade::SpecRewrite {
+                key: crate::cascade::RewriteKey {
+                    locator: Default::default(),
+                    target: DepWriteTarget::CargoWorkspaceDependency {
+                        root_manifest: p.clone(),
+                    },
+                    name: "shared".to_string(),
+                    kind: None,
+                },
+                dependency: PackageId::parse("cargo:shared").unwrap(),
+                from: callisto_model::DepSpec::Range(
+                    callisto_model::VersionReq::parse("^1.0.0", callisto_model::Ecosystem::Cargo).unwrap(),
+                    "^1.0.0".to_string(),
+                ),
+                to: callisto_model::DepSpec::Range(
+                    callisto_model::VersionReq::parse("^1.1.0", callisto_model::Ecosystem::Cargo).unwrap(),
+                    "^1.1.0".to_string(),
+                ),
+            },
+        ],
         ..Default::default()
     };
 
     let classification = classify_manifest_writes(&plan);
-    assert!(classification.excluded.contains(&p));
-    assert!(!classification.batched.contains_key(&p));
+    assert!(classification.resolver_batched.is_empty());
+    let group = classification.batched.get(&p).expect("hybrid root must be in batched");
+    assert_eq!(group.bump.as_ref().unwrap().1, cargo_version("1.1.0"));
+    assert_eq!(group.rewrite_indices, vec![0]);
+    assert_eq!(group.workspace_rewrite_indices, vec![1]);
 }
 
 /// A batched group's bump succeeds, but the second of two
@@ -2534,38 +2560,24 @@ fn step_name(step: &WriteStep<'_>) -> String {
     match step {
         WriteStep::Manifest { path, .. } => format!("manifest {}", path.display()),
         WriteStep::WorkspaceRoot { root_manifest, .. } => format!("workspace-root {}", root_manifest.display()),
-        WriteStep::MixedManifestVersion { path, .. } => format!("mixed-manifest-version {}", path.display()),
-        WriteStep::MixedWorkspaceVersion { root_manifest, .. } => {
-            format!("mixed-workspace-version {}", root_manifest.display())
-        }
-        WriteStep::MixedManifestRewrite { path, rewrite } => {
-            format!("mixed-manifest-rewrite {} {}", path.display(), rewrite.key.name)
-        }
-        WriteStep::MixedWorkspaceRewrite { root_manifest, rewrite } => {
-            format!(
-                "mixed-workspace-rewrite {} {}",
-                root_manifest.display(),
-                rewrite.key.name
-            )
-        }
         WriteStep::PlatformVersion(write) => format!("platform {}", write.manifest.display()),
         WriteStep::OptionalDependencies(update) => format!("optional {}", update.manifest.display()),
     }
 }
 
-/// A root manifest that is both a package and a Cargo workspace root receives writes through
-/// both routes; every step reloads from disk so neither route overwrites the other's edit.
+/// A hybrid Cargo workspace root (`[package]` + `[workspace.dependencies]`) applies every edit through one `CargoToml`
+/// handle while a virtual workspace root (`[workspace]` only) uses `WorkspaceCargoResolver`.
 #[test]
-fn a_manifest_written_through_both_routes_keeps_every_edit_and_the_step_order() {
+fn hybrid_and_virtual_cargo_roots_keep_every_edit_in_one_step_each() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    let mixed = "[workspace]\nmembers = [\"lib\"]\n\n[workspace.package]\nversion = \"1.0.0\"\n\n[workspace.dependencies]\nhelper = \"1.0.0\"\n\n[package]\nname = \"app\"\nversion = \"1.0.0\"\nedition = \"2021\"\n\n[dependencies]\nother = \"1.0.0\"\n";
-    let workspace_only = "[workspace]\nmembers = []\n\n[workspace.package]\nversion = \"2.0.0\"\n\n[workspace.dependencies]\nshared = \"2.0.0\"\n";
+    let hybrid = "[workspace]\nmembers = [\"lib\"]\n\n[workspace.dependencies]\nhelper = \"1.0.0\"\n\n[package]\nname = \"app\"\nversion = \"1.0.0\"\nedition = \"2021\"\n\n[dependencies]\nother = \"1.0.0\"\n";
+    let virtual_root = "[workspace]\nmembers = []\n\n[workspace.dependencies]\nshared = \"2.0.0\"\n";
     let plain = "[package]\nname = \"plain\"\nversion = \"3.0.0\"\nedition = \"2021\"\n";
     std::fs::create_dir_all(root.join("ws2")).unwrap();
     std::fs::create_dir_all(root.join("plain")).unwrap();
-    std::fs::write(root.join("Cargo.toml"), mixed).unwrap();
-    std::fs::write(root.join("ws2/Cargo.toml"), workspace_only).unwrap();
+    std::fs::write(root.join("Cargo.toml"), hybrid).unwrap();
+    std::fs::write(root.join("ws2/Cargo.toml"), virtual_root).unwrap();
     std::fs::write(root.join("plain/Cargo.toml"), plain).unwrap();
 
     let top = PathBuf::from("Cargo.toml");
@@ -2577,22 +2589,6 @@ fn a_manifest_written_through_both_routes_keeps_every_edit_and_the_step_order() 
                 "1.0.0",
                 "1.1.0",
                 vec![VersionWriteTarget::Manifest(top.clone())],
-            ),
-            planned_bump(
-                "cargo:lib",
-                "1.0.0",
-                "1.1.0",
-                vec![VersionWriteTarget::CargoWorkspacePackage {
-                    root_manifest: top.clone(),
-                }],
-            ),
-            planned_bump(
-                "cargo:ws2lib",
-                "2.0.0",
-                "2.1.0",
-                vec![VersionWriteTarget::CargoWorkspacePackage {
-                    root_manifest: ws2.clone(),
-                }],
             ),
             planned_bump(
                 "cargo:plain",
@@ -2628,13 +2624,20 @@ fn a_manifest_written_through_both_routes_keeps_every_edit_and_the_step_order() 
     assert_eq!(
         steps,
         [
+            "manifest Cargo.toml",
             "manifest plain/Cargo.toml",
             "workspace-root ws2/Cargo.toml",
-            "mixed-manifest-version Cargo.toml",
-            "mixed-workspace-version Cargo.toml",
-            "mixed-manifest-rewrite Cargo.toml other",
-            "mixed-workspace-rewrite Cargo.toml helper",
         ]
+    );
+
+    let diffs = preview_version_plan(root, &plan).unwrap();
+    assert_eq!(diffs.len(), 3);
+    assert_eq!(
+        diffs.iter().find(|d| d.path == top).unwrap().proposed,
+        hybrid
+            .replace("version = \"1.0.0\"", "version = \"1.1.0\"")
+            .replace("helper = \"1.0.0\"", "helper = \"^1.1.0\"")
+            .replace("other = \"1.0.0\"", "other = \"^1.1.0\"")
     );
 
     let permit = ApplyPermit::force_for_tests();
@@ -2642,33 +2645,21 @@ fn a_manifest_written_through_both_routes_keeps_every_edit_and_the_step_order() 
 
     assert_eq!(
         std::fs::read_to_string(root.join("Cargo.toml")).unwrap(),
-        mixed
+        hybrid
             .replace("version = \"1.0.0\"", "version = \"1.1.0\"")
             .replace("helper = \"1.0.0\"", "helper = \"^1.1.0\"")
             .replace("other = \"1.0.0\"", "other = \"^1.1.0\"")
     );
     assert_eq!(
         std::fs::read_to_string(root.join("ws2/Cargo.toml")).unwrap(),
-        workspace_only
-            .replace("version = \"2.0.0\"", "version = \"2.1.0\"")
-            .replace("shared = \"2.0.0\"", "shared = \"^2.1.0\"")
+        virtual_root.replace("shared = \"2.0.0\"", "shared = \"^2.1.0\"")
     );
     assert_eq!(
         std::fs::read_to_string(root.join("plain/Cargo.toml")).unwrap(),
         plain.replace("3.0.0", "3.1.0")
     );
     let staged: Vec<String> = outcome.staged.iter().map(|path| path.display().to_string()).collect();
-    assert_eq!(
-        staged,
-        [
-            "plain/Cargo.toml",
-            "ws2/Cargo.toml",
-            "Cargo.toml",
-            "Cargo.toml",
-            "Cargo.toml",
-            "Cargo.toml"
-        ]
-    );
+    assert_eq!(staged, ["Cargo.toml", "plain/Cargo.toml", "ws2/Cargo.toml"]);
 }
 
 /// A path that cannot be looked up is neither staged as present nor reported as deleted.

@@ -43,11 +43,18 @@ mod historical_version_authority {
     }
 
     fn write_workspace_version(root: &Path, version: callisto_model::Version) {
-        let mut manifest =
-            callisto_manifests::WorkspaceCargoResolver::load_at(root, std::path::Path::new("Cargo.toml")).unwrap();
-        let permit = ApplyPermit::force_for_tests();
-        manifest.write_version(&version).unwrap();
-        manifest.persist(&permit).unwrap();
+        let text = fs::read_to_string(root.join("Cargo.toml")).unwrap();
+        let updated: String = text
+            .lines()
+            .map(|line| {
+                if line.starts_with("version = ") {
+                    format!("version = \"{}\"\n", version.render())
+                } else {
+                    format!("{line}\n")
+                }
+            })
+            .collect();
+        write(root, "Cargo.toml", &updated);
     }
 
     fn inherited_release_fixture(root_authority: bool) -> (tempfile::TempDir, String) {

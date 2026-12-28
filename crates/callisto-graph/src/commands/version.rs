@@ -589,27 +589,25 @@ pub fn check_partial_run<R: CommandRunner, D: DependencyResolver>(ws: &Workspace
     let in_pre_release_cycle = pre_mode == Some(callisto_model::format::PreMode::Pre);
 
     let changed = SourceChanges::since(ws, head)?;
-    if changed.changed.is_empty() {
+    if changed.changed.is_empty() || in_pre_release_cycle {
         return Ok(());
     }
+    let head_texts = RefCell::new(HashMap::new());
+    let index_texts = RefCell::new(HashMap::new());
+    prefetch_head_manifests(ws, head, &head_texts)?;
+    prefetch_index_manifests(ws, &changed, &index_texts)?;
+
     // The paths that can set each manifest's version are found once and used by both passes below.
     let mut sources: HashMap<std::path::PathBuf, Vec<String>> = HashMap::new();
-    let staged_manifests = if in_pre_release_cycle {
-        BTreeSet::new()
-    } else {
-        canonical_manifest_staged_paths(ws, head, &changed, &mut sources)?
-    };
-    let pending = !in_pre_release_cycle
-        && (head_has_pending_changeset(ws, head)?
-            || working_tree_has_pending_changeset(ws)?
-            || !staged_manifests.is_empty());
+    let staged_manifests =
+        canonical_manifest_staged_paths(ws, head, &changed, &head_texts, &index_texts, &mut sources)?;
+    let pending = head_has_pending_changeset(ws, head)?
+        || working_tree_has_pending_changeset(ws)?
+        || !staged_manifests.is_empty();
     if !pending {
         return Ok(());
     }
 
-    let head_texts = RefCell::new(HashMap::new());
-    let index_texts = RefCell::new(HashMap::new());
-    prefetch_head_manifests(ws, head, &head_texts)?;
     let mut head_reads = callisto_manifests::WorkspaceReads::default();
     let mut index_reads = callisto_manifests::WorkspaceReads::default();
     let base_versions = ws.base_versions()?;
@@ -622,11 +620,12 @@ pub fn check_partial_run<R: CommandRunner, D: DependencyResolver>(ws: &Workspace
             let Some(head_version) = manifest_version_at(ws, head, &path, &head_texts, &mut head_reads)? else {
                 continue;
             };
-            let index_path_changed = version_sources(ws, head, &changed, decl, &mut sources)?
-                .iter()
-                .any(|source| staged_manifests.contains(source));
+            let index_path_changed =
+                version_sources(ws, head, &changed, decl, &head_texts, &index_texts, &mut sources)?
+                    .iter()
+                    .any(|source| staged_manifests.contains(source));
             let index_version = if index_path_changed {
-                manifest_version_in_index(ws, head, &path, &index_texts, &mut index_reads)?
+                manifest_version_in_index(ws, head, &path, &head_texts, &index_texts, &mut index_reads)?
             } else {
                 None
             };
@@ -662,23 +661,39 @@ pub fn check_partial_run<R: CommandRunner, D: DependencyResolver>(ws: &Workspace
     Ok(())
 }
 
-/// Reads every canonical manifest at `head` in one `git cat-file --batch`, so the version reads that follow cost no
-/// process each. A failed batch is not an error: those reads then run one at a time, as they always could.
-fn prefetch_head_manifests<R: CommandRunner, D: DependencyResolver>(
+/// Collects every canonical manifest path plus any Cargo workspace root candidates.
+fn manifest_and_workspace_paths<R: CommandRunner, D: DependencyResolver>(
     ws: &Workspace<'_, R, D>,
-    head: &str,
-    texts: &ManifestTexts,
-) -> Result<(), GraphError> {
+) -> Result<BTreeSet<String>, GraphError> {
     let mut paths = BTreeSet::new();
     for decl in ws.graph.packages().flat_map(|pkg| pkg.canonical_manifests()) {
         paths.insert(super::release_decision::normalized_git_path(&decl.path)?);
+        if decl.ecosystem() == callisto_model::Ecosystem::Cargo {
+            for candidate in callisto_manifests::workspace_manifest_candidates(&ws.root, &decl.path)? {
+                paths.insert(super::release_decision::normalized_git_path(&candidate)?);
+            }
+        }
+    }
+    Ok(paths)
+}
+
+/// Fetches `paths` at `rev` (or the index when `rev` is empty) in one `git cat-file --batch`, populating `texts`.
+/// A failed batch is non-fatal: callers fall back to per-path reads.
+fn prefetch_blobs<R: CommandRunner, D: DependencyResolver>(
+    ws: &Workspace<'_, R, D>,
+    rev: &str,
+    paths: BTreeSet<String>,
+    texts: &ManifestTexts,
+) {
+    if paths.is_empty() {
+        return;
     }
     let objects: Vec<String> = paths
         .iter()
-        .map(|path| super::release_decision::object_at(head, path))
+        .map(|path| super::release_decision::object_at(rev, path))
         .collect();
     let Ok(blobs) = batch_blobs(ws.git_access(), &objects) else {
-        return Ok(());
+        return;
     };
     let mut texts = texts.borrow_mut();
     for (path, blob) in paths.into_iter().zip(blobs) {
@@ -690,6 +705,40 @@ fn prefetch_head_manifests<R: CommandRunner, D: DependencyResolver>(
             },
         );
     }
+}
+
+/// Reads every canonical manifest and Cargo workspace candidate at `head` in one `git cat-file --batch`.
+fn prefetch_head_manifests<R: CommandRunner, D: DependencyResolver>(
+    ws: &Workspace<'_, R, D>,
+    head: &str,
+    texts: &ManifestTexts,
+) -> Result<(), GraphError> {
+    let paths = manifest_and_workspace_paths(ws)?;
+    prefetch_blobs(ws, head, paths, texts);
+    Ok(())
+}
+
+/// Reads index blobs needed by `version_source_paths` and `manifest_version_in_index` in one `git cat-file --batch`.
+fn prefetch_index_manifests<R: CommandRunner, D: DependencyResolver>(
+    ws: &Workspace<'_, R, D>,
+    changed: &SourceChanges,
+    texts: &ManifestTexts,
+) -> Result<(), GraphError> {
+    let paths = if !changed.staged.is_empty() {
+        manifest_and_workspace_paths(ws)?
+    } else {
+        let mut dirty_cargo = BTreeSet::new();
+        for decl in ws.graph.packages().flat_map(|pkg| pkg.canonical_manifests()) {
+            if decl.ecosystem() == callisto_model::Ecosystem::Cargo {
+                let own = super::release_decision::normalized_git_path(&decl.path)?;
+                if changed.changed.contains(&own) {
+                    dirty_cargo.insert(own);
+                }
+            }
+        }
+        dirty_cargo
+    };
+    prefetch_blobs(ws, "", paths, texts);
     Ok(())
 }
 
@@ -716,11 +765,21 @@ fn canonical_manifest_staged_paths<R: CommandRunner, D: DependencyResolver>(
     ws: &Workspace<'_, R, D>,
     head: &str,
     changed: &SourceChanges,
+    head_texts: &ManifestTexts,
+    index_texts: &ManifestTexts,
     sources: &mut HashMap<std::path::PathBuf, Vec<String>>,
 ) -> Result<BTreeSet<String>, GraphError> {
     let mut paths = BTreeSet::new();
     for decl in ws.graph.packages().flat_map(|pkg| pkg.canonical_manifests()) {
-        paths.extend(version_sources(ws, head, changed, decl, sources)?);
+        paths.extend(version_sources(
+            ws,
+            head,
+            changed,
+            decl,
+            head_texts,
+            index_texts,
+            sources,
+        )?);
     }
     // The index-versus-HEAD diff `SourceChanges` already read answers this for every path at once.
     Ok(paths.into_iter().filter(|path| changed.staged.contains(path)).collect())
@@ -793,12 +852,14 @@ fn version_sources<R: CommandRunner, D: DependencyResolver>(
     head: &str,
     changed: &SourceChanges,
     decl: &callisto_model::ManifestDecl,
+    head_texts: &ManifestTexts,
+    index_texts: &ManifestTexts,
     memo: &mut HashMap<std::path::PathBuf, Vec<String>>,
 ) -> Result<Vec<String>, GraphError> {
     if let Some(known) = memo.get(&decl.path) {
         return Ok(known.clone());
     }
-    let sources = version_source_paths(ws, head, changed, decl)?;
+    let sources = version_source_paths(ws, head, changed, decl, head_texts, index_texts)?;
     memo.insert(decl.path.clone(), sources.clone());
     Ok(sources)
 }
@@ -811,6 +872,8 @@ fn version_source_paths<R: CommandRunner, D: DependencyResolver>(
     head: &str,
     changed: &SourceChanges,
     decl: &callisto_model::ManifestDecl,
+    head_texts: &ManifestTexts,
+    index_texts: &ManifestTexts,
 ) -> Result<Vec<String>, GraphError> {
     let own = super::release_decision::normalized_git_path(&decl.path)?;
     let mut sources = vec![own.clone()];
@@ -819,10 +882,10 @@ fn version_source_paths<R: CommandRunner, D: DependencyResolver>(
             sources.push(super::release_decision::normalized_git_path(&candidate)?);
         }
         if changed.changed.contains(&own) {
-            for text in [manifest_blob_at(ws, head, &own)?, manifest_blob_in_index(ws, &own)?]
-                .into_iter()
-                .flatten()
-            {
+            let own_path = std::path::Path::new(&own);
+            let head_blob = cached_text(head_texts, own_path, |key| manifest_blob_at(ws, head, key))?;
+            let index_blob = cached_text(index_texts, own_path, |key| manifest_blob_in_index(ws, key))?;
+            for text in [head_blob, index_blob].into_iter().flatten() {
                 if let Some(named) = callisto_manifests::named_workspace_manifest(&decl.path, &text)? {
                     sources.push(super::release_decision::normalized_git_path(&named)?);
                 }
@@ -872,22 +935,22 @@ fn manifest_version_in_index<R: CommandRunner, D: DependencyResolver>(
     ws: &Workspace<'_, R, D>,
     head: &str,
     path: &str,
-    texts: &ManifestTexts,
+    head_texts: &ManifestTexts,
+    index_texts: &ManifestTexts,
     reads: &mut callisto_manifests::WorkspaceReads,
 ) -> Result<Option<callisto_manifests::EffectiveManifestVersion>, GraphError> {
     let manifest_path = std::path::Path::new(path);
     let Ok(format) = callisto_model::ManifestFormat::from_path(manifest_path) else {
         return Ok(None);
     };
-    let Some(source) = manifest_blob_in_index(ws, path)? else {
+    let Some(source) = cached_text(index_texts, manifest_path, |key| manifest_blob_in_index(ws, key))? else {
         return Ok(None);
     };
-    let in_index_or_head = |other: &std::path::Path| {
-        cached_text(texts, other, |key| match manifest_blob_in_index(ws, key)? {
+    let in_index_or_head =
+        |other: &std::path::Path| match cached_text(index_texts, other, |key| manifest_blob_in_index(ws, key))? {
             Some(text) => Ok(Some(text)),
-            None => manifest_blob_at(ws, head, key),
-        })
-    };
+            None => cached_text(head_texts, other, |key| manifest_blob_at(ws, head, key)),
+        };
     callisto_manifests::read_effective_version(format, &source, manifest_path, reads, in_index_or_head)
 }
 

@@ -5,7 +5,7 @@
 //! every package its release commit released to GitHub has a published release. Both are cheap to read, which lets
 //! this look at old release commits without planning from them.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 use callisto_model::{
@@ -16,9 +16,13 @@ use callisto_model::{
 use super::github::{github_release_for_tag, GitHubReleaseLookup};
 use super::provider::ProviderContext;
 use super::GitRemoteRequirement;
-use crate::commands::release_decision::{tag_of_version, ReleaseOwners};
+use crate::commands::git_batch::{batch_blobs, BatchBlob};
+use crate::commands::release_decision::{normalized_git_path, object_at, tag_of_version, ReleaseOwners};
 use crate::config::resolve::CONFIG_FILE;
 use crate::{DependencyResolver, GraphError, IgnoreWalkLocator, ManifestWalkResolver, Workspace};
+
+/// Number of release commits whose decision and config blobs are read in one `git cat-file --batch`.
+const BLOB_BATCH_CHUNK: usize = 8;
 
 /// A merged release the committed decision describes that has not finished.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,43 +64,90 @@ pub fn pending_releases<'a, R: CommandRunner, D: DependencyResolver>(
         .forge_repository_for(GitRemoteRequirement::OptionalForPreview)?
         .map(|repository| repository.as_slug());
     let context = ProviderContext::new(&workspace.root, workspace.runner, None);
+    let current_owners = ReleaseOwners::of(workspace)?;
+    let decision_git_path = normalized_git_path(decision_path)?;
+    // Memoize historical workspace loads by config text so commits sharing a `callisto.toml` walk the tree once.
+    let mut source_workspaces: HashMap<Option<String>, Option<Workspace<'a, R, ManifestWalkResolver>>> = HashMap::new();
 
+    let commits: Vec<String> = commits.into_iter().take(limit).collect();
     let mut pending = Vec::new();
-    for commit in commits.into_iter().take(limit) {
-        let source = CommitSha::parse(&commit).map_err(|error| GraphError::ReleaseInvariant {
-            detail: format!("git named the release commit `{commit}`: {error}"),
-        })?;
-        // A commit that removed the decision reverted it, withdrawing every older release.
-        let Some(text) = git.read_at(&commit, decision_path)? else {
-            break;
-        };
-        let decode_error = |error: serde_json::Error| GraphError::ReleaseDecisionDecode {
-            path: decision_path.to_path_buf(),
-            message: error.to_string(),
-        };
-        let released: ReleasedEntries = serde_json::from_str(&text).map_err(decode_error)?;
-        let source_config = git.read_at(&commit, Path::new(CONFIG_FILE))?;
-        let configured = (source_config != current_config)
-            .then(|| source_workspace(workspace, source_config.as_deref()))
-            .flatten();
-        let missing = match &configured {
-            Some(source) => release_gaps(workspace, source, &context, forge.as_deref(), &released.entries)?,
-            None => release_gaps(workspace, workspace, &context, forge.as_deref(), &released.entries)?,
-        };
-        if missing.is_empty() {
+    let mut done = false;
+    for chunk in commits.chunks(BLOB_BATCH_CHUNK) {
+        let mut objects = Vec::with_capacity(chunk.len() * 2);
+        for commit in chunk {
+            objects.push(object_at(commit, &decision_git_path));
+            objects.push(object_at(commit, CONFIG_FILE));
+        }
+        let blobs = batch_blobs(git, &objects)?;
+        for (commit, [decision_blob, config_blob]) in chunk.iter().zip(blobs.as_chunks::<2>().0) {
+            let source = CommitSha::parse(commit).map_err(|error| GraphError::ReleaseInvariant {
+                detail: format!("git named the release commit `{commit}`: {error}"),
+            })?;
+            // A commit that removed the decision reverted it, withdrawing every older release.
+            let BatchBlob::Blob(text) = decision_blob else {
+                done = true;
+                break;
+            };
+            let decode_error = |error: serde_json::Error| GraphError::ReleaseDecisionDecode {
+                path: decision_path.to_path_buf(),
+                message: error.to_string(),
+            };
+            let released: ReleasedEntries = serde_json::from_str(text).map_err(decode_error)?;
+            let source_config = match config_blob {
+                BatchBlob::Blob(cfg) => Some(cfg.clone()),
+                BatchBlob::Missing => None,
+            };
+            let missing = if source_config != current_config {
+                let configured = source_workspaces
+                    .entry(source_config)
+                    .or_insert_with_key(|config| source_workspace(workspace, config.as_deref()));
+                match configured.as_ref() {
+                    Some(source_ws) => release_gaps(
+                        workspace,
+                        &current_owners,
+                        source_ws,
+                        &context,
+                        forge.as_deref(),
+                        &released.entries,
+                    )?,
+                    None => release_gaps(
+                        workspace,
+                        &current_owners,
+                        workspace,
+                        &context,
+                        forge.as_deref(),
+                        &released.entries,
+                    )?,
+                }
+            } else {
+                release_gaps(
+                    workspace,
+                    &current_owners,
+                    workspace,
+                    &context,
+                    forge.as_deref(),
+                    &released.entries,
+                )?
+            };
+            if missing.is_empty() {
+                done = true;
+                break;
+            }
+            // Only an unfinished release is released again, so only its decision must be one this build writes.
+            let decision: ReleaseDecisionV1 = serde_json::from_str(text).map_err(decode_error)?;
+            pending.push(PendingRelease {
+                source,
+                packages: decision
+                    .entries()
+                    .iter()
+                    .map(|entry| (entry.package.clone(), entry.target_version.clone()))
+                    .collect(),
+                missing,
+            });
+        }
+        if done {
             break;
         }
-        // Only an unfinished release is released again, so only its decision must be one this build writes.
-        let decision: ReleaseDecisionV1 = serde_json::from_str(&text).map_err(decode_error)?;
-        pending.push(PendingRelease {
-            source,
-            packages: decision
-                .entries()
-                .iter()
-                .map(|entry| (entry.package.clone(), entry.target_version.clone()))
-                .collect(),
-            missing,
-        });
     }
     pending.reverse();
     Ok(pending)
@@ -123,6 +174,7 @@ fn source_workspace<'a, R: CommandRunner, D: DependencyResolver>(
 /// released, and `source`, configured as their release commit was, what each had to produce.
 fn release_gaps<R: CommandRunner, D: DependencyResolver, S: DependencyResolver>(
     current: &Workspace<'_, R, D>,
+    owners: &ReleaseOwners<'_>,
     source: &Workspace<'_, R, S>,
     context: &ProviderContext<'_>,
     forge: Option<&str>,
@@ -130,7 +182,6 @@ fn release_gaps<R: CommandRunner, D: DependencyResolver, S: DependencyResolver>(
 ) -> Result<Vec<String>, GraphError> {
     let mut gaps = Vec::new();
     let mut seen = BTreeSet::new();
-    let owners = ReleaseOwners::of(current)?;
     let required = ReleaseOwners::of(source)?;
     for entry in entries {
         // A package that is gone, or published nowhere now or at its release, has no tag to wait for.

@@ -160,6 +160,14 @@ pub trait Manifest: Send + Sync {
     fn is_publishable(&self) -> bool;
     fn publish_targets(&self) -> Vec<callisto_model::PublishTarget>;
     fn update_optional_dependencies(&mut self, updates: &[(String, Version)]) -> Result<(), ManifestError>;
+    /// Updates a `[workspace.dependencies]` entry in the same manifest handle (for hybrid Cargo workspace roots).
+    fn update_workspace_dependency(&mut self, _name: &str, _new: DepSpec) -> Result<(), ManifestError> {
+        Err(ManifestError::UnsupportedOperation {
+            path: self.path().to_path_buf(),
+            format: self.ecosystem().canonical_manifest_format(),
+            operation: "update_workspace_dependency",
+        })
+    }
     /// The role this manifest's own content declares itself to play (see
     /// [`NpmRole`]). `None` for every ecosystem other than npm, and for an
     /// npm manifest that isn't a platform package. Overridden by

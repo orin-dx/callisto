@@ -3,7 +3,7 @@
 //! Every fingerprint, operation identity, and artifact slot in a release comes
 //! from here, from one fresh observation of the workspace.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use callisto_model::{
     ArtifactSlotId, CanonicalTranscript, CommandRunner, CommitSha, DepKind, Diagnostic, DiagnosticCode,
@@ -90,8 +90,27 @@ pub(crate) fn derive_release_intent_with_prepared<R: CommandRunner, D: Dependenc
     artifact_policy: Option<&ArtifactBuildPolicy>,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Result<(ReleaseIntentV1, PreparedDerivation), GraphError> {
+    derive_release_intent_with_prepared_for(
+        workspace,
+        decision,
+        source,
+        artifact_policy,
+        GitRemoteRequirement::Required,
+        diagnostics,
+    )
+}
+
+/// Derives an intent and its prepared provider operations under `remote`.
+pub(crate) fn derive_release_intent_with_prepared_for<R: CommandRunner, D: DependencyResolver>(
+    workspace: &Workspace<'_, R, D>,
+    decision: &ReleaseDecisionV1,
+    source: SourceIdentity,
+    artifact_policy: Option<&ArtifactBuildPolicy>,
+    remote: GitRemoteRequirement,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Result<(ReleaseIntentV1, PreparedDerivation), GraphError> {
     let (snapshot, operations, prepared, git_remote, slots) =
-        derive_release_inputs(workspace, decision, source, artifact_policy, diagnostics)?;
+        derive_release_inputs_with(workspace, decision, source, artifact_policy, remote, diagnostics)?;
     let intent = ReleaseIntentV1::new(decision.clone(), snapshot, operations, slots)?;
     Ok((
         intent,
@@ -123,6 +142,7 @@ pub(crate) fn artifact_policy_from_intent(intent: &ReleaseIntentV1) -> Result<Op
     }))
 }
 
+#[cfg(test)]
 pub(crate) fn derive_release_inputs<R: CommandRunner, D: DependencyResolver>(
     workspace: &Workspace<'_, R, D>,
     decision: &ReleaseDecisionV1,
@@ -255,20 +275,19 @@ fn select_packages<'w, R: CommandRunner, D: DependencyResolver>(
     workspace: &'w Workspace<'_, R, D>,
     decision: &ReleaseDecisionV1,
 ) -> Result<Selection<'w>, GraphError> {
+    let entries_by_id: HashMap<&ReleasePackageId, &callisto_model::ReleaseDecisionEntry> =
+        decision.entries().iter().map(|entry| (&entry.package, entry)).collect();
     let mut selected = BTreeMap::new();
     let mut package_ids = BTreeMap::<callisto_model::PackageId, Vec<ReleasePackageId>>::new();
     let mut owners = Owners::new();
     for package in workspace.graph.packages() {
         let ids = crate::commands::release_decision::release_package_ids(&workspace.identity, package)?;
-        if let Some(owner) = ids
-            .iter()
-            .find(|id| decision.entries().iter().any(|entry| &entry.package == *id))
-        {
+        if let Some(owner) = ids.iter().find(|id| entries_by_id.contains_key(id)) {
             owners.insert(package.id.clone(), owner.clone());
         }
         // Dedup: `release_package_ids` maps every canonical manifest, so two sharing an ecosystem would repeat an identity.
         for id in ids.into_iter().collect::<BTreeSet<_>>() {
-            if let Some(entry) = decision.entries().iter().find(|entry| entry.package == id) {
+            if let Some(entry) = entries_by_id.get(&id) {
                 selected.insert(id.clone(), (package, entry.target_version.clone()));
                 package_ids.entry(package.id.clone()).or_default().push(id);
             }
@@ -357,6 +376,9 @@ fn build_publish_leaves<R: CommandRunner, D: DependencyResolver>(
         },
     } = ops;
 
+    let mut workspace_owners = crate::workspace_owner::WorkspaceOwnerCache::default();
+    let mut checked_npm_workspaces: HashSet<std::path::PathBuf> = HashSet::new();
+
     // First construct leaves so dependency prerequisites can refer only to
     // exact selected release identities, never PackageId's wildcard matcher.
     for (id, (package, version)) in selected {
@@ -401,17 +423,21 @@ fn build_publish_leaves<R: CommandRunner, D: DependencyResolver>(
                     .then(|| npm_dist_tag(version))
                     .flatten();
                 if matches!(target, PublishTarget::Npm { .. }) {
-                    crate::commands::registry_argv::require_registry_npm_publish_honors(
-                        &workspace.root,
-                        &package_dir(package)?,
-                    )?;
+                    let pkg_dir = package_dir(package)?;
+                    let ws_dir = workspace_owners.npm_workspace_dir(&workspace.root, &pkg_dir)?;
+                    if checked_npm_workspaces.insert(ws_dir.clone()) {
+                        crate::commands::registry_argv::require_registry_npm_publish_honors(&workspace.root, &ws_dir)?;
+                    }
                     let mut platform_ids = Vec::new();
                     for (name, manifest) in workspace.identity.attached_platforms(package) {
                         let directory = manifest.parent().unwrap_or(std::path::Path::new(""));
-                        crate::commands::registry_argv::require_registry_npm_publish_honors(
-                            &workspace.root,
-                            directory,
-                        )?;
+                        let plat_ws_dir = workspace_owners.npm_workspace_dir(&workspace.root, directory)?;
+                        if checked_npm_workspaces.insert(plat_ws_dir.clone()) {
+                            crate::commands::registry_argv::require_registry_npm_publish_honors(
+                                &workspace.root,
+                                &plat_ws_dir,
+                            )?;
+                        }
                         let platform = PlatformPackageV1::new(
                             ReleasePackageId::new(callisto_model::Ecosystem::Npm, name)?,
                             directory.to_string_lossy().replace('\\', "/"),
@@ -602,23 +628,6 @@ fn add_tags(
     Ok(())
 }
 
-/// The other members of `package`'s fixed group that keep a changelog, with the name each is shown by in release notes.
-fn fixed_group_changelogs<'w, R: CommandRunner, D: DependencyResolver>(
-    workspace: &'w Workspace<'_, R, D>,
-    package: &callisto_model::Package,
-) -> Vec<(String, &'w std::path::Path)> {
-    let groups = &workspace.config.groups;
-    let Some(group) = groups.fixed_of.get(&package.id) else {
-        return Vec::new();
-    };
-    workspace
-        .graph
-        .packages()
-        .filter(|member| member.id != package.id && groups.fixed_of.get(&member.id) == Some(group))
-        .filter_map(|member| Some((member.canonical_id().to_string(), member.changelog.as_deref()?)))
-        .collect()
-}
-
 fn add_forge_releases<R: CommandRunner, D: DependencyResolver>(
     workspace: &Workspace<'_, R, D>,
     selected: &BTreeMap<ReleasePackageId, (&callisto_model::Package, Version)>,
@@ -635,6 +644,23 @@ fn add_forge_releases<R: CommandRunner, D: DependencyResolver>(
         },
         ..
     } = ops;
+
+    // Group changelogs by fixed group once instead of rescanning all packages per forge release.
+    let mut changelogs_by_group: HashMap<
+        &callisto_model::GroupName,
+        Vec<(&callisto_model::PackageId, String, &std::path::Path)>,
+    > = HashMap::new();
+    for member in workspace.graph.packages() {
+        if let Some(group) = workspace.config.groups.fixed_of.get(&member.id)
+            && let Some(changelog) = member.changelog.as_deref()
+        {
+            changelogs_by_group.entry(group).or_default().push((
+                &member.id,
+                member.canonical_id().to_string(),
+                changelog,
+            ));
+        }
+    }
 
     for (id, (package, version)) in owned(selected, owners) {
         if package
@@ -655,17 +681,23 @@ fn add_forge_releases<R: CommandRunner, D: DependencyResolver>(
                     })
                 }
             };
+            let siblings: Vec<(String, &std::path::Path)> = workspace
+                .config
+                .groups
+                .fixed_of
+                .get(&package.id)
+                .and_then(|group| changelogs_by_group.get(group))
+                .into_iter()
+                .flatten()
+                .filter(|(member_id, _, _)| *member_id != &package.id)
+                .map(|(_, name, path)| (name.clone(), *path))
+                .collect();
             prepared.insert(
                 operation.id().clone(),
                 PreparedOperation::ForgeRelease(ForgeReleaseOperation {
                     tag,
                     prerelease: version.is_prerelease(),
-                    notes: group_release_notes(
-                        &workspace.root,
-                        package.changelog.as_deref(),
-                        &fixed_group_changelogs(workspace, package),
-                        version,
-                    )?,
+                    notes: group_release_notes(&workspace.root, package.changelog.as_deref(), &siblings, version)?,
                 }),
             );
             forge_by_package.insert(id.clone(), operation.id().clone());
@@ -850,6 +882,12 @@ fn require_dependencies_selected<R: CommandRunner, D: DependencyResolver>(
     selected: &BTreeMap<ReleasePackageId, (&callisto_model::Package, Version)>,
     package_ids: &BTreeMap<callisto_model::PackageId, Vec<ReleasePackageId>>,
 ) -> Result<(), GraphError> {
+    let release_points: HashMap<&callisto_model::PackageId, &callisto_model::Package> = workspace
+        .graph
+        .packages()
+        .filter(|candidate| candidate.is_release_point())
+        .map(|candidate| (&candidate.id, candidate))
+        .collect();
     let mut base_versions = None;
     for (id, (package, _)) in selected {
         if !publishes_distribution(package, id) {
@@ -861,11 +899,7 @@ fn require_dependencies_selected<R: CommandRunner, D: DependencyResolver>(
             {
                 continue;
             }
-            let Some(dependency) = workspace
-                .graph
-                .packages()
-                .find(|candidate| candidate.id == edge.to && candidate.is_release_point())
-            else {
+            let Some(&dependency) = release_points.get(&edge.to) else {
                 continue;
             };
             let dependency_ids =

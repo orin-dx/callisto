@@ -354,3 +354,69 @@ fn a_package_its_release_commit_config_no_longer_finds_is_judged_by_the_current_
     let found = pending(root, 10, None).unwrap();
     assert_eq!(sources(&found), [&commit]);
 }
+
+#[test]
+fn pending_releases_batches_blob_reads_and_memoizes_shared_historical_config() {
+    struct CountingRunner {
+        shows: std::sync::atomic::AtomicUsize,
+        batches: std::sync::atomic::AtomicUsize,
+    }
+    impl callisto_model::CommandRunner for CountingRunner {
+        fn run(
+            &self,
+            program: &str,
+            args: &[&str],
+            cwd: &Path,
+        ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
+            if program == "git" && args.first() == Some(&"show") {
+                self.shows.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }
+            RealGitRunner.run(program, args, cwd)
+        }
+
+        fn run_with_stdin(
+            &self,
+            program: &str,
+            args: &[&str],
+            cwd: &Path,
+            stdin: &[u8],
+        ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
+            if program == "git" && args == ["cat-file", "--batch"] {
+                self.batches.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }
+            RealGitRunner.run_with_stdin(program, args, cwd, stdin)
+        }
+    }
+
+    let (dir, _) = fixture();
+    let root = dir.path();
+    // Three pending release commits share an older `callisto.toml`, followed by a config change on HEAD.
+    let older_cfg = format!("{CRATES_ONLY}tag-template = \"rel-{{version}}\"\n");
+    std::fs::write(root.join("callisto.toml"), &older_cfg).unwrap();
+    let c1 = release_commit(root, "1.0.0");
+    let c2 = release_commit(root, "1.1.0");
+    let c3 = release_commit(root, "1.2.0");
+    std::fs::write(root.join("callisto.toml"), CRATES_ONLY).unwrap();
+    git(root, &["commit", "-q", "-a", "-m", "update config"]);
+
+    let runner = CountingRunner {
+        shows: std::sync::atomic::AtomicUsize::new(0),
+        batches: std::sync::atomic::AtomicUsize::new(0),
+    };
+    let workspace = Workspace::load(root.to_path_buf(), &IgnoreWalkLocator::new(root), &runner).unwrap();
+    let found = pending_releases(&workspace, Path::new(DECISION), 10, None).unwrap();
+    assert_eq!(sources(&found), [&c1, &c2, &c3]);
+    assert_eq!(found[0].missing, ["tag rel-1.0.0"]);
+    assert_eq!(found[1].missing, ["tag rel-1.1.0"]);
+    assert_eq!(found[2].missing, ["tag rel-1.2.0"]);
+    assert_eq!(
+        runner.shows.load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "pending_releases must batch decision/config blob reads instead of spawning per-commit `git show`"
+    );
+    assert_eq!(
+        runner.batches.load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "3 commits fit in one cat-file --batch chunk"
+    );
+}

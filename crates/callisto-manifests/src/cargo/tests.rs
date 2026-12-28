@@ -1309,39 +1309,43 @@ fn workspace_version_reads_present_and_absent() {
     assert_eq!(resolver.workspace_version().unwrap(), None);
 }
 
-/// `WorkspaceCargoResolver::write_version()` mutates in memory only --
-/// an explicit `persist()` call is required to write the new
-/// `[workspace.package] version` to disk, mirroring `CargoToml`'s
-/// `write_version`/`persist` split (see
-/// `write_version_does_not_touch_disk_until_persist_called` above).
+/// `CargoToml::write_workspace_dependency()` mutates `[workspace.dependencies]` in memory on the same
+/// handle as `[package]` and `[dependencies]`, without touching disk until `persist()`.
 #[test]
-fn workspace_cargo_resolver_write_version_persists_to_disk() {
+fn cargo_toml_write_workspace_dependency_edits_hybrid_root_in_one_handle() {
     let dir = tempdir().unwrap();
     let root_cargo_path = dir.path().join("Cargo.toml");
-    fs::write(
-        &root_cargo_path,
-        "[workspace]\nmembers = []\n\n[workspace.package]\nversion = \"1.0.0\"\n",
-    )
-    .unwrap();
+    let content = "[workspace]\nmembers = [\"a\"]\n\n[workspace.dependencies]\nshared = \"1.0.0\"\n\n[package]\nname = \"root\"\nversion = \"1.0.0\"\n\n[dependencies]\nother = \"1.0.0\"\n";
+    fs::write(&root_cargo_path, content).unwrap();
 
-    let mut resolver =
-        WorkspaceCargoResolver::load_at(root_cargo_path.parent().unwrap(), std::path::Path::new("Cargo.toml")).unwrap();
-    let new_ver = Version::parse("2.0.0", VersionGrammar::SemVer).unwrap();
-    resolver.write_version(&new_ver).unwrap();
+    let decl = ManifestDecl::new("Cargo.toml", ManifestRole::Canonical, ManifestFormat::CargoToml).unwrap();
+    let ctx = OpenContext::bare(dir.path());
+    let mut manifest = CargoToml::open(&decl, &ctx).unwrap();
+    let new_ver = Version::parse("1.1.0", VersionGrammar::SemVer).unwrap();
+    manifest.write_version(&new_ver).unwrap();
+    manifest
+        .update_dependency_spec(
+            "other",
+            DepKind::Runtime,
+            &DepLocator::Unspecified,
+            DepSpec::CargoBare(new_ver.clone()),
+        )
+        .unwrap();
+    manifest
+        .write_workspace_dependency("shared", DepSpec::CargoBare(new_ver))
+        .unwrap();
 
-    let unchanged = fs::read_to_string(&root_cargo_path).unwrap();
-    assert!(
-        unchanged.contains("version = \"1.0.0\""),
-        "write_version alone must not write to disk, got:\n{unchanged}"
+    assert_eq!(
+        fs::read_to_string(&root_cargo_path).unwrap(),
+        content,
+        "in-memory mutations must not touch disk before persist()"
     );
 
-    resolver.persist(&permit()).unwrap();
-
+    manifest.persist(&permit()).unwrap();
     let updated = fs::read_to_string(&root_cargo_path).unwrap();
-    assert!(
-        updated.contains("version = \"2.0.0\""),
-        "workspace root must be updated to 2.0.0 on disk after persist(), got:\n{updated}"
-    );
+    assert!(updated.contains("version = \"1.1.0\""), "got:\n{updated}");
+    assert!(updated.contains("other = \"1.1.0\""), "got:\n{updated}");
+    assert!(updated.contains("shared = \"1.1.0\""), "got:\n{updated}");
 }
 
 /// `round_trip`'s `<=` upper-bound clause uses a strictly-greater-than
@@ -1651,7 +1655,7 @@ fn round_trip_handles_short_upper_bounds_in_compound_ranges() {
 }
 
 #[test]
-fn workspace_resolver_writes_inline_table_workspace_and_package() {
+fn workspace_resolver_writes_inline_table_workspace_dependencies() {
     let dir = tempdir().unwrap();
     let manifest_path = dir.path().join("Cargo.toml");
     let content =
@@ -1660,7 +1664,6 @@ fn workspace_resolver_writes_inline_table_workspace_and_package() {
 
     let mut resolver = WorkspaceCargoResolver::load_at(dir.path(), std::path::Path::new("Cargo.toml")).unwrap();
     let new_ver = Version::parse("1.1.0", VersionGrammar::SemVer).unwrap();
-    resolver.write_version(&new_ver).unwrap();
     resolver
         .write_dependency("a", DepSpec::CargoBare(new_ver.clone()))
         .unwrap();
@@ -1670,6 +1673,5 @@ fn workspace_resolver_writes_inline_table_workspace_and_package() {
         .unwrap()
         .inheritance()
         .unwrap();
-    assert_eq!(updated.version.as_ref().map(|v| v.render()), Some("1.1.0"));
     assert_eq!(updated.inherited("a").unwrap().spec, &DepSpec::CargoBare(new_ver));
 }

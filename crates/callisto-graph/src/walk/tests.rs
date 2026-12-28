@@ -439,29 +439,51 @@ fn build_leaves_abi_none_when_linux_name_has_no_recognized_suffix_via_npm_role()
 }
 
 #[test]
-fn claiming_ecosystems_is_name_scoped_not_full_path_ecosystem_set() {
-    let list = vec![
-        (Ecosystem::Cargo, PackageId::bare("native-core").unwrap()),
-        (
-            Ecosystem::Npm,
-            PackageId::bare("@myorg/native-core-linux-x64-gnu").unwrap(),
-        ),
-    ];
-    let primary_id = PackageId::bare("native-core").unwrap();
-    let (claiming, native_keys) = compute_claiming_ecosystems_and_native_keys(&list, &primary_id);
-    let mut expected = std::collections::BTreeSet::new();
-    expected.insert(Ecosystem::Cargo);
+fn dual_manifest_with_colocated_platform_promotes_and_keeps_all_index_entries_aligned() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = dir.path();
+    write_pkg(root, "crates/native-core", Ecosystem::Cargo, "native-core");
+    std::fs::write(
+        root.join("crates/native-core/package.json"),
+        r#"{"name":"@myorg/native-core-linux-x64-gnu","version":"0.1.0","os":["linux"],"cpu":["x64"]}"#,
+    )
+    .unwrap();
+    write_pkg(root, "packages/native-core", Ecosystem::Npm, "native-core");
+
+    let locator = crate::locate::IgnoreWalkLocator::new(root);
+    let runner = NoopRunner;
+    let ws = crate::Workspace::load(root.to_path_buf(), &locator, &runner).expect("workspace must load");
+
+    let cargo_id = PackageId::prefixed(Ecosystem::Cargo, "native-core").unwrap();
+    let npm_id = PackageId::prefixed(Ecosystem::Npm, "native-core").unwrap();
     assert_eq!(
-        claiming, expected,
-        "npm Platform entry must NOT count toward the name-scoped claiming set"
+        ws.graph
+            .identity()
+            .native()
+            .get(&callisto_model::NativeName::new(Ecosystem::Cargo, "native-core")),
+        Some(&cargo_id)
     );
     assert_eq!(
-        native_keys,
-        vec![
-            callisto_model::NativeName::new(Ecosystem::Cargo, "native-core"),
-            callisto_model::NativeName::new(Ecosystem::Npm, "@myorg/native-core-linux-x64-gnu"),
-        ],
-        "path_native_keys must retain the COMPLETE unfiltered key set, unlike claiming_ecosystems"
+        ws.graph.identity().native().get(&callisto_model::NativeName::new(
+            Ecosystem::Npm,
+            "@myorg/native-core-linux-x64-gnu"
+        )),
+        Some(&cargo_id)
+    );
+    assert_eq!(
+        ws.graph
+            .identity()
+            .native()
+            .get(&callisto_model::NativeName::new(Ecosystem::Npm, "native-core")),
+        Some(&npm_id)
+    );
+    assert_eq!(
+        ws.graph
+            .identity()
+            .platform()
+            .get("@myorg/native-core-linux-x64-gnu")
+            .map(|(owner, _, _)| owner),
+        Some(&cargo_id)
     );
 }
 

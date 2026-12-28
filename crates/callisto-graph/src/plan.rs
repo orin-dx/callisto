@@ -94,7 +94,6 @@ pub struct PlannedBump {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum VersionWriteTarget {
     Manifest(PathBuf),
-    CargoWorkspacePackage { root_manifest: PathBuf },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

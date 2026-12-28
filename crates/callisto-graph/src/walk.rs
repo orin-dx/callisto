@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -133,22 +133,6 @@ impl<'a> LazyNpmDirIndex<'a> {
 
 use crate::resolver::ManifestWalkResolver;
 
-/// Returns (name-scoped claiming-ecosystem set, complete unfiltered native-key list)
-/// for one path's own `list` of (ecosystem, declared-id) pairs. The first is filtered
-/// to entries whose declared name equals `primary_id.name()`; the second is not filtered.
-fn compute_claiming_ecosystems_and_native_keys(
-    list: &[(Ecosystem, PackageId)],
-    primary_id: &PackageId,
-) -> (BTreeSet<Ecosystem>, Vec<NativeName>) {
-    let claiming = list
-        .iter()
-        .filter(|(_, id)| id.name() == primary_id.name())
-        .map(|(eco, _)| *eco)
-        .collect();
-    let native_keys = list.iter().map(|(eco, id)| NativeName::new(*eco, id.name())).collect();
-    (claiming, native_keys)
-}
-
 /// A manifest the graph build could not resolve. Dropping it silently would shrink the release without a trace, so it
 /// is reported as an error-level diagnostic that makes loading the workspace for planning fail.
 fn unresolved(manifest: &Path, what: &str, cause: impl std::fmt::Display) -> Diagnostic {
@@ -276,103 +260,70 @@ fn assign_identities(
         by_path,
         attached_platforms,
     } = discovered;
-    let mut assigner = IdentityAssigner::new(manifest_cache, ctx);
-    for (rel_path, list) in by_path {
+
+    // Pass 1: sort each directory's ecosystems by `primary_priority()`, verify global `NativeName` uniqueness across
+    // paths (E100), and count primary names so pass 2 emits final package ids in one shot without re-keying.
+    let mut native_owner: HashMap<NativeName, PathBuf> = HashMap::new();
+    let mut primary_name_counts: HashMap<String, usize> = HashMap::new();
+    let mut entries: Vec<(PathBuf, Vec<(Ecosystem, PackageId)>)> = Vec::with_capacity(by_path.len());
+
+    for (rel_path, mut list) in by_path {
         if attached_platforms.contains_key(&rel_path) {
             continue;
         }
-        assigner.assign(rel_path, list)?;
-    }
-    assigner.attach_platforms(attached_platforms);
-    Ok(assigner.finish())
-}
-
-/// The order-dependent identity assignment: whether a path's identity is bare or ecosystem-prefixed depends on the
-/// names seen in earlier paths, so this is one incremental pass that owns all of its bookkeeping.
-struct IdentityAssigner<'a> {
-    manifest_cache: &'a RefCell<BTreeMap<PathBuf, Arc<dyn Manifest>>>,
-    ctx: &'a OpenContext<'a>,
-    package_manifest_decls: BTreeMap<PackageId, (PathBuf, Vec<ManifestDecl>)>,
-    index: IdentityIndex,
-    claiming_ecosystems: BTreeMap<PathBuf, BTreeSet<Ecosystem>>,
-    // Every (ecosystem, native name) any path declares, anywhere in that path's
-    // manifest list -- not only its primary name -- belongs to exactly one directory.
-    native_owner: BTreeMap<NativeName, PathBuf>,
-    path_native_keys: BTreeMap<PathBuf, Vec<NativeName>>,
-    path_platform_keys: BTreeMap<PathBuf, Vec<String>>,
-    primary_ecosystems: BTreeMap<PathBuf, Ecosystem>,
-    promoted_siblings: BTreeMap<String, Vec<(PackageId, BTreeSet<Ecosystem>)>>,
-    unresolved: Vec<Diagnostic>,
-}
-
-impl<'a> IdentityAssigner<'a> {
-    fn new(manifest_cache: &'a RefCell<BTreeMap<PathBuf, Arc<dyn Manifest>>>, ctx: &'a OpenContext<'a>) -> Self {
-        IdentityAssigner {
-            manifest_cache,
-            ctx,
-            package_manifest_decls: BTreeMap::new(),
-            index: IdentityIndex::default(),
-            claiming_ecosystems: BTreeMap::new(),
-            native_owner: BTreeMap::new(),
-            path_native_keys: BTreeMap::new(),
-            path_platform_keys: BTreeMap::new(),
-            primary_ecosystems: BTreeMap::new(),
-            promoted_siblings: BTreeMap::new(),
-            unresolved: Vec::new(),
-        }
-    }
-
-    fn assign(&mut self, rel_path: PathBuf, mut list: Vec<(Ecosystem, PackageId)>) -> Result<(), GraphError> {
         // Explicit precedence Cargo > Npm > Pypi via `primary_priority`, not enum discriminant order.
         list.sort_by_key(|a| a.0.primary_priority());
 
-        // E100 when any (ecosystem, native name) this path declares is owned by another path; checked before promotion bookkeeping.
         if let Some((eco, id)) = list.iter().find(|(eco, id)| {
-            self.native_owner
+            native_owner
                 .get(&NativeName::new(*eco, id.name()))
                 .is_some_and(|p| *p != rel_path)
         }) {
-            let owner_path = self.native_owner[&NativeName::new(*eco, id.name())].clone();
+            let owner_path = native_owner[&NativeName::new(*eco, id.name())].clone();
             return Err(GraphError::DuplicatePackage {
                 id: id.clone(),
                 paths: vec![owner_path, rel_path],
             });
         }
         for (eco, id) in &list {
-            self.native_owner
-                .insert(NativeName::new(*eco, id.name()), rel_path.clone());
+            native_owner.insert(NativeName::new(*eco, id.name()), rel_path.clone());
         }
+        *primary_name_counts.entry(list[0].1.name().to_owned()).or_insert(0) += 1;
+        entries.push((rel_path, list));
+    }
 
-        let mut primary_id = list[0].1.clone();
-        let (this_claiming, this_native_keys) = compute_claiming_ecosystems_and_native_keys(&list, &primary_id);
-        self.claiming_ecosystems.insert(rel_path.clone(), this_claiming.clone());
-        self.path_native_keys.insert(rel_path.clone(), this_native_keys);
-        self.primary_ecosystems.insert(rel_path.clone(), list[0].0);
+    // Pass 2: emit final `PackageId` per directory (prefixed when primary name is shared across directories, else bare)
+    // and populate `package_manifest_decls`, `index.native`, `index.platform`, and `npm_owner_by_dir` once.
+    let mut package_manifest_decls: BTreeMap<PackageId, (PathBuf, Vec<ManifestDecl>)> = BTreeMap::new();
+    let mut index = IdentityIndex::default();
+    let mut unresolved_diags = Vec::new();
+    let mut npm_owner_by_dir: HashMap<PathBuf, PackageId> = HashMap::new();
 
-        if self.promoted_siblings.contains_key(primary_id.name()) {
-            let this_set = self.claiming_ecosystems.get(&rel_path).cloned().unwrap_or_default();
-            let promoted_id = primary_id
-                .with_ecosystem(self.primary_ecosystems[&rel_path])
-                .expect("discovered package id is valid for its primary ecosystem");
-            self.promoted_siblings
-                .entry(primary_id.name().to_string())
-                .or_default()
-                .push((promoted_id.clone(), this_set));
-            primary_id = promoted_id;
-        }
+    for (rel_path, list) in entries {
+        let (primary_eco, ref bare_primary) = list[0];
+        let final_id = if primary_name_counts[bare_primary.name()] > 1 {
+            bare_primary
+                .with_ecosystem(primary_eco)
+                .expect("discovered package id is valid for its primary ecosystem")
+        } else {
+            bare_primary.clone()
+        };
 
         let mut decls = Vec::new();
+        let mut has_npm_manifest = false;
         for (eco, id) in &list {
             let fmt = eco.canonical_manifest_format();
             let manifest_rel = rel_path.join(fmt.file_name());
             let canonical_decl = match ManifestDecl::new(manifest_rel.clone(), ManifestRole::Canonical, fmt) {
                 Ok(decl) => {
+                    if fmt == ManifestFormat::PackageJson {
+                        has_npm_manifest = true;
+                    }
                     decls.push(decl.clone());
                     Some(decl)
                 }
                 Err(error) => {
-                    self.unresolved
-                        .push(unresolved(&manifest_rel, "declare its manifest", error));
+                    unresolved_diags.push(unresolved(&manifest_rel, "declare its manifest", error));
                     None
                 }
             };
@@ -380,11 +331,11 @@ impl<'a> IdentityAssigner<'a> {
             if *eco == Ecosystem::Npm {
                 let opened = canonical_decl
                     .as_ref()
-                    .map(|decl| open_cached(self.manifest_cache, decl, self.ctx));
+                    .map(|decl| open_cached(manifest_cache, decl, ctx));
                 let manifest = match opened {
                     Some(Ok(manifest)) => Some(manifest),
                     Some(Err(error)) => {
-                        self.unresolved.push(unresolved(
+                        unresolved_diags.push(unresolved(
                             &manifest_rel,
                             "open its manifest to read its platform role",
                             error,
@@ -405,140 +356,63 @@ impl<'a> IdentityAssigner<'a> {
                     match ManifestDecl::new(manifest_rel.clone(), role.clone(), fmt) {
                         Ok(platform_decl) => decls.push(platform_decl),
                         Err(error) => {
-                            self.unresolved
-                                .push(unresolved(&manifest_rel, "declare its platform manifest", error))
+                            unresolved_diags.push(unresolved(&manifest_rel, "declare its platform manifest", error));
                         }
                     }
-                    // `id` is this manifest's own npm identity; config members use it as the index key, `primary_id` is the owner.
-                    self.index
+                    // `id` is this manifest's own npm identity; config members use it as the index key, `final_id` is the owner.
+                    index
                         .platform_mut()
-                        .insert(id.name().to_string(), (primary_id.clone(), manifest_rel, role));
-                    self.path_platform_keys
-                        .entry(rel_path.clone())
-                        .or_default()
-                        .push(id.name().to_string());
+                        .insert(id.name().to_string(), (final_id.clone(), manifest_rel, role));
                 }
             }
-            self.index
+            index
                 .native_mut()
-                .insert(NativeName::new(*eco, id.name()), primary_id.clone());
+                .insert(NativeName::new(*eco, id.name()), final_id.clone());
         }
 
-        let current_decls = decls.clone();
-        if let Some((existing_path, existing_decls)) = self
-            .package_manifest_decls
-            .insert(primary_id.clone(), (rel_path.clone(), decls))
-        {
-            self.promotion_rekey(primary_id, existing_path, existing_decls, rel_path, current_decls);
+        if has_npm_manifest {
+            npm_owner_by_dir.insert(rel_path.clone(), final_id.clone());
         }
-        Ok(())
+        package_manifest_decls.insert(final_id, (rel_path, decls));
     }
 
-    /// A second path just claimed the bare name `primary_id`, so both paths are promoted to ecosystem-prefixed ids
-    /// and every key already stored under the stale bare id is re-keyed.
-    fn promotion_rekey(
-        &mut self,
-        primary_id: PackageId,
-        existing_path: PathBuf,
-        existing_decls: Vec<ManifestDecl>,
-        rel_path: PathBuf,
-        current_decls: Vec<ManifestDecl>,
-    ) {
-        // Both paths' claiming ecosystems are guaranteed disjoint here: an
-        // overlap would already have failed at the native_owner check above.
-        let name = primary_id.name().to_string();
-        // STALE-KEY REWRITE (4): re-key `package_manifest_decls` from `existing_decls` and `current_decls`, never a post-insert `.get(&primary_id)` (a miss yields an empty Vec).
-        let existing_id = primary_id
-            .with_ecosystem(self.primary_ecosystems[&existing_path])
-            .expect("discovered package id is valid for its primary ecosystem");
-        let current_id = primary_id
-            .with_ecosystem(self.primary_ecosystems[&rel_path])
-            .expect("discovered package id is valid for its primary ecosystem");
-        self.package_manifest_decls
-            .insert(existing_id.clone(), (existing_path.clone(), existing_decls));
-        self.package_manifest_decls
-            .insert(current_id.clone(), (rel_path.clone(), current_decls));
-        self.package_manifest_decls.remove(&primary_id);
-        // STALE-KEY REWRITE location (2): update index.native values
-        // for all native keys declared by either path so they map to
-        // their path's newly-promoted Prefixed id, not the stale primary_id.
-        if let Some(keys) = self.path_native_keys.get(&existing_path) {
-            for key in keys {
-                self.index.native_mut().insert(key.clone(), existing_id.clone());
+    // Attach npm platform packages directly via the dir-to-owner map (O(1) per platform).
+    for (platform_dir, (owner_dir, name, role)) in attached_platforms {
+        let manifest_rel = platform_dir.join("package.json");
+        let Some(owner_id) = npm_owner_by_dir.get(&owner_dir) else {
+            unresolved_diags.push(unresolved(
+                &manifest_rel,
+                "attach it to its owner",
+                format!("`{}` has no npm manifest to own it", owner_dir.display()),
+            ));
+            continue;
+        };
+        let Some((_, decls)) = package_manifest_decls.get_mut(owner_id) else {
+            unresolved_diags.push(unresolved(
+                &manifest_rel,
+                "attach it to its owner",
+                format!("`{}` has no npm manifest to own it", owner_dir.display()),
+            ));
+            continue;
+        };
+        match ManifestDecl::new(manifest_rel.clone(), role.clone(), ManifestFormat::PackageJson) {
+            Ok(decl) => {
+                decls.push(decl);
+                index
+                    .platform_mut()
+                    .insert(name, (owner_id.clone(), manifest_rel, role));
             }
-        }
-        if let Some(keys) = self.path_native_keys.get(&rel_path) {
-            for key in keys {
-                self.index.native_mut().insert(key.clone(), current_id.clone());
-            }
-        }
-        // STALE-KEY REWRITE (6): re-point `index.platform` owners at the promoted Prefixed id.
-        if let Some(keys) = self.path_platform_keys.get(&existing_path) {
-            for key in keys {
-                if let Some((_, manifest_rel, role)) = self.index.platform().get(key).cloned() {
-                    self.index
-                        .platform_mut()
-                        .insert(key.clone(), (existing_id.clone(), manifest_rel, role));
-                }
-            }
-        }
-        if let Some(keys) = self.path_platform_keys.get(&rel_path) {
-            for key in keys {
-                if let Some((_, manifest_rel, role)) = self.index.platform().get(key).cloned() {
-                    self.index
-                        .platform_mut()
-                        .insert(key.clone(), (current_id.clone(), manifest_rel, role));
-                }
-            }
-        }
-        let existing_set = self
-            .claiming_ecosystems
-            .get(&existing_path)
-            .cloned()
-            .unwrap_or_default();
-        let current_set = self.claiming_ecosystems.get(&rel_path).cloned().unwrap_or_default();
-        self.promoted_siblings
-            .entry(name.clone())
-            .or_default()
-            .extend([(existing_id, existing_set), (current_id, current_set)]);
-    }
-
-    /// After every path is assigned, so each owner's id is final (post-promotion).
-    fn attach_platforms(&mut self, attached_platforms: BTreeMap<PathBuf, (PathBuf, String, ManifestRole)>) {
-        for (platform_dir, (owner_dir, name, role)) in attached_platforms {
-            let manifest_rel = platform_dir.join("package.json");
-            let owner = self.package_manifest_decls.iter_mut().find(|(_, (path, decls))| {
-                *path == owner_dir && decls.iter().any(|d| d.format == ManifestFormat::PackageJson)
-            });
-            let Some((owner_id, (_, decls))) = owner else {
-                self.unresolved.push(unresolved(
-                    &manifest_rel,
-                    "attach it to its owner",
-                    format!("`{}` has no npm manifest to own it", owner_dir.display()),
-                ));
-                continue;
-            };
-            match ManifestDecl::new(manifest_rel.clone(), role.clone(), ManifestFormat::PackageJson) {
-                Ok(decl) => {
-                    decls.push(decl);
-                    self.index
-                        .platform_mut()
-                        .insert(name, (owner_id.clone(), manifest_rel, role));
-                }
-                Err(error) => self
-                    .unresolved
-                    .push(unresolved(&manifest_rel, "declare its platform manifest", error)),
+            Err(error) => {
+                unresolved_diags.push(unresolved(&manifest_rel, "declare its platform manifest", error));
             }
         }
     }
 
-    fn finish(self) -> Identified {
-        Identified {
-            package_manifest_decls: self.package_manifest_decls,
-            index: self.index,
-            unresolved: self.unresolved,
-        }
-    }
+    Ok(Identified {
+        package_manifest_decls,
+        index,
+        unresolved: unresolved_diags,
+    })
 }
 
 /// Opens the canonical manifests that `resolve_packages` is about to open one at a time, on several threads: opening

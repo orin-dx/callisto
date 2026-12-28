@@ -2222,3 +2222,81 @@ fn plan_version_populates_changeset_pr_attribution_for_grouped_layout() {
     assert_eq!(style.repository.as_deref(), Some("acme/widgets"));
     assert_eq!(style.changeset_prs.get("a"), Some(&77));
 }
+
+#[test]
+fn check_partial_run_batches_head_and_index_reads_for_dirty_and_staged_cargo_manifests() {
+    struct CountingGitRunner {
+        shows: std::sync::atomic::AtomicUsize,
+        batches: std::sync::atomic::AtomicUsize,
+    }
+    impl CommandRunner for CountingGitRunner {
+        fn run(&self, program: &str, args: &[&str], cwd: &Path) -> Result<CommandOutput, CommandError> {
+            if program == "git" && args.first() == Some(&"show") {
+                self.shows.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }
+            GitRunner.run(program, args, cwd)
+        }
+
+        fn run_with_stdin(
+            &self,
+            program: &str,
+            args: &[&str],
+            cwd: &Path,
+            stdin: &[u8],
+        ) -> Result<CommandOutput, CommandError> {
+            if program == "git" && args == ["cat-file", "--batch"] {
+                self.batches.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }
+            GitRunner.run_with_stdin(program, args, cwd, stdin)
+        }
+    }
+
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    git_init_with_commit(root);
+    std::fs::write(root.join("Cargo.toml"), "[workspace]\nmembers = [\"crates/*\"]\n").unwrap();
+    for i in 0..6 {
+        let dir = root.join(format!("crates/pkg-{i}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("Cargo.toml"),
+            format!("[package]\nname = \"pkg-{i}\"\nversion = \"1.0.0\"\n"),
+        )
+        .unwrap();
+    }
+    commit_all(root, "add workspace");
+
+    // Stage harmless metadata changes (same version) on every Cargo manifest so check_partial_run inspects all of them.
+    for i in 0..6 {
+        let manifest = root.join(format!("crates/pkg-{i}/Cargo.toml"));
+        std::fs::write(
+            &manifest,
+            format!("[package]\nname = \"pkg-{i}\"\nversion = \"1.0.0\"\ndescription = \"edited\"\n"),
+        )
+        .unwrap();
+    }
+    callisto_fixtures::git::git_command()
+        .args(["add", "crates"])
+        .current_dir(root)
+        .output()
+        .expect("git add");
+
+    let runner = CountingGitRunner {
+        shows: std::sync::atomic::AtomicUsize::new(0),
+        batches: std::sync::atomic::AtomicUsize::new(0),
+    };
+    let locator = IgnoreWalkLocator::new(root);
+    let ws = Workspace::load(root.to_path_buf(), &locator, &runner).expect("workspace must load");
+    check_partial_run(&ws).expect("same version in HEAD, index, and disk must pass");
+
+    assert_eq!(
+        runner.shows.load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "dirty/staged Cargo manifests must be served from batched HEAD/index prefetches, not per-package `git show`"
+    );
+    assert_eq!(
+        runner.batches.load(std::sync::atomic::Ordering::SeqCst),
+        2,
+        "expected exactly 1 HEAD batch and 1 index batch"
+    );
+}
