@@ -122,6 +122,16 @@ pub struct InitFacts {
     pub has_maturin_targets: bool,
     /// Every npm workspace a release packs in or `callisto version` refreshes lockfiles in, root first.
     pub npm_workspaces: Vec<NpmWorkspace>,
+    /// Python lockfile managers `callisto version` runs in detected Python workspaces.
+    pub python_lockfile_managers: BTreeSet<PythonLockfileManager>,
+}
+
+/// A Python lockfile manager `callisto version` runs in a workspace.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PythonLockfileManager {
+    Uv,
+    Poetry,
+    Pdm,
 }
 
 /// One npm workspace, found the way `release pack-npm` and the lockfile refresh find it.
@@ -377,8 +387,9 @@ fn detect_facts<L: ProjectLocator, R: CommandRunner>(
         has_napi_targets: false,
         has_maturin_targets: false,
         npm_workspaces: Vec::new(),
+        python_lockfile_managers: BTreeSet::new(),
     };
-    let workspace = if initialized {
+    let workspace = if initialized || templates_only.tag_templates.is_empty() {
         discovered
     } else {
         let config = resolve_config_text(
@@ -482,6 +493,37 @@ fn detect_facts<L: ProjectLocator, R: CommandRunner>(
         .map(|(dir, packs)| NpmWorkspace::detect(&root, dir, packs))
         .collect::<Result<_, _>>()?;
 
+    let mut pypi_manifests: Vec<&Path> = Vec::new();
+    for package in workspace.graph.packages() {
+        for manifest in &package.manifests {
+            if manifest.format == callisto_model::ManifestFormat::PyprojectToml {
+                pypi_manifests.push(&manifest.path);
+            }
+        }
+    }
+    let mut pypi_dirs: BTreeSet<PathBuf> = BTreeSet::new();
+    if !pypi_manifests.is_empty() {
+        pypi_manifests.push(Path::new("pyproject.toml"));
+    }
+    for manifest in pypi_manifests {
+        let dir = crate::workspace_owner::python_workspace_dir(&root, manifest.parent().unwrap_or(Path::new("")))?;
+        pypi_dirs.insert(dir);
+    }
+    let mut python_lockfile_managers = BTreeSet::new();
+    for dir in pypi_dirs {
+        for (lockfile, manager) in [
+            ("uv.lock", PythonLockfileManager::Uv),
+            ("poetry.lock", PythonLockfileManager::Poetry),
+            ("pdm.lock", PythonLockfileManager::Pdm),
+        ] {
+            let path = root.join(&dir).join(lockfile);
+            if callisto_model::strict_fs::exists(&path).map_err(io_err(&path))? {
+                python_lockfile_managers.insert(manager);
+                break;
+            }
+        }
+    }
+
     let matrix = crate::commands::matrix::matrix(&workspace, &crate::commands::matrix::MatrixOptions::default())?;
     let has_kind = |kind| matrix.platform_targets.values().any(|group| group.kind == kind);
 
@@ -492,6 +534,7 @@ fn detect_facts<L: ProjectLocator, R: CommandRunner>(
         has_napi_targets: has_kind(callisto_model::PlatformTargetKind::Napi),
         has_maturin_targets: has_kind(callisto_model::PlatformTargetKind::Maturin),
         npm_workspaces,
+        python_lockfile_managers,
         ..templates_only
     })
 }
@@ -507,7 +550,8 @@ struct TagMatch {
 fn detect_tag_templates<R: CommandRunner, D: DependencyResolver>(
     workspace: &Workspace<'_, R, D>,
 ) -> Result<BTreeMap<String, String>, GraphError> {
-    let all_tags = crate::tags::fetch_all_tags(workspace.git_access())?;
+    let mut all_tags = crate::tags::fetch_all_tags(workspace.git_access())?;
+    all_tags.sort_unstable();
     let mut matches: BTreeMap<String, Vec<TagMatch>> = BTreeMap::new();
     for package in workspace
         .graph
@@ -524,9 +568,12 @@ fn detect_tag_templates<R: CommandRunner, D: DependencyResolver>(
             let Ok(template) = TagTemplate::parse(&rendered) else {
                 continue;
             };
+            let prefix = template.prefix();
+            let start = all_tags.partition_point(|tag| tag.as_str() < prefix);
             // A leading digit keeps `{name}-{version}` from claiming `{name}-v1.0.0` under PEP 440.
-            let tags: Vec<String> = all_tags
+            let tags: Vec<String> = all_tags[start..]
                 .iter()
+                .take_while(|tag| tag.starts_with(prefix))
                 .filter(|tag| {
                     template.extract_version_str(tag).is_some_and(|version| {
                         version.starts_with(|c: char| c.is_ascii_digit()) && Version::parse(version, grammar).is_ok()
@@ -711,7 +758,7 @@ pub type PendingVersionWork = Result<Vec<callisto_model::ReleasePackageId>, Grap
 ///
 /// # Errors
 ///
-/// An empty or repeated triple.
+/// An empty, repeated, or unrecognised triple.
 pub fn validate_targets(targets: &[String]) -> Result<Vec<String>, GraphError> {
     let mut seen = BTreeSet::new();
     for target in targets {
@@ -724,6 +771,9 @@ pub fn validate_targets(targets: &[String]) -> Result<Vec<String>, GraphError> {
         }
         if !seen.insert(target.as_str()) {
             return Err(invalid("it is given more than once"));
+        }
+        if !crate::napi::TARGETS.iter().any(|known| known.triple == target.as_str()) {
+            return Err(invalid("it is not a recognised target triple"));
         }
     }
     Ok(targets.to_vec())
@@ -979,6 +1029,44 @@ const PNPM_SETUP_ACTION: &str = "pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e
 const PNPM_VERSION: &str = "10.34.9";
 const BUN_SETUP_ACTION: &str = "oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0";
 const BUN_VERSION: &str = "1.4.4";
+const UV_SETUP_ACTION: &str = "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2";
+const POETRY_REQUIREMENT: &str = "poetry==2.2.1";
+const PDM_REQUIREMENT: &str = "pdm==2.30.0";
+
+const PYTHON_POETRY_SETUP_STEP: &str = "      - name: Set up Poetry
+        run: |
+          set -euo pipefail
+          python3 -m venv \"$RUNNER_TEMP/poetry-venv\"
+          \"$RUNNER_TEMP/poetry-venv/bin/python\" -m pip install --quiet __POETRY__
+          echo \"$RUNNER_TEMP/poetry-venv/bin\" >> \"$GITHUB_PATH\"
+";
+
+const PYTHON_PDM_SETUP_STEP: &str = "      - name: Set up PDM
+        run: |
+          set -euo pipefail
+          python3 -m venv \"$RUNNER_TEMP/pdm-venv\"
+          \"$RUNNER_TEMP/pdm-venv/bin/python\" -m pip install --quiet __PDM__
+          echo \"$RUNNER_TEMP/pdm-venv/bin\" >> \"$GITHUB_PATH\"
+";
+
+/// The Python lockfile managers `callisto version` runs, for the release PR job.
+fn python_refresh_setup_steps(managers: &BTreeSet<PythonLockfileManager>) -> String {
+    let mut steps = String::new();
+    for manager in managers {
+        match manager {
+            PythonLockfileManager::Uv => {
+                steps.push_str(&workflow_step("Set up uv", None, &[format!("uses: {UV_SETUP_ACTION}")]));
+            }
+            PythonLockfileManager::Poetry => {
+                steps.push_str(&PYTHON_POETRY_SETUP_STEP.replace("__POETRY__", POETRY_REQUIREMENT));
+            }
+            PythonLockfileManager::Pdm => {
+                steps.push_str(&PYTHON_PDM_SETUP_STEP.replace("__PDM__", PDM_REQUIREMENT));
+            }
+        }
+    }
+    steps
+}
 
 /// One step, `if: condition` when given; `fields` are its YAML lines after the name.
 fn workflow_step(name: &str, condition: Option<&str>, fields: &[String]) -> String {
@@ -1131,6 +1219,7 @@ const MATRIX_PYPI_AUTH: &str = "          if [[ -n \"${PYPI_TOKEN:-}\" ]]; then
 
 /// Installs the upload tool into a venv put on the PATH of the later steps; the executing job is the only one with credentials.
 const SIMPLE_TWINE_STEP: &str = "      - name: Install twine
+        if: needs.package.outputs.has_python == 'true'
         run: |
           set -euo pipefail
           python3 -m venv \"$RUNNER_TEMP/publish-venv\"
@@ -1296,6 +1385,10 @@ pub fn render_workflow(
             (
                 "      __NPM_SETUP__\n",
                 WorkflowScalar::trusted(npm_refresh_setup_steps(&facts.npm_workspaces)),
+            ),
+            (
+                "      __PYTHON_SETUP__\n",
+                WorkflowScalar::trusted(python_refresh_setup_steps(&facts.python_lockfile_managers)),
             ),
             (
                 "      __NPM_INSTALL__\n",

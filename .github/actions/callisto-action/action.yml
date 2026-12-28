@@ -75,18 +75,7 @@ runs:
         INPUT_MODE: ${{ inputs.mode }}
       run: bash "$GITHUB_ACTION_PATH/scripts/validate-mode.sh"
     # Calls setup-callisto's script by github.action_path: `uses:` refs resolve against the invoking ref, which may not exist there.
-    - name: Install Rust Toolchain & Cache
-      if: inputs.setup_callisto == 'true'
-      # orin-dx/actions/setup-rust v1.1
-      uses: orin-dx/actions/setup-rust@2521888266780dabc7f5fd4c32b02d6ab82849db
-      with:
-        components: clippy,rustfmt
-        shared-key: "callisto-workspace-shared"
-        save-if: "true"
-      env:
-        CARGO_INCREMENTAL: "0"
-        CARGO_REGISTRY_SPARSE: "true"
-    - name: Install or Build Callisto Binary
+    - name: Install Callisto Binary
       if: inputs.setup_callisto == 'true'
       shell: bash
       env:

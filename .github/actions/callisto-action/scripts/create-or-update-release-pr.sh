@@ -211,14 +211,13 @@ else
   verify_current > /dev/null
 fi
 
-label_exists=$(gh_retry label list --limit 1000 --json name --jq 'any(.[]; .name == env.INPUT_PR_LABEL)')
-if [[ "$label_exists" != true ]]; then
+existing_labels=$(gh_retry label list --limit 1000 --json name --jq '.[].name')
+if ! grep -Fxq -- "$INPUT_PR_LABEL" <<< "$existing_labels"; then
   gh_retry label create "$INPUT_PR_LABEL" --color 0e8a16 --description 'Callisto release packages'
 fi
 while IFS= read -r label; do
   name=$(jq -r '.name' <<< "$label")
-  label_present=$(NAME="$name" gh_retry label list --limit 1000 --json name --jq 'any(.[]; .name == env.NAME)')
-  if [[ "$label_present" != true ]]; then
+  if ! grep -Fxq -- "$name" <<< "$existing_labels"; then
     gh_retry label create "$name" --color "$(jq -r '.color' <<< "$label")" --description "$(jq -r '.description' <<< "$label")"
   fi
 done < <(jq -c '.labels[]? | select(.applied)' <<< "$report")

@@ -112,7 +112,7 @@ if [[ "$out" != *"TAG_NAME=callisto@0.22.0-rc.1"* || "$out" == *"git ls-remote"*
 else
   echo "PASS test_bare_prerelease_version_becomes_its_release_tag"
 fi
-for bad in "callisto-cli@0.21.0" "v0.21.0" "main" "callisto@" "callisto@latest" "callisto@0.21.0/../x" "0.21.0 x" $'0.21.0\nx'"-0.21.0" "../0.21.0" ""; do
+for bad in "callisto-cli@0.21.0" "v0.21.0" "main" "callisto@" "callisto@latest" "callisto@0.21.0/../x" "0.21.0 x" $'0.21.0\nx' "-0.21.0" "../0.21.0" ""; do
   out=$(run_case "$bad" "" "$TAGS")
   if [[ "$out" != *"::error::setup-callisto version must be latest, a release version such as 0.21.0, or a release tag such as callisto@0.21.0"* \
     || "$out" != *"EXIT=1"* || "$out" == *"TAG_NAME="* ]]; then
