@@ -1,0 +1,19 @@
+{
+  "tool_use_id": "toolu_01YJnNkzuCnT6BMDZ62D1St7",
+  "agent_id": "a3152cc579ebb374c",
+  "subagent_type": "general-purpose",
+  "task_description": "Move forge-repository to changelog",
+  "files": [
+    ".changeset/keen-wolves-surge.md"
+  ],
+  "token_usage": {
+    "input_tokens": 146,
+    "cache_creation_tokens": 137230,
+    "cache_read_tokens": 8333937,
+    "output_tokens": 37268,
+    "api_call_count": 73
+  },
+  "started_at": "2026-12-28T13:56:21.459695-08:00",
+  "completed_at": "2026-12-28T14:09:04.068529-08:00",
+  "transcript_unavailable_reason": "transcript unreadable"
+}
