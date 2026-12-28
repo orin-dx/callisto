@@ -14,7 +14,7 @@ What Callisto promises to keep working from 1.0, and what it does not. A breakin
 | Changesets | The `.changeset/*.md` format and `pre.json` stay compatible with `@changesets/cli` 2.x and 3.x. A note's reserved `_` metadata mapping (3.1) is accepted and kept in archived notes; Callisto does not use it to render changelogs. `pre.json` is read in either shape and written back in the shape read: 2.x (`mode`, `tag`, `initialVersions`, `changesets`) or 3.x (`mode`, `tag`, with applied notes in `.changeset/pre/`). A cycle `callisto pre enter` starts uses the 2.x shape. The bare package name is the key unless another ecosystem has a package of that name, in which case the key is `ecosystem/name`. |
 | Error codes | A code keeps naming the same condition and is never reused. New codes may appear. |
 | Tag names | `{name}@{version}` by default, `ecosystem/name@{version}` once another ecosystem has a package of that name. Pin a name with `tag-template` if a stable tag matters to your tooling. |
-| The GitHub Actions | The inputs of `callisto-action` and `setup-callisto`. Only the inputs and outputs documented as supported are promised; those marked Internal are not. The floating `v1` tag moves only on stable releases; pin a commit for a fixed version. |
+| The GitHub Actions | The inputs of `callisto-action`, `setup-callisto`, and `callisto-validate`. Only the inputs and outputs documented as supported are promised; those marked Internal are not. The floating `v1` tag moves only on stable releases; pin a commit for a fixed version. |
 
 ## CI plumbing
 

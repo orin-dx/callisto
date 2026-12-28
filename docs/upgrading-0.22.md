@@ -58,7 +58,7 @@ Do these in order when moving from 0.21.x to 0.22.0. Each step ends with how you
 
 8. Drop `--forge-repository` from scripted `callisto init` calls, and `--refresh-lockfiles` from `callisto version` calls (lockfiles refresh by default; use `--no-refresh-lockfiles` to skip). Worked: the scripts run without a usage error.
 
-9. Match `E309` where scripts matched `E216`, `E217`, `E218` or `E282`, and match `package-rule-matched-nothing` where they read `package-set-matched-nothing` from `--json`. In `init` runs, a scoped npm package with no `publishConfig.access` is refused with E342 when `access` is `restricted` or absent: set `publishConfig.access` in each listed `package.json`, or pass `--yes` to publish it as public. Worked: `callisto release plan --dry-run --package <ecosystem/name> --out plan.json` exits 2 with `E309`, and `callisto init` completes.
+9. Match `E309` where scripts matched `E216`, `E217`, `E218` or `E282`, and match `package-rule-matched-nothing` where they read `package-set-matched-nothing` from `--format json`. In `init` runs, a scoped npm package with no `publishConfig.access` is refused with E342 when `access` is `restricted` or absent: set `publishConfig.access` in each listed `package.json`, or pass `--yes` to publish it as public. Worked: `callisto release plan --dry-run --package <ecosystem/name> --out plan.json` exits 2 with `E309`, and `callisto init` completes.
 
 ## Workflow
 
@@ -71,12 +71,12 @@ Do these in order when moving from 0.21.x to 0.22.0. Each step ends with how you
     diff callisto-release.old.yml .github/workflows/callisto-release.yml
     ```
 
-    `init --workflow` writes only the workflow when `callisto.toml` exists. Worked: the new file has a credential-free job per ecosystem you publish (`package-cargo`, `pack-npm`, `build-python`), and only `execute` references `secrets.`.
+    `init --workflow` writes only the workflow when `callisto.toml` exists. Worked: the new file has a credential-free packaging stage (`package` in the simple workflow, or per-ecosystem `package-cargo`, `pack-npm`, and `build-python` jobs in the build-matrix workflow), and only `execute` references `secrets.`.
 
 11. Release by a push that adds or changes the release decision file. The simple workflow no longer publishes just because an untagged version was merged. Worked: merging an unrelated change publishes nothing.
 
 ## Publish hooks
 
-12. npm publishes now run `npm publish <tarball> --ignore-scripts`, so `prepublishOnly`, `publish` and `postpublish` no longer run. `prepack` and `prepare` run in the pack job, which has no registry credentials. Move work that must happen at publish time into `prepack`, or into a step of your own after `execute`. Worked: `callisto release --dry-run` shows the work happening where you moved it.
+12. npm publishes now run `npm publish <tarball> --ignore-scripts`, so `prepublishOnly`, `publish` and `postpublish` no longer run. `prepack` and `prepare` run in the pack job, which has no registry credentials. Move work that must happen at publish time into `prepack`, or into a step of your own after `execute`. Worked: running your workspace package manager's pack command (such as `npm pack --dry-run` or `pnpm pack --dry-run`) runs your `prepack` script and produces the expected tarball contents (`callisto release --dry-run` does not execute `prepack` or npm scripts).
 
 13. Run `callisto release plan` again. A release plan saved by an earlier version is refused with E215. Worked: `callisto release execute` accepts the new plan.

@@ -16,7 +16,7 @@
 
 ---
 
-Callisto turns per-package changesets into a version plan for Cargo, npm/pnpm, and Python/PyPI workspaces. It reads native manifests to decide which dependents need updates, then prepares the files and release operations for review.
+Callisto turns per-package changesets into a version plan for Cargo, npm/pnpm/yarn/bun, and Python/PyPI workspaces. It reads native manifests to decide which dependents need updates, then prepares the versioned files and release operations for review.
 
 ## A change through Callisto
 
@@ -24,7 +24,7 @@ Suppose `service` depends on a Cargo crate `core` at `^0.2`. A contributor recor
 
 ```sh
 callisto add --package cargo/core:minor --summary "Add streaming API"
-callisto version --dry-run
+callisto version --dry-run --diff
 ```
 
 With the default cascade policy, the plan is:
@@ -35,10 +35,10 @@ With the default cascade policy, the plan is:
 | `service` | `1.4.2`, requires `core ^0.2` | `1.4.3` from the default patch cascade; requirement updated to `^0.3` |
 | Unrelated npm or Python package | Its current version | No bump just because it shares the repo |
 
-The dependency requirement triggers the `service` bump; sharing a repo does not. Callisto does not infer arbitrary cross-language dependencies. Explicit version groups can couple packages that should move together.
+The dependency requirement triggers the `service` bump; sharing a repo does not. Callisto does not infer arbitrary cross-language dependencies. Explicit version groups couple packages that should move together.
 
 - `callisto version` updates affected manifests, lockfiles, and changelogs for review and commit.
-- The release workflow uses native publishers and coordinates configured tags, GitHub releases, and assets. Package owners retain their hooks and credentials.
+- Releases publish through native tools (`cargo publish`, `npm publish <tarball> --ignore-scripts`, `twine upload`) and coordinate Git tags, GitHub releases, and binary assets. For npm, `prepack` and `prepare` run when packing without registry credentials; publish-time hooks (`prepublishOnly`, `publish`, `postpublish`) do not run.
 
 ```mermaid
 %%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 56}, 'themeVariables': {'fontFamily': 'Inter, ui-sans-serif, system-ui, sans-serif', 'fontSize': '14px', 'lineColor': '#94a3b8', 'edgeLabelBackground': '#ffffff'}}}%%
@@ -50,7 +50,7 @@ flowchart LR
     classDef output fill:#ecfdf5,stroke:#10b981,stroke-width:1.5px,color:#064e3b,rx:10px,ry:10px,font-weight:600;
 
     changesets["<b>Changesets</b><br/>release intent"] --> plan["<b>Version plan</b><br/>dependency-aware"]
-    manifests[("<b>Native manifests</b><br/>Cargo · npm/pnpm · Python")] --> plan
+    manifests[("<b>Native manifests</b><br/>Cargo · npm · Python")] --> plan
     plan --> updates["<b>Version updates</b><br/>manifests · changelogs · lockfiles"]
     updates --> review{{"<b>Review and commit</b><br/>versioned state"}}
     review --> release["<b>Release</b><br/>configured operations"]
@@ -63,7 +63,7 @@ flowchart LR
     class outputs output
 ```
 
-Callisto is pre-v1. The [guide](docs/how-callisto-works.md) covers current support, known limits, and when another tool may be a better fit, and [stability](docs/stability.md) says what will and will not change.
+Callisto is pre-v1. See the [workflow guide](docs/how-callisto-works.md) for day-to-day usage, [migrating from Changesets](docs/migrating-from-changesets.md) if you already use `@changesets/cli`, and [stability](docs/stability.md) for compatibility guarantees.
 
 ## Install
 
@@ -85,9 +85,7 @@ proto install callisto
 cargo install callisto-cli
 ```
 
-Upgrading from 0.21.x: follow the [0.22 checklist](docs/upgrading-0.22.md).
-
-**Release binaries**, the latest from [GitHub Releases](https://github.com/orin-dx/callisto/releases) for this machine:
+**Release binaries**, the latest from [GitHub Releases](https://github.com/orin-dx/callisto/releases) (see the [changelog](crates/callisto-cli/CHANGELOG.md) for release notes and upgrade details):
 
 ```bash
 target="$(uname -m | sed s/arm64/aarch64/)-$(uname -s | sed 's/Darwin/apple-darwin/;s/Linux/unknown-linux-gnu/')"
@@ -98,105 +96,89 @@ On a musl system such as Alpine, set `target=x86_64-unknown-linux-musl`. For a f
 
 ## Quick start
 
-Start in a Git repository whose `origin` is a hosted HTTPS or SSH URL (a local path or `file://` remote is refused for real releases, which accept an https:// or ssh://git@ URL, or git@host:owner/repo, without credentials; `init` and `release --dry-run` treat it like no origin) and with registry credentials. This example publishes from your machine; to publish from CI instead, keep the workflow `init` writes and see [releasing](docs/releasing.md).
+Run these steps in a Git repository with a GitHub `origin` remote:
 
-```bash
-# 1. Detect packages, write callisto.toml and .changeset/, preview the first release.
-#    --no-workflow skips the GitHub Actions release workflow it writes for a GitHub origin.
-callisto init --yes --no-workflow
+1. **Initialize the workspace and CI workflow.** Detect packages and write `callisto.toml`, `.changeset/`, and `.github/workflows/callisto-release.yml`, then commit and push:
 
-# 2. Record a pending change against a package: cargo/<crate>, npm/<name> (npm/@scope/name) or pypi/<name>
-callisto add --package cargo/my-crate:minor --summary "Add authentication middleware"
+   ```bash
+   callisto init
+   git add callisto.toml .changeset/ .github/workflows/callisto-release.yml
+   git commit -m "chore: configure callisto releases"
+   git push
+   ```
 
-# 3. See pending changesets and the version bumps they imply
-callisto status
+2. **Enable Release PR creation in GitHub.** Under **Settings -> Actions -> General**, turn on **Allow GitHub Actions to create and approve pull requests**. Protect your default branch to require pull requests and reviews (**Settings -> Rules**).
 
-# 4. Commit the configuration and pending change; add .github/ too when init wrote a workflow
-git add callisto.toml .changeset/
-git commit -m "chore: configure releases and record pending changes"
+3. **Add registry secrets.** Under **Settings -> Secrets and variables -> Actions**, add the secrets for the ecosystems you publish (`CARGO_REGISTRY_TOKEN`, `NPM_TOKEN`, `PYPI_TOKEN`; see [publishing](docs/publishing.md#generated-callisto-workflows)).
 
-# 5. Consume changesets, bump manifests, update changelogs and lockfiles
-callisto version
+4. **Record a change.** Create a changeset on a branch, open a PR, and merge it to your default branch:
 
-# 6. Commit the staged release changes; release requires a clean checkout
-git commit -m "chore(release): version packages"
+   ```bash
+   callisto add --package cargo/my-crate:minor --summary "Add authentication middleware"
+   ```
 
-# 7. Preview, then publish
-callisto release --dry-run
-callisto release
-```
+5. **Merge the Release PR.** Callisto opens (and updates on every push) a Release PR containing version bumps, changelogs, lockfile updates, and a publish plan. Merging it publishes the packages, pushes Git tags, and creates GitHub releases.
 
-Drop `--no-workflow` to publish from GitHub Actions instead: a push to the default branch opens a release PR, and merging it publishes. A first release of a Cargo crate needs a `description` and a `license`; Callisto stops with a fix before publishing anything if they are missing.
+**Releasing locally instead?** Initialize with `callisto init --no-workflow`, run `callisto version` to bump manifests, lockfiles, and changelogs, commit the staged changes, and run `callisto release --dry-run` followed by `callisto release` from a clean checkout with local registry credentials (see [releasing](docs/releasing.md#local-release-callisto-release)).
 
-Run `callisto --help` for prerelease mode, snapshots, CI checks, JSON output, and shell completions.
+A first crates.io release requires `description` and `license` (or `license-file`) in `Cargo.toml`; Callisto stops before publishing if either is missing. Run `callisto --help` for prereleases, snapshots, CI checks, JSON output, and shell completions.
 
 ## What you get
 
 ### Versioning from changesets
 
-- Contributors record release intent with `callisto add`, by flags or an interactive wizard. The `.changeset/*.md` files stay compatible with `@changesets/cli` ([stability](docs/stability.md)).
-- `callisto status` shows each package's planned bump. `status --check` exits 1 on an error-level diagnostic, so it works as a CI gate ([releasing](docs/releasing.md#pr-pre-flight-verification)).
-- `callisto version` bumps manifests, rewrites dependency requirements, writes changelogs, refreshes lockfiles (`--no-refresh-lockfiles` skips that) and stages the result for review ([guide](docs/how-callisto-works.md#a-change-through-the-system)).
-- A bump reaches dependents by the `[cascade]` policy: `mode` (`out-of-range` or `always`), `bump-severity`, `peer-escalation` and `preserve-npm-ranges` ([config](docs/config.md#cascade)).
-- A mistyped package name gets up to three `did you mean` suggestions, and a wrong ecosystem is caught too ([errors](docs/errors.md)).
+- Contributors record release intent with `callisto add`, by flags or an interactive wizard. The `.changeset/*.md` files stay compatible with `@changesets/cli` ([migrating from Changesets](docs/migrating-from-changesets.md), [stability](docs/stability.md)).
+- `callisto status` shows pending changesets and planned bumps. `callisto status --check --since origin/main` fails CI when a PR modifies a package that no changeset names ([workflow guide](docs/how-callisto-works.md#2-pr-validation-in-ci)).
+- `callisto version --dry-run --diff` previews exact manifest, changelog, and changeset diffs before touching disk. `callisto version` applies them, refreshes lockfiles (`--no-refresh-lockfiles` skips that), and stages the result for review.
+- Built-in changelog formatting (`[changelog] layout = "grouped"`, the default) adds dates, GitHub compare links, and PR `#N` links automatically without external changelog plugins ([config](docs/config.md#changelog)).
+- Dependent bumps follow the `[cascade]` policy: `mode` (`out-of-range` or `always`), `bump-severity`, `peer-escalation`, and `preserve-npm-ranges` ([config](docs/config.md#cascade)).
+- Mistyped package names get up to three `did you mean` suggestions, and wrong ecosystems are caught too ([errors](docs/errors.md)).
 
 ### Control over what moves together
 
-- `[[fixed-group]]` members bump in lock-step. `[[linked-group]]` members share the highest severity and align to the highest target version ([config](docs/config.md#fixed-group-and-linked-group)).
-- `[[package]]` rules, matched by exact name or by glob, override per package: `release-trigger`, `publish-to`, `tag-template`, `previous-tag-templates` for renamed packages, `changelog` and `pre-major-inference` ([config](docs/config.md#package)).
-- `[registries]` adds private or alternate cargo, npm and PyPI registries, each with its own `url`, `publish-timeout` and `confirm-timeout` ([config](docs/config.md#registries)).
-- An unknown key in `callisto.toml` is an error, so a typo fails instead of being ignored ([config](docs/config.md)).
+- `[[fixed-group]]` members bump in lock-step. `[[linked-group]]` members that are releasing share the highest severity and align to the highest target version ([config](docs/config.md#fixed-group-and-linked-group)).
+- `[[package]]` rules, matched by exact name or glob, override per package: `release-trigger`, `publish-to`, `tag-template`, `previous-tag-templates` for renamed packages, `changelog`, and `pre-major-inference` ([config](docs/config.md#package)).
+- `[registries]` configures private or alternate Cargo, npm, and PyPI registries, each with its own `publish-timeout` and `confirm-timeout` ([config](docs/config.md#registries)).
+- Unknown keys in `callisto.toml` are rejected so typos fail immediately instead of being ignored ([config](docs/config.md)).
 
 ### Beyond changesets
 
-- `release-trigger = "auto"` infers bumps from conventional commits. `pre-major-inference` softens them for `0.y` packages that have a prior release: `conservative` turns a major into a minor, and `conservative-feat` also turns a minor into a patch ([config](docs/config.md#package)).
-- `callisto pre enter <tag>` and `pre exit` run prerelease mode; the tag must be a valid SemVer prerelease ([errors](docs/errors.md)).
-- `callisto snapshot --tag <tag>` writes throwaway versions, such as `0.0.0-<tag>-<sha>` in a Cargo workspace, without writing changelogs or consuming changesets, and `release` refuses to publish them (E169) ([versioning](docs/architecture/versioning.md)).
-- `[changelog] layout` chooses `grouped` (Major, Minor and Patch Changes under a dated heading, with a compare link when the GitHub repository is known) or `flat` ([config](docs/config.md#changelog)).
+- `release-trigger = "auto"` infers bumps from conventional commits. `pre-major-inference` softens them for `0.y` packages with a prior release: `conservative` turns a major into a minor, and `conservative-feat` also turns a minor into a patch ([config](docs/config.md#package)).
+- `callisto pre enter <tag>` and `callisto pre exit` run prerelease mode with npm dist-tags, PEP 440 prereleases, and GitHub prerelease flags ([workflow guide](docs/how-callisto-works.md#3-prereleases)).
+- `callisto snapshot --tag <tag>` writes throwaway versions (such as `0.0.0-<tag>-<sha>`) without modifying changelogs or consuming changesets; `callisto release` refuses to publish snapshots (E169) ([workflow guide](docs/how-callisto-works.md#4-snapshots)).
 
-### Releasing
+### Releasing and CI
 
-- `callisto release` publishes each package whose current version has no tag, using the ecosystem's own tool (`cargo publish`, `twine upload`, and `npm publish <tarball>` for every npm package), then creates the tag and the GitHub release. `--dry-run` prints the plan first ([releasing](docs/releasing.md#local-release-callisto-release)).
-- The order follows dependencies: platform packages publish before their npm owner, and a package's tag and release wait for every one of its registry publishes ([architecture](docs/architecture/release.md)).
-- A published version must show on the registry before anything is tagged or announced; `confirm-timeout` sets the wait ([releasing](docs/releasing.md#release-identity-and-recovery)).
-- Product binaries are declared with `[release] product-package` with `targets` and an `asset-name` template, plus `[[release.artifact]]` entries for irregular names and attach to the product's GitHub release ([config](docs/config.md#release)).
-- Tags are `{name}@{version}`, or `ecosystem/name@{version}` when another ecosystem has a package of that name; `tag-template` overrides them ([stability](docs/stability.md)). Release notes come from the package's changelog section.
-- One release PR, rebuilt on every push to the default branch, holds the versions, the changelogs and a "Merging will publish" plan. Merging it is the approval ([releasing](docs/releasing.md#release-pr-and-approval)).
-- A failed release can be rerun. Versions, tags and releases that already landed are adopted, not repeated, and a receipt is written only when every operation succeeded ([releasing](docs/releasing.md#publication-checks)).
-- The generated build workflow attests each Cargo binary asset with GitHub build provenance, and `release execute` checks its SHA-256 and runs `gh attestation verify` before uploading it. npm provenance is on when the publishing job sets `NPM_CONFIG_PROVENANCE` ([publishing](docs/publishing.md#provenance)).
-- napi-rs platform packages take their owner's version, and the generated workflow builds each `napi.targets` addon ([releasing](docs/releasing.md#platform-package-publish-order)).
-
-### CI and automation
-
-- `callisto init` detects packages and writes `callisto.toml` and `.changeset/`. With a GitHub origin it also writes `.github/workflows/callisto-release.yml` unless you pass `--no-workflow` ([releasing](docs/releasing.md#generated-workflows)).
-- The simple workflow has a `version-pr` job that keeps the release PR current, a `package` job without secrets that plans the release and builds or packs what it publishes, and an `execute` job that publishes exactly those files. Packing uses the workspace's own manager (`npm`, `pnpm`, `yarn` or `bun`), but `npm` uploads the tarball, so its authentication and scoped-registry routing apply; Yarn and Bun registry settings are not used ([publishing](docs/publishing.md#package-managers)). With binaries or napi targets it becomes version-pr, plan, build, attest, optional Python build, crate packaging and npm pack jobs, and execute. Only `execute` gets registry secrets.
-- `callisto-action` runs in `mode: version-pr` (create or update the release PR), `mode: release` (run `callisto release`) or `mode: execute` (run `callisto release execute` on a prepared handoff directory). `setup-callisto` installs Callisto on GitHub-hosted runners and always checks the release archive with `gh attestation verify`; other environments follow [install in CI](docs/install-in-ci.md). `callisto-validate` runs `status --check` and `release --dry-run` for your PR workflow ([releasing](docs/releasing.md#pr-pre-flight-verification)).
-- To adopt it: run `callisto init`, add the registry secrets it names, and require pull requests and reviews on the default branch.
+- The generated GitHub Actions workflow keeps one Release PR current, builds and packs release files without registry secrets, and publishes those exact files in a separate `execute` job that holds credentials ([releasing](docs/releasing.md#generated-workflows)).
+- Publication follows dependency and platform order: napi-rs platform packages publish before their npm owner, and tags and GitHub releases wait for every registry publish to appear on the registry (`confirm-timeout`).
+- Product binaries declared under `[release]` build per target, get GitHub build provenance attestations verified before upload, and attach to the product's GitHub release. npm provenance is enabled automatically when `NPM_CONFIG_PROVENANCE=true` ([publishing](docs/publishing.md#provenance)).
+- Failed releases are safe to rerun: already-landed registry versions, tags, and GitHub releases are adopted instead of repeated, and a receipt is written only when every operation succeeds ([releasing](docs/releasing.md#emergency-recovery-runbook)).
+- `callisto-validate` runs `status --check` (with optional `since: origin/main`) and `release --dry-run` on pull requests; `setup-callisto` installs Callisto in CI with verified release attestations ([install in CI](docs/install-in-ci.md)).
 
 ### Scripting and stability
 
-- `--format json` works on every command that reports a result. Each report carries `schemaVersion`, `command` and `dryRun`, with camelCase fields, and `callisto schema --type <report>` prints its JSON Schema ([stability](docs/stability.md)).
-- Exit codes are 0 for success, 1 for failure, 2 for a bad flag or argument and 130 for a cancelled prompt (nothing was written). With `--format json` a failure ends stderr with one JSON error document and leaves stdout empty; a bad flag prints clap's usage text instead ([stability](docs/stability.md)). Every error has a code listed in [errors](docs/errors.md).
-- `--dry-run` is accepted on every command and changes nothing.
-- Release binaries cover macOS (arm64, x86_64) and Linux (x86_64 glibc and musl, arm64) ([install](#install)).
+- `--format json` works on every reporting command. Reports carry `schemaVersion`, `command`, and `dryRun` with camelCase fields; `callisto schema --type <report>` prints JSON Schema ([stability](docs/stability.md)).
+- Exit codes: `0` success, `1` failure, `2` usage error, `130` cancelled prompt (nothing written). Under `--format json`, failures write one JSON error document to stderr and leave stdout empty. Every error has a code in [errors](docs/errors.md).
+- `--dry-run` is accepted on every command and previews planned actions without writing files or publishing.
 
 ### Limits
 
-- Cargo, npm and PyPI only.
-- Dependencies across languages are not inferred; use groups to move packages together ([guide](docs/how-callisto-works.md#current-support)).
-- Python versions must be static (PEP 621) or Poetry. Maturin gets no generated workflow, and Cargo plus maturin in one directory fails with E007 ([publishing](docs/publishing.md#current-python-support-limits)).
-- Generated workflows are GitHub Actions only, and build only Cargo binaries and napi addons; other products need a manual workflow ([releasing](docs/releasing.md#generated-workflows)).
-- A release across several registries is not atomic ([guide](docs/how-callisto-works.md#current-support)).
-- Registry credentials are tokens passed to the native tools. Native npm and twine handle tokenless publishing; see [Tokenless trusted publishing](docs/publishing.md#tokenless-trusted-publishing). It is not yet verified against real registries.
-- `release` requires the workspace to be at the repository root; `status` and `version` also work in a subdirectory ([releasing](docs/releasing.md#local-release-callisto-release)).
+- Cargo, npm (npm, pnpm, yarn, bun), and PyPI only.
+- Cross-language dependencies are not inferred; use groups to move packages together ([workflow guide](docs/how-callisto-works.md#current-support)).
+- Python versions must be static PEP 621 or Poetry. Co-located Cargo and Maturin fail discovery (E007), and Maturin gets no generated workflow ([publishing](docs/publishing.md#current-python-support-limits)).
+- Generated workflows target GitHub Actions and build Cargo binaries and napi-rs addons; other binary products need a manual builder workflow ([releasing](docs/releasing.md#generated-workflows)).
+- Multi-registry releases are not atomic.
+- Tokenless trusted publishing (OIDC) is delegated to native `npm` and `twine` and is not yet verified against live registries ([publishing](docs/publishing.md#tokenless-trusted-publishing)).
+- `callisto release` requires the workspace at the Git repository root; `status` and `version` also work in a subdirectory.
 - Windows is not supported ([stability](docs/stability.md)).
 
 ## Documentation
 
-- [Guide](docs/how-callisto-works.md): release model, example, and supported layouts.
-- [Releasing](docs/releasing.md): local and CI workflows, limits, and recovery.
-- [Publishing](docs/publishing.md): registry credentials.
-- [Configuration](docs/config.md) and [errors](docs/errors.md): references.
+- [How Callisto works](docs/how-callisto-works.md): day-to-day, PR validation, prerelease, and snapshot workflows.
+- [Migrating from Changesets](docs/migrating-from-changesets.md): moving from `@changesets/cli` and `changesets/action`.
+- [Publishing](docs/publishing.md): registry secrets, private registries, provenance, and package manager rules.
+- [Releasing](docs/releasing.md): CI workflows, supported targets, local releases, and recovery runbook.
+- [Configuration](docs/config.md), [errors](docs/errors.md), and [stability](docs/stability.md): references.
 - [Contributing](CONTRIBUTING.md) and [security](SECURITY.md): project information.
 
 ## License

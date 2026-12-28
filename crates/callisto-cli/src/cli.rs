@@ -26,7 +26,7 @@ pub struct GlobalArgs {
     #[arg(
         long,
         global = true,
-        help = "Preview manifest and file changes without writing to disk"
+        help = "Preview planned actions without writing files or publishing"
     )]
     pub dry_run: bool,
 }
@@ -300,7 +300,7 @@ pub struct ComposePrBodyArgs {
     /// Existing PR body text to merge with, or `-` to read it from stdin.
     #[arg(long, value_name = "TEXT|-")]
     pub existing_body: Option<String>,
-    /// The release branch the body tells readers to make manual edits on.
+    /// The managed release branch named in the PR body's workflow instructions.
     #[arg(long)]
     pub branch: Option<String>,
     /// Render from the preview `version --emit-preview` wrote, instead of
@@ -534,7 +534,7 @@ pub struct ReleaseExecuteArgs {
     /// Explicit path to the durable release intent JSON document.
     #[arg(long, value_name = "FILE")]
     pub intent: PathBuf,
-    /// Explicit artifact manifest path required when the intent declares binary slots.
+    /// Explicit artifact manifest path required when the intent declares binary slots or seals Python distributions or npm tarballs.
     #[arg(long, value_name = "FILE")]
     pub artifact_manifest: Option<PathBuf>,
     /// Directory containing the exact regular artifact files named by the manifest.

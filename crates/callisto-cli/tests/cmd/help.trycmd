@@ -17,7 +17,7 @@ Commands:
 Options:
       --format <FORMAT>  Output format for command results [default: text] [possible values: text, json]
       --cwd <CWD>        Workspace directory to operate in (defaults to the current directory) [default: .]
-      --dry-run          Preview manifest and file changes without writing to disk
+      --dry-run          Preview planned actions without writing files or publishing
   -h, --help             Print help
   -V, --version          Print version
 

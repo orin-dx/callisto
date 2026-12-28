@@ -1,6 +1,6 @@
 # 13. An interrupted `version` run resumes from its recorded inputs
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 
