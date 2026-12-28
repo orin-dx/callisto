@@ -6,10 +6,13 @@ use callisto_model::{CommandRunner, ManifestFormat, PublishTarget, ReleaseIntent
 use crate::{DependencyResolver, GraphError, Workspace};
 
 use super::capability::{
-    derive_release_intent_unmoved, names_taken_by_other_projects, observe_source, published_packages,
-    unsatisfied_packages, ReleaseCheckout, UncheckedName,
+    names_taken_by_other_projects, observe_source, published_packages, unsatisfied_packages, ReleaseCheckout,
+    UncheckedName,
 };
-use super::derive::{derive_release_intent_with_prepared, ArtifactBuildPolicy, GitRemoteRequirement};
+use super::derive::{
+    derive_release_intent_with_prepared, derive_release_intent_with_prepared_for, ArtifactBuildPolicy,
+    GitRemoteRequirement, PreparedDerivation,
+};
 
 /// How a local release observes its source commit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -287,17 +290,15 @@ pub(super) fn refuse_a_crate_crates_io_would_reject<R: CommandRunner, D: Depende
 fn refuse_a_name_another_project_owns<R: CommandRunner, D: DependencyResolver>(
     workspace: &Workspace<'_, R, D>,
     decision: &callisto_model::ReleaseDecisionV1,
-    source: &SourceIdentity,
+    prepared: &PreparedDerivation,
     mode: LocalReleaseSource,
 ) -> Result<Vec<UncheckedName>, GraphError> {
     let first_releases = first_release_packages(workspace, decision)?;
     // Without an `origin` push URL a preview cannot tell whose repository the registry names.
-    if first_releases.is_empty() || (mode == LocalReleaseSource::Preview && workspace.origin()?.preview().is_none()) {
+    if first_releases.is_empty() || (mode == LocalReleaseSource::Preview && prepared.git_remote.is_none()) {
         return Ok(Vec::new());
     }
-    let (_, prepared) =
-        derive_release_intent_with_prepared(workspace, decision, source.clone(), None, &mut Vec::new())?;
-    let check = names_taken_by_other_projects(&workspace.root, workspace.runner, &prepared, &first_releases)?;
+    let check = names_taken_by_other_projects(&workspace.root, workspace.runner, prepared, &first_releases)?;
     match check.taken.into_iter().next() {
         Some(taken) => Err(GraphError::ReleaseNameTaken {
             package: taken.package.to_string(),
@@ -317,7 +318,7 @@ fn refuse_a_published_version_left_behind<R: CommandRunner, D: DependencyResolve
     workspace: &Workspace<'_, R, D>,
     decision: &callisto_model::ReleaseDecisionV1,
     resumable: &std::collections::BTreeSet<ReleasePackageId>,
-    source: &SourceIdentity,
+    prepared: &PreparedDerivation,
     mode: LocalReleaseSource,
     observation: Observation,
 ) -> Result<(), GraphError> {
@@ -326,13 +327,11 @@ fn refuse_a_published_version_left_behind<R: CommandRunner, D: DependencyResolve
     }
     let moved = super::version_commit::packages_moved_past_their_version(workspace, decision, resumable)?;
     // Without an `origin` push URL a preview cannot observe the registry either.
-    if moved.is_empty() || (mode == LocalReleaseSource::Preview && workspace.origin()?.preview().is_none()) {
+    if moved.is_empty() || (mode == LocalReleaseSource::Preview && prepared.git_remote.is_none()) {
         return Ok(());
     }
-    let (_, prepared) =
-        derive_release_intent_with_prepared(workspace, decision, source.clone(), None, &mut Vec::new())?;
     let among = moved.iter().flat_map(|moved| moved.packages.iter().cloned()).collect();
-    let published = published_packages(&workspace.root, workspace.runner, &prepared, &among)?;
+    let published = published_packages(&workspace.root, workspace.runner, prepared, &among)?;
     match moved.into_iter().find_map(|moved| {
         moved
             .packages
@@ -438,12 +437,6 @@ fn plan_release<R: CommandRunner, D: DependencyResolver>(
     // Offline, so it runs before any check that asks a registry.
     refuse_a_crate_crates_io_would_reject(workspace, &decision)?;
     let source = local_source(workspace, mode)?;
-    let names_unchecked = if check_taken_names {
-        refuse_a_name_another_project_owns(workspace, &decision, &source, mode)?
-    } else {
-        Vec::new()
-    };
-    refuse_a_published_version_left_behind(workspace, &decision, &resumable, &source, mode, observation)?;
     let remote = match mode {
         LocalReleaseSource::Preview => GitRemoteRequirement::OptionalForPreview,
         LocalReleaseSource::Trusted => GitRemoteRequirement::Required,
@@ -462,17 +455,26 @@ fn plan_release<R: CommandRunner, D: DependencyResolver>(
         _ => None,
     };
     let mut diagnostics = Vec::new();
-    // Only a trusted run re-observes the source; a preview takes HEAD's commit as given.
-    let recheck = (mode == LocalReleaseSource::Trusted).then_some(ReleaseCheckout::AnyHead);
-    let intent = derive_release_intent_unmoved(
+    let (intent, prepared) = derive_release_intent_with_prepared_for(
         workspace,
         &decision,
-        source,
-        recheck,
+        source.clone(),
         artifact_policy.as_ref(),
         remote,
         &mut diagnostics,
     )?;
+    let names_unchecked = if check_taken_names {
+        refuse_a_name_another_project_owns(workspace, &decision, &prepared, mode)?
+    } else {
+        Vec::new()
+    };
+    refuse_a_published_version_left_behind(workspace, &decision, &resumable, &prepared, mode, observation)?;
+    // Only a trusted run re-observes the source; a preview takes HEAD's commit as given.
+    if mode == LocalReleaseSource::Trusted && observe_source(workspace, ReleaseCheckout::AnyHead)? != source {
+        return Err(GraphError::ReleaseIntentStale {
+            reason: super::StaleReason::source_identity_changed(),
+        });
+    }
     let tags_unbound = if mode == LocalReleaseSource::Preview
         && intent
             .operations()

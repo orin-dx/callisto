@@ -27,11 +27,7 @@ enum Target {
 fn targets(plan: &VersionPlan, opts: &ApplyOptions) -> BTreeSet<(PathBuf, Target)> {
     let mut targets = BTreeSet::new();
     for bump in &plan.bumps {
-        for write in &bump.writes {
-            let path = match write {
-                VersionWriteTarget::Manifest(path) => path,
-                VersionWriteTarget::CargoWorkspacePackage { root_manifest } => root_manifest,
-            };
+        for VersionWriteTarget::Manifest(path) in &bump.writes {
             targets.insert((path.clone(), Target::Existing));
         }
     }

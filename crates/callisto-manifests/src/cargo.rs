@@ -83,6 +83,11 @@ impl CargoToml {
             fingerprint,
         })
     }
+
+    /// Pure in-memory mutation of a `[workspace.dependencies]` entry in a hybrid Cargo workspace root.
+    pub fn write_workspace_dependency(&mut self, name: &str, new: DepSpec) -> Result<(), ManifestError> {
+        write_workspace_dependency_in_doc(&mut self.document, &self.path, name, new)
+    }
 }
 
 /// What has been learned about workspace manifests while reading many packages, so each one is parsed once however many
@@ -746,6 +751,10 @@ impl Manifest for CargoToml {
             operation: "update_optional_dependencies",
         })
     }
+
+    fn update_workspace_dependency(&mut self, name: &str, new: DepSpec) -> Result<(), ManifestError> {
+        self.write_workspace_dependency(name, new)
+    }
 }
 
 const DEPENDENCY_SECTIONS: [(&str, DepKind); 3] = [
@@ -1069,72 +1078,15 @@ impl WorkspaceCargoResolver {
 
     /// Returns the `[workspace.package] version` currently on disk, or `None`
     /// when no such field exists (e.g. the workspace does not declare a shared
-    /// version). Used by `apply_version_plan`'s idempotency guard.
+    /// version).
     pub fn workspace_version(&self) -> Result<Option<Version>, ManifestError> {
         workspace_package_version(&self.document, &self.root_path)
-    }
-
-    /// Pure in-memory mutation of `[workspace.package] version` -- no disk
-    /// I/O. Mirrors `CargoToml`/`PackageJson`/`PyprojectToml`'s
-    /// `write_version`, which likewise never touches disk; callers must
-    /// call [`Self::persist`] explicitly afterward.
-    pub fn write_version(&mut self, v: &Version) -> Result<(), ManifestError> {
-        let ws = self
-            .document
-            .get_mut("workspace")
-            .and_then(|w| w.as_table_like_mut())
-            .ok_or_else(|| ManifestError::MissingField {
-                path: self.root_path.clone(),
-                field: "workspace",
-            })?;
-
-        let pkg = ws
-            .entry("package")
-            .or_insert(toml_edit::Item::Table(toml_edit::Table::new()))
-            .as_table_like_mut()
-            .ok_or_else(|| ManifestError::MissingField {
-                path: self.root_path.clone(),
-                field: "workspace.package",
-            })?;
-
-        crate::common::set_scalar_preserving_decor(pkg, "version", v.render());
-        Ok(())
     }
 
     /// Pure in-memory mutation of a `[workspace.dependencies]` entry -- no
     /// disk I/O; callers must call [`Self::persist`] afterward.
     pub fn write_dependency(&mut self, name: &str, new: DepSpec) -> Result<(), ManifestError> {
-        let ws = self
-            .document
-            .get_mut("workspace")
-            .and_then(|w| w.as_table_like_mut())
-            .ok_or_else(|| ManifestError::MissingField {
-                path: self.root_path.clone(),
-                field: "workspace",
-            })?;
-
-        let deps = ws
-            .entry("dependencies")
-            .or_insert(toml_edit::Item::Table(toml_edit::Table::new()))
-            .as_table_like_mut()
-            .ok_or_else(|| ManifestError::MissingField {
-                path: self.root_path.clone(),
-                field: "workspace.dependencies",
-            })?;
-
-        let item = deps.get_mut(name).ok_or_else(|| ManifestError::DependencyNotFound {
-            path: self.root_path.clone(),
-            name: name.to_string(),
-            kind: DepKind::Runtime,
-        })?;
-
-        let new_str = new.render();
-        set_dependency_version(item, new_str).map_err(|()| ManifestError::UnrecognizedDependencyValue {
-            path: self.root_path.clone(),
-            name: name.to_string(),
-        })?;
-
-        Ok(())
+        write_workspace_dependency_in_doc(&mut self.document, &self.root_path, name, new)
     }
 
     /// Renders the in-memory document with its original line endings and byte-order mark preserved.
@@ -1144,7 +1096,7 @@ impl WorkspaceCargoResolver {
 
     /// Flushes the in-memory document to disk via
     /// [`callisto_model::atomic::atomic_write`]. Distinct, explicitly-called step --
-    /// see [`Self::write_version`]/[`Self::write_dependency`]'s docs --
+    /// see [`Self::write_dependency`]'s docs --
     /// mirroring the `Manifest` trait's `persist` across `CargoToml`,
     /// `PackageJson`, and `PyprojectToml`.
     pub fn persist(&mut self, permit: &ApplyPermit) -> Result<(), ManifestError> {
@@ -1156,6 +1108,43 @@ impl WorkspaceCargoResolver {
         crate::record_resolver_persist_call();
         Ok(())
     }
+}
+
+/// Shared `[workspace.dependencies]` version rewrite used by both `CargoToml` (hybrid roots) and
+/// `WorkspaceCargoResolver` (virtual roots).
+fn write_workspace_dependency_in_doc(
+    doc: &mut toml_edit::DocumentMut,
+    path: &Path,
+    name: &str,
+    new: DepSpec,
+) -> Result<(), ManifestError> {
+    let ws = doc
+        .get_mut("workspace")
+        .and_then(|w| w.as_table_like_mut())
+        .ok_or_else(|| ManifestError::MissingField {
+            path: path.to_path_buf(),
+            field: "workspace",
+        })?;
+
+    let deps = ws
+        .entry("dependencies")
+        .or_insert(toml_edit::Item::Table(toml_edit::Table::new()))
+        .as_table_like_mut()
+        .ok_or_else(|| ManifestError::MissingField {
+            path: path.to_path_buf(),
+            field: "workspace.dependencies",
+        })?;
+
+    let item = deps.get_mut(name).ok_or_else(|| ManifestError::DependencyNotFound {
+        path: path.to_path_buf(),
+        name: name.to_string(),
+        kind: DepKind::Runtime,
+    })?;
+
+    set_dependency_version(item, new.render()).map_err(|()| ManifestError::UnrecognizedDependencyValue {
+        path: path.to_path_buf(),
+        name: name.to_string(),
+    })
 }
 
 #[cfg(test)]

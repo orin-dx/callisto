@@ -88,3 +88,66 @@ fn a_declared_uv_workspace_owns_its_members() {
         Path::new("py")
     );
 }
+
+#[test]
+fn workspace_owner_cache_matches_uncached_resolution_across_siblings() {
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        dir.path(),
+        "web/package.json",
+        r#"{"name":"web","private":true,"workspaces":["packages/*"]}"#,
+    );
+    write(
+        dir.path(),
+        "web/packages/a/package.json",
+        r#"{"name":"a","version":"1.0.0"}"#,
+    );
+    write(
+        dir.path(),
+        "web/packages/b/package.json",
+        r#"{"name":"b","version":"1.0.0"}"#,
+    );
+    write(
+        dir.path(),
+        "py/pyproject.toml",
+        "[tool.uv.workspace]\nmembers = [\"libs/*\"]\n",
+    );
+    write(
+        dir.path(),
+        "py/libs/a/pyproject.toml",
+        "[project]\nname = \"a\"\nversion = \"1.0.0\"\n",
+    );
+    write(
+        dir.path(),
+        "py/libs/b/pyproject.toml",
+        "[project]\nname = \"b\"\nversion = \"1.0.0\"\n",
+    );
+
+    let mut cache = WorkspaceOwnerCache::default();
+    assert_eq!(
+        cache
+            .npm_workspace_dir(dir.path(), Path::new("web/packages/a"))
+            .unwrap(),
+        Path::new("web")
+    );
+    assert_eq!(
+        cache
+            .npm_workspace_dir(dir.path(), Path::new("web/packages/b"))
+            .unwrap(),
+        Path::new("web")
+    );
+    assert_eq!(
+        cache
+            .npm_workspace_dir(dir.path(), Path::new("web/packages/a"))
+            .unwrap(),
+        Path::new("web")
+    );
+    assert_eq!(
+        cache.python_workspace_dir(dir.path(), Path::new("py/libs/a")).unwrap(),
+        Path::new("py")
+    );
+    assert_eq!(
+        cache.python_workspace_dir(dir.path(), Path::new("py/libs/b")).unwrap(),
+        Path::new("py")
+    );
+}

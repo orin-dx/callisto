@@ -444,9 +444,8 @@ fn bump_ecosystem(bump: &PlannedBump) -> Option<Ecosystem> {
     if let Some(ecosystem) = bump.package.ecosystem() {
         return Some(ecosystem);
     }
-    bump.writes.iter().find_map(|target| match target {
-        VersionWriteTarget::CargoWorkspacePackage { .. } => Some(Ecosystem::Cargo),
-        VersionWriteTarget::Manifest(path) => ManifestFormat::from_path(path).ok().map(|format| format.ecosystem()),
+    bump.writes.iter().find_map(|VersionWriteTarget::Manifest(path)| {
+        ManifestFormat::from_path(path).ok().map(|format| format.ecosystem())
     })
 }
 
@@ -610,6 +609,10 @@ fn assess_with_changes(bumps: &[PlannedBump], changes: &[Change]) -> Vec<Finding
 /// A change marked `Breaking:` whose own bump is too low for it: major from 1.0.0, minor below. The marker is the
 /// author's statement of intent and the bump is what ships, so a gap between them is worth a reviewer's second look.
 fn marker_bump_findings(bumps: &[PlannedBump], changes: &[Change]) -> Vec<Finding> {
+    let mut bumps_by_name: HashMap<String, &PlannedBump> = HashMap::with_capacity(bumps.len());
+    for bump in bumps {
+        bumps_by_name.entry(bump.package.display_name()).or_insert(bump);
+    }
     let mut findings = Vec::new();
     for change in changes {
         let ChangeKind::Changeset { summary, .. } = &change.kind else {
@@ -622,7 +625,7 @@ fn marker_bump_findings(bumps: &[PlannedBump], changes: &[Change]) -> Vec<Findin
             continue;
         }
         for member in &change.members {
-            let Some(bump) = bumps.iter().find(|bump| bump.package.display_name() == member.package) else {
+            let Some(&bump) = bumps_by_name.get(&member.package) else {
                 continue;
             };
             let needed = if bump.from.is_pre_one() {
@@ -782,16 +785,22 @@ fn group_operations<'a>(
     }
 
     let mut rows: Vec<PublishTargets> = releases.into_values().collect();
-    let bare = |qualified: &str| {
-        qualified
-            .split_once('/')
-            .map_or(qualified.to_owned(), |(_, name)| name.to_owned())
-    };
-    for index in 0..rows.len() {
-        let name = bare(&rows[index].package);
-        let shared = rows.iter().filter(|row| bare(&row.package) == name).count() > 1;
-        if !shared {
-            rows[index].package = name;
+    fn bare(qualified: &str) -> &str {
+        qualified.split_once('/').map_or(qualified, |(_, name)| name)
+    }
+    let mut bare_counts: HashMap<&str, usize> = HashMap::with_capacity(rows.len());
+    for row in &rows {
+        *bare_counts.entry(bare(&row.package)).or_insert(0) += 1;
+    }
+    let shared_names: std::collections::HashSet<String> = bare_counts
+        .into_iter()
+        .filter(|(_, count)| *count > 1)
+        .map(|(name, _)| name.to_owned())
+        .collect();
+    for row in &mut rows {
+        let name = bare(&row.package);
+        if !shared_names.contains(name) {
+            row.package = name.to_owned();
         }
     }
     rows

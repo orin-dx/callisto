@@ -8,7 +8,7 @@
 use std::fs;
 
 use callisto_manifests::{open, OpenContext, WorkspaceCargoResolver};
-use callisto_model::{ApplyPermit, ManifestDecl, ManifestFormat, ManifestRole, Version, VersionGrammar};
+use callisto_model::{ApplyPermit, DepSpec, ManifestDecl, ManifestFormat, ManifestRole, Version, VersionGrammar};
 use serial_test::serial;
 
 fn permit() -> ApplyPermit {
@@ -100,7 +100,7 @@ fn workspace_cargo_resolver_load_and_persist_increment_their_own_counters() {
     let root_cargo_path = dir.path().join("Cargo.toml");
     fs::write(
         &root_cargo_path,
-        "[workspace]\nmembers = []\n\n[workspace.package]\nversion = \"1.0.0\"\n",
+        "[workspace]\nmembers = []\n\n[workspace.dependencies]\nhelper = \"1.0.0\"\n",
     )
     .unwrap();
 
@@ -123,11 +123,13 @@ fn workspace_cargo_resolver_load_and_persist_increment_their_own_counters() {
     );
 
     let new_ver = Version::parse("2.0.0", VersionGrammar::SemVer).unwrap();
-    resolver.write_version(&new_ver).unwrap();
+    resolver
+        .write_dependency("helper", DepSpec::CargoBare(new_ver))
+        .unwrap();
     assert_eq!(
         callisto_manifests::resolver_persist_call_count(),
         0,
-        "write_version() alone (no persist()) must not increment resolver_persist_call_count"
+        "write_dependency() alone (no persist()) must not increment resolver_persist_call_count"
     );
 
     resolver.persist(&permit()).unwrap();

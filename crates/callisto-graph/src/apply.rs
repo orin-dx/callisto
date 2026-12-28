@@ -13,8 +13,8 @@ use crate::cascade::DepWriteTarget;
 use crate::cascade::SpecRewrite;
 use crate::commands::registry_argv::NpmPackageManager;
 use crate::error::GraphError;
-use crate::plan::{OptionalDepUpdate, PlannedBump, PlatformWrite, VersionPlan, VersionWriteTarget};
-use crate::workspace_owner::{npm_workspace_dir, python_workspace_dir, NPM_LOCKFILES, PYPI_LOCKFILES};
+use crate::plan::{OptionalDepUpdate, PlatformWrite, VersionPlan, VersionWriteTarget};
+use crate::workspace_owner::{WorkspaceOwnerCache, NPM_LOCKFILES, PYPI_LOCKFILES};
 
 /// Options governing how a version plan is applied to the workspace.
 #[derive(Clone, Debug, Default)]
@@ -40,80 +40,44 @@ pub struct ApplyOutcome {
 pub(crate) struct ManifestWriteGroup {
     pub(crate) bump: Option<(usize, callisto_model::Version)>,
     pub(crate) rewrite_indices: Vec<usize>,
+    pub(crate) workspace_rewrite_indices: Vec<usize>,
 }
 
 #[derive(Debug, Default)]
 pub(crate) struct ManifestWriteClassification {
     pub(crate) batched: BTreeMap<PathBuf, ManifestWriteGroup>,
-    /// Root-manifest paths written exclusively through
-    /// `WorkspaceCargoResolver` (`CargoWorkspacePackage`/
-    /// `CargoWorkspaceDependency` targets), with no competing write to the
-    /// same physical file through the `Manifest` trait's `open()` path.
-    /// Consumed the same way as `batched`, but via `WorkspaceCargoResolver`
-    /// instead of `open()` -- see `apply_version_plan`'s resolver-batched
-    /// loop.
-    pub(crate) resolver_batched: BTreeMap<PathBuf, ManifestWriteGroup>,
-    /// Paths that receive writes through BOTH the `Manifest` trait and
-    /// `WorkspaceCargoResolver` -- the mixed-routing data-loss/ordering
-    /// hazard.
-    /// Never batched on either side; each write is applied individually,
-    /// strictly in plan order, exactly as before this change.
-    pub(crate) excluded: BTreeSet<PathBuf>,
+    /// Virtual Cargo workspace root manifests written exclusively through `WorkspaceCargoResolver`.
+    pub(crate) resolver_batched: BTreeMap<PathBuf, Vec<usize>>,
 }
 
 pub(crate) fn classify_manifest_writes(plan: &VersionPlan) -> ManifestWriteClassification {
-    let mut resolver_by_path: BTreeMap<PathBuf, ManifestWriteGroup> = BTreeMap::new();
+    let mut batched: BTreeMap<PathBuf, ManifestWriteGroup> = BTreeMap::new();
     for (idx, bump) in plan.bumps.iter().enumerate() {
-        for write in &bump.writes {
-            if let VersionWriteTarget::CargoWorkspacePackage { root_manifest } = write {
-                resolver_by_path.entry(root_manifest.clone()).or_default().bump = Some((idx, bump.to.clone()));
-            }
-        }
-    }
-    for (idx, rewrite) in plan.rewrites.iter().enumerate() {
-        if let DepWriteTarget::CargoWorkspaceDependency { root_manifest } = &rewrite.key.target {
-            resolver_by_path
-                .entry(root_manifest.clone())
-                .or_default()
-                .rewrite_indices
-                .push(idx);
-        }
-    }
-
-    let mut by_path: BTreeMap<PathBuf, ManifestWriteGroup> = BTreeMap::new();
-    for (idx, bump) in plan.bumps.iter().enumerate() {
-        for write in &bump.writes {
-            if let VersionWriteTarget::Manifest(p) = write {
-                by_path.entry(p.clone()).or_default().bump = Some((idx, bump.to.clone()));
-            }
+        for VersionWriteTarget::Manifest(p) in &bump.writes {
+            batched.entry(p.clone()).or_default().bump = Some((idx, bump.to.clone()));
         }
     }
     for (idx, rewrite) in plan.rewrites.iter().enumerate() {
         if let DepWriteTarget::Manifest(p) = &rewrite.key.target {
-            by_path.entry(p.clone()).or_default().rewrite_indices.push(idx);
+            batched.entry(p.clone()).or_default().rewrite_indices.push(idx);
         }
     }
 
-    let mut batched = BTreeMap::new();
-    let mut excluded = BTreeSet::new();
-    for (path, group) in by_path {
-        if resolver_by_path.contains_key(&path) {
-            excluded.insert(path);
-        } else {
-            batched.insert(path, group);
+    let mut resolver_batched: BTreeMap<PathBuf, Vec<usize>> = BTreeMap::new();
+    for (idx, rewrite) in plan.rewrites.iter().enumerate() {
+        if let DepWriteTarget::CargoWorkspaceDependency { root_manifest } = &rewrite.key.target {
+            if let Some(group) = batched.get_mut(root_manifest) {
+                // Hybrid Cargo workspace root: edit [workspace.dependencies] through the same handle.
+                group.workspace_rewrite_indices.push(idx);
+            } else {
+                resolver_batched.entry(root_manifest.clone()).or_default().push(idx);
+            }
         }
     }
-
-    // Paths not mixed-routed are written only through WorkspaceCargoResolver, so they batch into one load/mutate/persist cycle.
-    let resolver_batched: BTreeMap<PathBuf, ManifestWriteGroup> = resolver_by_path
-        .into_iter()
-        .filter(|(path, _)| !excluded.contains(path))
-        .collect();
 
     ManifestWriteClassification {
         batched,
         resolver_batched,
-        excluded,
     }
 }
 
@@ -146,7 +110,11 @@ pub fn preview_version_plan(root: &Path, plan: &VersionPlan) -> Result<Vec<Plann
     let classification = classify_manifest_writes(plan);
 
     for step in write_steps(plan, &classification) {
-        preview_write_step(&step, plan, root, &ctx, &mut originals, &mut overlay)?;
+        let mut sink = WriteSink::Preview {
+            originals: &mut originals,
+            overlay: &mut overlay,
+        };
+        run_write_step(&step, plan, root, &ctx, &mut sink)?;
     }
 
     for cl in &plan.changelog_writes {
@@ -278,90 +246,6 @@ fn open_canonical_from_source(
     Ok(manifest)
 }
 
-fn preview_write_step(
-    step: &WriteStep<'_>,
-    plan: &VersionPlan,
-    root: &Path,
-    ctx: &OpenContext<'_>,
-    originals: &mut BTreeMap<PathBuf, String>,
-    overlay: &mut BTreeMap<PathBuf, String>,
-) -> Result<(), GraphError> {
-    match step {
-        WriteStep::Manifest { path, group } => {
-            let content = manifest_text_for_preview(root, path, originals, overlay)?;
-            let mut handle = open_canonical_from_source(path, &content, ctx)?;
-            let mut mutated = false;
-            if let Some((bump_idx, target_version)) = &group.bump {
-                let bump = &plan.bumps[*bump_idx];
-                mutated = write_version_guarded(handle.as_mut(), path, &bump.from, target_version)?;
-            }
-            for rewrite_idx in &group.rewrite_indices {
-                rewrite_dependency(handle.as_mut(), &plan.rewrites[*rewrite_idx])?;
-                mutated = true;
-            }
-            if mutated {
-                overlay.insert((*path).clone(), handle.render()?);
-            }
-        }
-        WriteStep::WorkspaceRoot { root_manifest, group } => {
-            let content = manifest_text_for_preview(root, root_manifest, originals, overlay)?;
-            let mut ws_res = WorkspaceCargoResolver::from_source(root, root_manifest, &content)?;
-            let mut mutated = false;
-            if let Some((_, target_version)) = &group.bump {
-                ws_res.write_version(target_version)?;
-                mutated = true;
-            }
-            for rewrite_idx in &group.rewrite_indices {
-                let rewrite = &plan.rewrites[*rewrite_idx];
-                ws_res.write_dependency(&rewrite.key.name, rewrite.to.clone())?;
-                mutated = true;
-            }
-            if mutated {
-                overlay.insert((*root_manifest).clone(), ws_res.render());
-            }
-        }
-        WriteStep::MixedManifestVersion { path, bump } => {
-            let content = manifest_text_for_preview(root, path, originals, overlay)?;
-            let mut handle = open_canonical_from_source(path, &content, ctx)?;
-            if write_version_guarded(handle.as_mut(), path, &bump.from, &bump.to)? {
-                overlay.insert((*path).clone(), handle.render()?);
-            }
-        }
-        WriteStep::MixedWorkspaceVersion { root_manifest, to } => {
-            let content = manifest_text_for_preview(root, root_manifest, originals, overlay)?;
-            let mut ws_res = WorkspaceCargoResolver::from_source(root, root_manifest, &content)?;
-            ws_res.write_version(to)?;
-            overlay.insert((*root_manifest).clone(), ws_res.render());
-        }
-        WriteStep::MixedManifestRewrite { path, rewrite } => {
-            let content = manifest_text_for_preview(root, path, originals, overlay)?;
-            let mut handle = open_canonical_from_source(path, &content, ctx)?;
-            rewrite_dependency(handle.as_mut(), rewrite)?;
-            overlay.insert((*path).clone(), handle.render()?);
-        }
-        WriteStep::MixedWorkspaceRewrite { root_manifest, rewrite } => {
-            let content = manifest_text_for_preview(root, root_manifest, originals, overlay)?;
-            let mut ws_res = WorkspaceCargoResolver::from_source(root, root_manifest, &content)?;
-            ws_res.write_dependency(&rewrite.key.name, rewrite.to.clone())?;
-            overlay.insert((*root_manifest).clone(), ws_res.render());
-        }
-        WriteStep::PlatformVersion(write) => {
-            let content = manifest_text_for_preview(root, &write.manifest, originals, overlay)?;
-            let mut handle = open_canonical_from_source(&write.manifest, &content, ctx)?;
-            if write_version_guarded(handle.as_mut(), &write.manifest, &write.from, &write.version)? {
-                overlay.insert(write.manifest.clone(), handle.render()?);
-            }
-        }
-        WriteStep::OptionalDependencies(update) => {
-            let content = manifest_text_for_preview(root, &update.manifest, originals, overlay)?;
-            let mut handle = open_canonical_from_source(&update.manifest, &content, ctx)?;
-            handle.update_optional_dependencies(&update.updates)?;
-            overlay.insert(update.manifest.clone(), handle.render()?);
-        }
-    }
-    Ok(())
-}
-
 /// Proof that [`validate_plan`] passed, carrying the resolved Cargo workspaces and lockfile directories so
 /// [`apply_validated_plan`] skips a second preflight pass.
 pub struct ValidatedApply {
@@ -421,7 +305,8 @@ pub fn apply_validated_plan<R: CommandRunner>(
     let classification = classify_manifest_writes(plan);
 
     for step in write_steps(plan, &classification) {
-        modified_paths.push(apply_write_step(&step, plan, root, &ctx, permit)?);
+        let mut sink = WriteSink::Apply(permit);
+        modified_paths.push(run_write_step(&step, plan, root, &ctx, &mut sink)?);
     }
 
     if !opts.transient {
@@ -613,35 +498,16 @@ pub fn written_paths(plan: &VersionPlan) -> BTreeSet<PathBuf> {
 
 /// One physical write of a version plan, in the order it must happen.
 enum WriteStep<'p> {
-    /// One load/mutate/persist cycle over a manifest only the `Manifest` trait writes: the
-    /// version bump (idempotency-guarded) first, then every dependency rewrite, one persist.
+    /// One load/mutate/persist cycle over a manifest opened via the `Manifest` trait: version bump (idempotency-guarded),
+    /// dependency rewrites, and (for hybrid Cargo workspace roots) `[workspace.dependencies]` rewrites on the same handle.
     Manifest {
         path: &'p PathBuf,
         group: &'p ManifestWriteGroup,
     },
-    /// The same cycle for a Cargo workspace root only the `WorkspaceCargoResolver` writes. Its
-    /// writes carry no idempotency precondition.
+    /// One load/mutate/persist cycle over a virtual Cargo workspace root written exclusively through `WorkspaceCargoResolver`.
     WorkspaceRoot {
         root_manifest: &'p PathBuf,
-        group: &'p ManifestWriteGroup,
-    },
-    /// Mixed-routing manifests (written through both routes) are never batched: each write is
-    /// its own load/persist, strictly in plan order.
-    MixedManifestVersion {
-        path: &'p PathBuf,
-        bump: &'p PlannedBump,
-    },
-    MixedWorkspaceVersion {
-        root_manifest: &'p PathBuf,
-        to: &'p Version,
-    },
-    MixedManifestRewrite {
-        path: &'p PathBuf,
-        rewrite: &'p SpecRewrite,
-    },
-    MixedWorkspaceRewrite {
-        root_manifest: &'p PathBuf,
-        rewrite: &'p SpecRewrite,
+        rewrite_indices: &'p [usize],
     },
     PlatformVersion(&'p PlatformWrite),
     OptionalDependencies(&'p OptionalDepUpdate),
@@ -654,123 +520,124 @@ fn write_steps<'p>(plan: &'p VersionPlan, classification: &'p ManifestWriteClass
     for (path, group) in &classification.batched {
         steps.push(WriteStep::Manifest { path, group });
     }
-    for (root_manifest, group) in &classification.resolver_batched {
-        steps.push(WriteStep::WorkspaceRoot { root_manifest, group });
-    }
-    for bump in &plan.bumps {
-        for write in &bump.writes {
-            match write {
-                VersionWriteTarget::Manifest(path) if classification.excluded.contains(path) => {
-                    steps.push(WriteStep::MixedManifestVersion { path, bump });
-                }
-                VersionWriteTarget::CargoWorkspacePackage { root_manifest }
-                    if !classification.resolver_batched.contains_key(root_manifest) =>
-                {
-                    steps.push(WriteStep::MixedWorkspaceVersion {
-                        root_manifest,
-                        to: &bump.to,
-                    });
-                }
-                _ => {}
-            }
-        }
-    }
-    for rewrite in &plan.rewrites {
-        match &rewrite.key.target {
-            DepWriteTarget::Manifest(path) if classification.excluded.contains(path) => {
-                steps.push(WriteStep::MixedManifestRewrite { path, rewrite });
-            }
-            DepWriteTarget::CargoWorkspaceDependency { root_manifest }
-                if !classification.resolver_batched.contains_key(root_manifest) =>
-            {
-                steps.push(WriteStep::MixedWorkspaceRewrite { root_manifest, rewrite });
-            }
-            _ => {}
-        }
+    for (root_manifest, rewrite_indices) in &classification.resolver_batched {
+        steps.push(WriteStep::WorkspaceRoot {
+            root_manifest,
+            rewrite_indices,
+        });
     }
     steps.extend(plan.platform_writes.iter().map(WriteStep::PlatformVersion));
     steps.extend(plan.optional_dep_updates.iter().map(WriteStep::OptionalDependencies));
     steps
 }
 
-/// Performs one step and returns the path to stage.
-fn apply_write_step(
+enum WriteSink<'a> {
+    Apply(&'a ApplyPermit),
+    Preview {
+        originals: &'a mut BTreeMap<PathBuf, String>,
+        overlay: &'a mut BTreeMap<PathBuf, String>,
+    },
+}
+
+fn open_manifest_for_step(
+    path: &Path,
+    root: &Path,
+    ctx: &OpenContext<'_>,
+    sink: &mut WriteSink<'_>,
+) -> Result<Box<dyn Manifest>, GraphError> {
+    match sink {
+        WriteSink::Apply(_) => open_canonical(path, ctx),
+        WriteSink::Preview { originals, overlay } => {
+            let content = manifest_text_for_preview(root, path, originals, overlay)?;
+            open_canonical_from_source(path, &content, ctx)
+        }
+    }
+}
+
+fn finish_manifest_step(
+    path: &Path,
+    handle: &mut dyn Manifest,
+    mutated: bool,
+    sink: &mut WriteSink<'_>,
+) -> Result<(), GraphError> {
+    if !mutated {
+        return Ok(());
+    }
+    match sink {
+        WriteSink::Apply(permit) => handle.persist(permit)?,
+        WriteSink::Preview { overlay, .. } => {
+            overlay.insert(path.to_path_buf(), handle.render()?);
+        }
+    }
+    Ok(())
+}
+
+/// Performs one manifest write step against either disk (`Apply`) or an in-memory overlay (`Preview`) and returns the
+/// workspace-relative path touched.
+fn run_write_step(
     step: &WriteStep<'_>,
     plan: &VersionPlan,
     root: &Path,
     ctx: &OpenContext<'_>,
-    permit: &ApplyPermit,
+    sink: &mut WriteSink<'_>,
 ) -> Result<PathBuf, GraphError> {
     match step {
         WriteStep::Manifest { path, group } => {
-            let mut handle = open_canonical(path, ctx)?;
+            let mut handle = open_manifest_for_step(path, root, ctx, sink)?;
             let mut mutated = false;
             if let Some((bump_idx, target_version)) = &group.bump {
                 let bump = &plan.bumps[*bump_idx];
                 mutated = write_version_guarded(handle.as_mut(), path, &bump.from, target_version)?;
             }
-            for rewrite_idx in &group.rewrite_indices {
-                rewrite_dependency(handle.as_mut(), &plan.rewrites[*rewrite_idx])?;
+            for &rewrite_idx in &group.rewrite_indices {
+                rewrite_dependency(handle.as_mut(), &plan.rewrites[rewrite_idx])?;
                 mutated = true;
             }
-            if mutated {
-                handle.persist(permit)?;
+            for &rewrite_idx in &group.workspace_rewrite_indices {
+                let rewrite = &plan.rewrites[rewrite_idx];
+                handle.update_workspace_dependency(&rewrite.key.name, rewrite.to.clone())?;
+                mutated = true;
             }
+            finish_manifest_step(path, handle.as_mut(), mutated, sink)?;
             Ok((*path).clone())
         }
-        WriteStep::WorkspaceRoot { root_manifest, group } => {
-            let mut ws_res = WorkspaceCargoResolver::load_at(root, root_manifest)?;
+        WriteStep::WorkspaceRoot {
+            root_manifest,
+            rewrite_indices,
+        } => {
+            let mut ws_res = match sink {
+                WriteSink::Apply(_) => WorkspaceCargoResolver::load_at(root, root_manifest)?,
+                WriteSink::Preview { originals, overlay } => {
+                    let content = manifest_text_for_preview(root, root_manifest, originals, overlay)?;
+                    WorkspaceCargoResolver::from_source(root, root_manifest, &content)?
+                }
+            };
             let mut mutated = false;
-            if let Some((_, target_version)) = &group.bump {
-                ws_res.write_version(target_version)?;
-                mutated = true;
-            }
-            for rewrite_idx in &group.rewrite_indices {
-                let rewrite = &plan.rewrites[*rewrite_idx];
+            for &rewrite_idx in *rewrite_indices {
+                let rewrite = &plan.rewrites[rewrite_idx];
                 ws_res.write_dependency(&rewrite.key.name, rewrite.to.clone())?;
                 mutated = true;
             }
             if mutated {
-                ws_res.persist(permit)?;
+                match sink {
+                    WriteSink::Apply(permit) => ws_res.persist(permit)?,
+                    WriteSink::Preview { overlay, .. } => {
+                        overlay.insert((*root_manifest).clone(), ws_res.render());
+                    }
+                }
             }
-            Ok((*root_manifest).clone())
-        }
-        WriteStep::MixedManifestVersion { path, bump } => {
-            let mut handle = open_canonical(path, ctx)?;
-            if write_version_guarded(handle.as_mut(), path, &bump.from, &bump.to)? {
-                handle.persist(permit)?;
-            }
-            Ok((*path).clone())
-        }
-        WriteStep::MixedWorkspaceVersion { root_manifest, to } => {
-            let mut ws_res = WorkspaceCargoResolver::load_at(root, root_manifest)?;
-            ws_res.write_version(to)?;
-            ws_res.persist(permit)?;
-            Ok((*root_manifest).clone())
-        }
-        WriteStep::MixedManifestRewrite { path, rewrite } => {
-            let mut handle = open_canonical(path, ctx)?;
-            rewrite_dependency(handle.as_mut(), rewrite)?;
-            handle.persist(permit)?;
-            Ok((*path).clone())
-        }
-        WriteStep::MixedWorkspaceRewrite { root_manifest, rewrite } => {
-            let mut ws_res = WorkspaceCargoResolver::load_at(root, root_manifest)?;
-            ws_res.write_dependency(&rewrite.key.name, rewrite.to.clone())?;
-            ws_res.persist(permit)?;
             Ok((*root_manifest).clone())
         }
         WriteStep::PlatformVersion(write) => {
-            let mut handle = open_canonical(&write.manifest, ctx)?;
-            if write_version_guarded(handle.as_mut(), &write.manifest, &write.from, &write.version)? {
-                handle.persist(permit)?;
-            }
+            let mut handle = open_manifest_for_step(&write.manifest, root, ctx, sink)?;
+            let mutated = write_version_guarded(handle.as_mut(), &write.manifest, &write.from, &write.version)?;
+            finish_manifest_step(&write.manifest, handle.as_mut(), mutated, sink)?;
             Ok(write.manifest.clone())
         }
         WriteStep::OptionalDependencies(update) => {
-            let mut handle = open_canonical(&update.manifest, ctx)?;
+            let mut handle = open_manifest_for_step(&update.manifest, root, ctx, sink)?;
             handle.update_optional_dependencies(&update.updates)?;
-            handle.persist(permit)?;
+            finish_manifest_step(&update.manifest, handle.as_mut(), true, sink)?;
             Ok(update.manifest.clone())
         }
     }
@@ -819,11 +686,6 @@ fn rewrite_dependency(handle: &mut dyn Manifest, rewrite: &SpecRewrite) -> Resul
 /// The root manifest of each Cargo workspace the plan writes into. Each has its own `Cargo.lock` beside it.
 fn touched_cargo_workspaces(root: &Path, plan: &VersionPlan) -> Result<BTreeSet<PathBuf>, GraphError> {
     let mut workspaces = BTreeSet::new();
-    for write in plan.bumps.iter().flat_map(|bump| &bump.writes) {
-        if let VersionWriteTarget::CargoWorkspacePackage { root_manifest } = write {
-            workspaces.insert(root_manifest.clone());
-        }
-    }
     for rewrite in &plan.rewrites {
         if let DepWriteTarget::CargoWorkspaceDependency { root_manifest } = &rewrite.key.target {
             workspaces.insert(root_manifest.clone());
@@ -843,13 +705,11 @@ fn touched_cargo_workspaces(root: &Path, plan: &VersionPlan) -> Result<BTreeSet<
     Ok(workspaces)
 }
 
-/// Every manifest, other than a Cargo workspace root, the plan writes to.
+/// Every manifest, other than a virtual Cargo workspace root, the plan writes to.
 fn written_manifests(plan: &VersionPlan) -> Vec<&Path> {
     let mut manifests: Vec<&Path> = Vec::new();
-    for write in plan.bumps.iter().flat_map(|bump| &bump.writes) {
-        if let VersionWriteTarget::Manifest(path) = write {
-            manifests.push(path);
-        }
+    for VersionWriteTarget::Manifest(path) in plan.bumps.iter().flat_map(|bump| &bump.writes) {
+        manifests.push(path);
     }
     for rewrite in &plan.rewrites {
         if let DepWriteTarget::Manifest(path) = &rewrite.key.target {
@@ -873,11 +733,8 @@ fn active_ecosystems(plan: &VersionPlan) -> HashSet<Ecosystem> {
     let mut active = HashSet::new();
     for bump in &plan.bumps {
         active.extend(bump.package.ecosystem());
-        for write in &bump.writes {
-            active.extend(match write {
-                VersionWriteTarget::CargoWorkspacePackage { .. } => Some(Ecosystem::Cargo),
-                VersionWriteTarget::Manifest(path) => of_manifest(path),
-            });
+        for VersionWriteTarget::Manifest(path) in &bump.writes {
+            active.extend(of_manifest(path));
         }
     }
     for rewrite in &plan.rewrites {
@@ -991,15 +848,23 @@ const NPM_REFRESH: [NpmRefresh; 5] = [
     (
         "pnpm-lock.yaml",
         NpmPackageManager::Pnpm,
-        &["install", "--lockfile-only"],
+        &["install", "--lockfile-only", "--ignore-scripts"],
     ),
     (
         "yarn.lock",
         NpmPackageManager::Yarn,
         &["install", "--mode", "update-lockfile"],
     ),
-    ("bun.lock", NpmPackageManager::Bun, &["install", "--lockfile-only"]),
-    ("bun.lockb", NpmPackageManager::Bun, &["install", "--lockfile-only"]),
+    (
+        "bun.lock",
+        NpmPackageManager::Bun,
+        &["install", "--lockfile-only", "--ignore-scripts"],
+    ),
+    (
+        "bun.lockb",
+        NpmPackageManager::Bun,
+        &["install", "--lockfile-only", "--ignore-scripts"],
+    ),
 ];
 
 /// The lockfile refreshes `callisto version` runs in the npm workspace `dir` (relative to `root`), in order.
@@ -1045,16 +910,19 @@ fn lockfile_dirs(
     active_ecosystems: &HashSet<Ecosystem>,
 ) -> Result<LockfileDirs, GraphError> {
     let mut dirs = LockfileDirs::default();
+    let mut owners = WorkspaceOwnerCache::default();
     for manifest in written_manifests(plan) {
         match ManifestFormat::from_path(manifest)
             .ok()
             .map(|format| format.ecosystem())
         {
             Some(Ecosystem::Npm) => {
-                dirs.npm.insert(npm_workspace_dir(root, package_dir_of(manifest))?);
+                dirs.npm
+                    .insert(owners.npm_workspace_dir(root, package_dir_of(manifest))?);
             }
             Some(Ecosystem::Pypi) => {
-                dirs.pypi.insert(python_workspace_dir(root, package_dir_of(manifest))?);
+                dirs.pypi
+                    .insert(owners.python_workspace_dir(root, package_dir_of(manifest))?);
             }
             _ => {}
         }
