@@ -1,0 +1,106 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAXCMD1NC4STKE9QWVM8YDAG",
+  "session_id": "7201d860-5cbf-4e1f-b2f7-802c063a6ec5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T03:55:55.220965Z",
+  "branch": "wp-credential-policy-and-perf",
+  "checkpoints_count": 6,
+  "save_step_count": 16,
+  "files_touched": [],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "2c47d0fa8542",
+  "previous_checkpoint_id": "01MATSYA9Y2BWYDAH7VZBB37S6",
+  "checkpoint_transcript_start": 1920,
+  "transcript_lines_at_start": 1920,
+  "token_usage": {
+    "input_tokens": 233435,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 4682542,
+    "output_tokens": 27578,
+    "api_call_count": 41
+  },
+  "session_token_usage": {
+    "input_tokens": 5716105,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 187227775,
+    "output_tokens": 508802,
+    "api_call_count": 694
+  },
+  "redaction": {
+    "replacements": 113,
+    "layers": {
+      "betterleaks": 22,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 1,
+      "credentialed_uri": 5,
+      "entropy": 90,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 32
+  },
+  "summary": {
+    "intent": "Land the remaining Callisto PRs (trail #576/PR #734), fix flaky macOS CI runner queueing, then execute the next wave of systemic_audit.md work (credential policy/perf, semantic model tightening, competitive DX features) in parallel, quickly and without over-engineering.",
+    "outcome": "PR #734 merged; CI runner switched to macos-15-intel (Trail #581/PR #735, with an actionlint arm64 hardcode bug found and fixed). Trail B (#582) passed its full gate and was pushed. Trails A and C were implemented in parallel worktrees and were still running their solo test gates at session end.",
+    "learnings": {
+      "repo": [
+        "Only release workflows (callisto-release.yml, callisto-release-preflight.yml) used macos-15-intel; callisto-ci.yml test-macos used macos-latest (arm64), which caused queue-timeout cancellations.",
+        "Full local gate before pushing is `just pre-push && just doc-check && just test`; Trail A additionally runs `just license-boundary`.",
+        "Entire trails/findings review PRs; findings must be resolved to 0 open before approval, and commits are signature-verified.",
+        "Work is done in disjoint git worktrees under .claude/worktrees/<branch> created from origin/main.",
+        ".github/actions/install-workflow-linters/action.yml hardcoded darwin_arm64 for actionlint, which breaks on Intel runners; now branches on $RUNNER_OS:$RUNNER_ARCH.",
+        "systemic_audit.md is the backlog driving the work, split into Trail A (credential policy, bugs, perf), Trail B (semantic model tightening), Trail C (competitive DX features)."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-model/src/vcs/access.rs",
+          "line": 1125,
+          "end_line": 1308,
+          "finding": "commits_since_many now uses a single-pass dense topological bitset over `git rev-list --parents --topo-order --stdin` instead of per-ref HashSet<&str> allocations."
+        },
+        {
+          "path": ".github/workflows/callisto-ci.yml",
+          "line": 153,
+          "end_line": 153,
+          "finding": "test-macos job used `runs-on: macos-latest` (arm64); switched to macos-15-intel."
+        },
+        {
+          "path": ".github/workflows/callisto-release.yml",
+          "line": 304,
+          "end_line": 306,
+          "finding": "Release workflow already pinned runner: macos-15-intel."
+        },
+        {
+          "path": "crates/callisto-model/src/vcs/access/tests.rs",
+          "line": 1257,
+          "end_line": 1286,
+          "finding": "Added hermetic regression coverage for commits_since_many peeled-commit fallback and RefNotFound on unresolved SHAs."
+        }
+      ],
+      "workflow": [
+        "Parallel research subagents produce blueprints first, then implementers run in disjoint worktrees to avoid file overlap.",
+        "Full test gates are run solo/serially (Trail A then C) to avoid resource contention.",
+        "Automated Entire review catches real issues (e.g., hardcoded arch) that CI alone would not.",
+        "Scheduled check-backs were used to poll CI status after pushing."
+      ]
+    },
+    "friction": [
+      "macOS arm64 hosted runner capacity constraints left Test Suite (macOS) queued 15 minutes and then cancelled, requiring a failed-job rerun.",
+      "Mismatch between the user's expectation (Intel for all macOS) and actual config (only release workflows used Intel).",
+      "Had to wait on parallel research blueprints and serialize heavy test gates."
+    ],
+    "open_items": [
+      "Trails A (wp-credential-policy-and-perf) and C (wp-dx-changelog-diff-init) full test gates were still running and not yet pushed/reviewed.",
+      "Trail #581/PR #735 (macos-15-intel) CI was still finishing.",
+      "Under-10-minute onboarding rehearsal lacks empirical timing evidence (needs a scratch GitHub repo).",
+      "Merge duplicate error codes E178/E234 (pre-1.0 cleanup).",
+      "Changesets v3 migration polish: pre.json and .changeset/pre/ support in `pre enter`, exposing `since` in callisto-validate/action.yml."
+    ]
+  }
+}
