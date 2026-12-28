@@ -505,9 +505,9 @@ fn detect_facts<L: ProjectLocator, R: CommandRunner>(
     if !pypi_manifests.is_empty() {
         pypi_manifests.push(Path::new("pyproject.toml"));
     }
+    let mut owners = crate::workspace_owner::WorkspaceOwnerCache::default();
     for manifest in pypi_manifests {
-        let dir = crate::workspace_owner::python_workspace_dir(&root, manifest.parent().unwrap_or(Path::new("")))?;
-        pypi_dirs.insert(dir);
+        pypi_dirs.insert(owners.python_workspace_dir(&root, manifest.parent().unwrap_or(Path::new("")))?);
     }
     let mut python_lockfile_managers = BTreeSet::new();
     for dir in pypi_dirs {
