@@ -1,0 +1,90 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MB1KVWJJV1CFNN88DH8YPRP2",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-29T19:19:13.208336Z",
+  "branch": "worktree-wp-action-version-tags",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    ".changeset/sharp-cobras-roar.md",
+    "crates/callisto-graph/src/commands/init/snapshots/callisto_graph__commands__init__tests__rendered_matrix_workflow_bytes_are_pinned.snap",
+    "crates/callisto-graph/src/commands/init/snapshots/callisto_graph__commands__init__tests__rendered_simple_workflow_bytes_are_pinned.snap",
+    "crates/callisto-graph/src/templates/matrix_workflow.tmpl",
+    "crates/callisto-graph/src/templates/simple_workflow.tmpl"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "ecefdc3f5cbb",
+  "previous_checkpoint_id": "01MB1K890FC2Y9EMXQX22RANED",
+  "checkpoint_transcript_start": 6575,
+  "transcript_lines_at_start": 6575,
+  "compact_transcript_start": 429,
+  "token_usage": {
+    "input_tokens": 10,
+    "cache_creation_tokens": 10214,
+    "cache_read_tokens": 784438,
+    "output_tokens": 1714,
+    "api_call_count": 5
+  },
+  "session_token_usage": {
+    "input_tokens": 732,
+    "cache_creation_tokens": 1497326,
+    "cache_read_tokens": 80030061,
+    "output_tokens": 185244,
+    "api_call_count": 366,
+    "subagent_tokens": {
+      "input_tokens": 498,
+      "cache_creation_tokens": 786589,
+      "cache_read_tokens": 25024328,
+      "output_tokens": 121072,
+      "api_call_count": 249
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 174,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 170,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 26
+  },
+  "summary": {
+    "intent": "Add a test to PR #748 verifying that `release pending` looks up GitHub releases on origin even when `[changelog] repository` points elsewhere, then set the copyright holder in LICENSE files on #747.",
+    "outcome": "Added the pending origin test on #748 (commit 74e706176) and set 'Copyright (c) 2026 Gabriel Castro' in all LICENSE files on #747 (commit 197635273). Both were pushed with valid signatures, and pre-push, doc-check, test and audit gates passed.",
+    "learnings": {
+      "repo": [
+        "The plan path already had origin-vs-changelog-repository test coverage; `release pending` was the uncovered caller.",
+        "The repo uses `just pre-push`, `just doc-check`, `just test`, and `just audit` as gates before pushing.",
+        "No workspace or crate Cargo.toml sets `authors`, so LICENSE files are the only place naming a copyright holder.",
+        "Work is split across stacked PRs (#747 to #751) that must be merged in order, followed by approving CI on #714 and merging it.",
+        "Commits are expected to be signed, and signature validity is verified after each push."
+      ],
+      "code": [
+        {
+          "path": "pending.rs",
+          "line": 64,
+          "finding": "`release pending` entry point that resolves the repository for the GitHub release lookup; it lacked an origin test."
+        }
+      ],
+      "workflow": [
+        "Mutation-check a new test by temporarily pointing the code at the wrong repository, confirm the test fails, then restore the code.",
+        "A gh-recording call recorder in tests must be thread-safe, so a Mutex was needed rather than a plain RefCell or Vec.",
+        "Use ExitWorktree and EnterWorktree to switch between PR branches."
+      ]
+    },
+    "friction": null,
+    "open_items": null
+  }
+}

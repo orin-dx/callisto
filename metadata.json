@@ -1,0 +1,47 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MB1KVWJJV1CFNN88DH8YPRP2",
+  "strategy": "manual-commit",
+  "branch": "worktree-wp-action-version-tags",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/sharp-cobras-roar.md",
+    "crates/callisto-graph/src/commands/init/snapshots/callisto_graph__commands__init__tests__rendered_matrix_workflow_bytes_are_pinned.snap",
+    "crates/callisto-graph/src/commands/init/snapshots/callisto_graph__commands__init__tests__rendered_simple_workflow_bytes_are_pinned.snap",
+    "crates/callisto-graph/src/templates/matrix_workflow.tmpl",
+    "crates/callisto-graph/src/templates/simple_workflow.tmpl"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 10,
+    "cache_creation_tokens": 10214,
+    "cache_read_tokens": 784438,
+    "output_tokens": 1714,
+    "api_call_count": 5
+  },
+  "redaction": {
+    "replacements": 174,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 170,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "c79b863334c1ff383b85752be8c1f7f2fb73b4c3"
+  ]
+}
