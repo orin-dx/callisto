@@ -1133,7 +1133,7 @@ fn interactive_workflow_confirm_writes_the_generated_file() {
     let workflow = workflow_file(dir.path());
     assert!(
         workflow.contains(&format!(
-            "uses: orin-dx/callisto/.github/actions/callisto-action@{FAKE_COMMIT} # callisto@{}",
+            "uses: orin-dx/callisto/.github/actions/callisto-action@{FAKE_COMMIT} # v{}",
             env!("CARGO_PKG_VERSION")
         )),
         "{workflow}"

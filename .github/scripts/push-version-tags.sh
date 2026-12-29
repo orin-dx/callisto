@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Moves the floating major tag (v1, v2, ...) to a release commit, for a stable release at or past 1.0.0.
-# Run inside the release-source checkout, after the release succeeded, so `uses: ...@v1` follows the newest 1.x.
-# Usage: move-floating-tag.sh <release-decision.json> <package> <commit> [remote]
+# Tags a release commit vX.Y.Z, which Dependabot reads as a version, and moves the floating major tag (v1, v2, ...)
+# for a stable release at or past 1.0.0. Run inside the release-source checkout, after the release succeeded.
+# Usage: push-version-tags.sh <release-decision.json> <package> <commit> [remote]
 set -euo pipefail
 
-decision="${1:?usage: move-floating-tag.sh <release-decision.json> <package> <commit> [remote]}"
+decision="${1:?usage: push-version-tags.sh <release-decision.json> <package> <commit> [remote]}"
 package="${2:?missing package}"
 commit="${3:?missing commit}"
 remote="${4:-origin}"
@@ -16,8 +16,19 @@ fi
 
 version=$(jq -r --arg package "$package" '[.entries[] | select(.package == $package) | .targetVersion][0] // empty' "$decision")
 if [[ -z "$version" ]]; then
-  echo "$package is not in this release; no floating tag to move"
+  echo "$package is not in this release; no version tag to push"
   exit 0
+fi
+
+# vX.Y.Z is immutable: a recovery run of the same release finds it in place, and nothing moves it.
+version_tag="v$version"
+existing=$(git ls-remote --tags "$remote" "refs/tags/$version_tag" "refs/tags/$version_tag^{}" | awk '{ sha = $1 } END { print sha }')
+if [[ -z "$existing" ]]; then
+  git tag --force "$version_tag" "$commit"
+  git push "$remote" "refs/tags/$version_tag"
+  echo "$version_tag now points at $commit"
+elif [[ "$existing" != "$commit" ]]; then
+  echo "::warning::$version_tag already points at $existing, not $commit; leaving it"
 fi
 if [[ ! "$version" =~ ^([0-9]+)\.[0-9]+\.[0-9]+$ ]]; then
   echo "$version is not a stable X.Y.Z version; no floating tag to move"

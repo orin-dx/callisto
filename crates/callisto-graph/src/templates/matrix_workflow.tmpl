@@ -27,7 +27,7 @@ jobs:
         with: {fetch-depth: 0, persist-credentials: false}
       __NPM_SETUP__
       __PYTHON_SETUP__
-      - uses: orin-dx/callisto/.github/actions/callisto-action@__COMMIT__ # callisto@__VERSION__
+      - uses: orin-dx/callisto/.github/actions/callisto-action@__COMMIT__ # v__VERSION__
         with: {mode: version-pr, branch: __BRANCH__}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -48,7 +48,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: "${{ github.sha }}", fetch-depth: 0, persist-credentials: false}
-      - uses: orin-dx/callisto/.github/actions/setup-callisto@__COMMIT__ # callisto@__VERSION__
+      - uses: orin-dx/callisto/.github/actions/setup-callisto@__COMMIT__ # v__VERSION__
         with: {version: callisto@__VERSION__}
       # The oldest merged release that did not finish, wherever it sits in the push; the next push finds the next one.
       - name: Find the release to publish
@@ -217,7 +217,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: "${{ needs.plan.outputs.source }}", fetch-depth: 0, persist-credentials: false}
-      - uses: orin-dx/callisto/.github/actions/setup-callisto@__COMMIT__ # callisto@__VERSION__
+      - uses: orin-dx/callisto/.github/actions/setup-callisto@__COMMIT__ # v__VERSION__
         with: {version: callisto@__VERSION__}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -248,7 +248,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: "${{ needs.plan.outputs.source }}", fetch-depth: 0, persist-credentials: false}
-      - uses: orin-dx/callisto/.github/actions/setup-callisto@__COMMIT__ # callisto@__VERSION__
+      - uses: orin-dx/callisto/.github/actions/setup-callisto@__COMMIT__ # v__VERSION__
         with: {version: callisto@__VERSION__}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -271,7 +271,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: "${{ needs.plan.outputs.source }}", fetch-depth: 0, persist-credentials: false}
-      - uses: orin-dx/callisto/.github/actions/setup-callisto@__COMMIT__ # callisto@__VERSION__
+      - uses: orin-dx/callisto/.github/actions/setup-callisto@__COMMIT__ # v__VERSION__
         with: {version: callisto@__VERSION__}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -318,7 +318,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions: __EXECUTE_PERMISSIONS__
     steps:
-      - uses: orin-dx/callisto/.github/actions/setup-callisto@__COMMIT__ # callisto@__VERSION__
+      - uses: orin-dx/callisto/.github/actions/setup-callisto@__COMMIT__ # v__VERSION__
         with: {version: callisto@__VERSION__}
       - name: Install twine
         if: needs.plan.outputs.has_python == 'true'

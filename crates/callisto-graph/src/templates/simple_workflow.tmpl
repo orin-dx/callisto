@@ -25,7 +25,7 @@ jobs:
         with: {fetch-depth: 0, persist-credentials: false}
       __NPM_SETUP__
       __PYTHON_SETUP__
-      - uses: orin-dx/callisto/.github/actions/callisto-action@__COMMIT__ # callisto@__VERSION__
+      - uses: orin-dx/callisto/.github/actions/callisto-action@__COMMIT__ # v__VERSION__
         with: {mode: version-pr, branch: __BRANCH__}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -41,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: "${{ github.sha }}", fetch-depth: 0, persist-credentials: false}
-      - uses: orin-dx/callisto/.github/actions/setup-callisto@__COMMIT__ # callisto@__VERSION__
+      - uses: orin-dx/callisto/.github/actions/setup-callisto@__COMMIT__ # v__VERSION__
         with: {version: callisto@__VERSION__}
       # The oldest merged release that did not finish, wherever it sits in the push; the next push finds the next one.
       - name: Find the release to publish
@@ -88,7 +88,7 @@ jobs:
     permissions: __EXECUTE_PERMISSIONS__
     steps:
       # The action's own setup would install the checkout's project-selected toolchains beside the credentials.
-      - uses: orin-dx/callisto/.github/actions/setup-callisto@__COMMIT__ # callisto@__VERSION__
+      - uses: orin-dx/callisto/.github/actions/setup-callisto@__COMMIT__ # v__VERSION__
         with: {version: callisto@__VERSION__}
       __TWINE_STEP__
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -98,6 +98,6 @@ jobs:
         with:
           name: release-handoff
           path: ${{ runner.temp }}/release-handoff
-      - uses: orin-dx/callisto/.github/actions/callisto-action@__COMMIT__ # callisto@__VERSION__
+      - uses: orin-dx/callisto/.github/actions/callisto-action@__COMMIT__ # v__VERSION__
         with: {mode: execute, handoff: "${{ runner.temp }}/release-handoff", setup_callisto: "false"}
         __RELEASE_ENV__

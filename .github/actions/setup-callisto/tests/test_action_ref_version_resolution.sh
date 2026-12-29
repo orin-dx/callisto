@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A workflow pinned to `callisto-action@<sha> # callisto@X.Y.Z` must install X.Y.Z, not "latest";
+# A workflow pinned to `callisto-action@<sha> # vX.Y.Z` must install X.Y.Z, not "latest";
 # the snippet is extracted by text anchors so the test runs the script's current logic.
 set -u
 ACTION_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

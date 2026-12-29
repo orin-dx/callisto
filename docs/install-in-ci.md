@@ -52,4 +52,4 @@ Add `--version X.Y.Z` to pin a release. This builds on the runner and skips atte
 
 ## Pin the action by SHA
 
-Reference `setup-callisto` (and `callisto-action`) by commit SHA with the release tag in a comment, for example `uses: orin-dx/callisto/.github/actions/setup-callisto@<sha> # callisto@X.Y.Z`; the action then installs that release.
+Reference `setup-callisto` (and `callisto-action`) by commit SHA with the release tag in a comment, for example `uses: orin-dx/callisto/.github/actions/setup-callisto@<sha> # vX.Y.Z`; the action then installs that release.

@@ -27,7 +27,7 @@ Generated build boundaries:
 - **Branch protection:** Merging to the default branch authorizes publication. Require pull requests and reviews (**GitHub -> Settings -> Rules**); `CODEOWNERS` alone does not enforce review.
 - **Release PR permission:** Turn on **Allow GitHub Actions to create and approve pull requests** (**GitHub -> Settings -> Actions -> General**) so `version-pr` can open and update the Release PR.
 - **Required status checks on the Release PR:** GitHub does not start workflows for PRs created or updated with `GITHUB_TOKEN`. If your branch rule requires status checks, pass a GitHub App token or fine-grained PAT to `version-pr`'s `github_token` input.
-- **Pinning actions:** Pin Callisto actions by commit SHA with the version in a comment (`uses: orin-dx/callisto/.github/actions/callisto-action@<sha> # callisto@1.0.0`), or use the `@v1` floating tag on 1.x releases.
+- **Pinning actions:** Pin Callisto actions by commit SHA with the version in a comment (`uses: orin-dx/callisto/.github/actions/callisto-action@<sha> # v1.0.0`); every release also has an immutable `vX.Y.Z` tag, so Dependabot can update the pin, and 1.x releases move the `@v1` floating tag.
 
 ### Supported build targets and runners
 
@@ -81,7 +81,7 @@ jobs:
         with:
           fetch-depth: 0
       # Pin the commit SHA of the Callisto release you use, with its tag in a comment.
-      - uses: orin-dx/callisto/.github/actions/callisto-validate@<sha> # callisto@X.Y.Z
+      - uses: orin-dx/callisto/.github/actions/callisto-validate@<sha> # vX.Y.Z
         with:
           since: origin/main
 ```
