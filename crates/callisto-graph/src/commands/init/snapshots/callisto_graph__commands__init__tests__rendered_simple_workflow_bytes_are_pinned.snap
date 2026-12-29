@@ -35,7 +35,7 @@ jobs:
         with: {bun-version: "1.4.4"}
       - name: Enable yarn through Corepack
         run: corepack enable yarn
-      - uses: orin-dx/callisto/.github/actions/callisto-action@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # callisto@0.8.0
+      - uses: orin-dx/callisto/.github/actions/callisto-action@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # v0.8.0
         with: {mode: version-pr, branch: "trunk"}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -51,8 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: "${{ github.sha }}", fetch-depth: 0, persist-credentials: false}
-      - uses: orin-dx/callisto/.github/actions/setup-callisto@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # callisto@0.8.0
-        with: {version: callisto@0.8.0}
+      - uses: orin-dx/callisto/.github/actions/setup-callisto@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # v0.8.0
       # The oldest merged release that did not finish, wherever it sits in the push; the next push finds the next one.
       - name: Find the release to publish
         id: decision
@@ -143,8 +142,7 @@ jobs:
     permissions: {contents: write, id-token: write}
     steps:
       # The action's own setup would install the checkout's project-selected toolchains beside the credentials.
-      - uses: orin-dx/callisto/.github/actions/setup-callisto@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # callisto@0.8.0
-        with: {version: callisto@0.8.0}
+      - uses: orin-dx/callisto/.github/actions/setup-callisto@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # v0.8.0
       - name: Install twine
         if: needs.package.outputs.has_python == 'true'
         run: |
@@ -159,7 +157,7 @@ jobs:
         with:
           name: release-handoff
           path: ${{ runner.temp }}/release-handoff
-      - uses: orin-dx/callisto/.github/actions/callisto-action@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # callisto@0.8.0
+      - uses: orin-dx/callisto/.github/actions/callisto-action@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # v0.8.0
         with: {mode: execute, handoff: "${{ runner.temp }}/release-handoff", setup_callisto: "false"}
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}

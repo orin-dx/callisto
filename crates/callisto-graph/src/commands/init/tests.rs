@@ -646,7 +646,7 @@ fn render_workflow_is_a_cargo_only_package_then_execute_workflow() {
     assert!(!workflow.contains("mode: release"), "{workflow}");
     assert!(
         workflow.contains(&format!(
-            "uses: orin-dx/callisto/.github/actions/callisto-action@{FAKE_COMMIT} # callisto@0.8.0"
+            "uses: orin-dx/callisto/.github/actions/callisto-action@{FAKE_COMMIT} # v0.8.0"
         )),
         "{workflow}"
     );
@@ -893,7 +893,7 @@ fn matrix_workflow_plan_job_runs_release_plan() {
     );
     assert!(plan.contains("name: release-intent"), "{plan}");
     assert!(plan.contains(&format!(
-        "uses: orin-dx/callisto/.github/actions/setup-callisto@{FAKE_COMMIT} # callisto@0.8.0"
+        "uses: orin-dx/callisto/.github/actions/setup-callisto@{FAKE_COMMIT} # v0.8.0"
     )));
 }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Behavior test for .github/scripts/move-floating-tag.sh against a real local remote.
+# Behavior test for .github/scripts/push-version-tags.sh against a real local remote.
 set -u
-SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../scripts" && pwd)/move-floating-tag.sh"
+SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../scripts" && pwd)/push-version-tags.sh"
 fail=0
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/callisto.XXXXXX")
@@ -36,7 +36,11 @@ run() { bash "$SCRIPT" "$tmp/decision.json" cargo/callisto-cli "$1" origin >"$tm
 
 decision cargo/callisto-cli 0.12.0
 run "$c1"
-check "before 1.0.0 no tag" "" "$(remote_tag v0)$(remote_tag v1)"
+check "before 1.0.0 no floating tag" "" "$(remote_tag v0)$(remote_tag v1)"
+check "0.12.0 gets its own version tag" "$c1" "$(remote_tag v0.12.0)"
+
+run "$c2"
+check "a version tag never moves" "$c1" "$(remote_tag v0.12.0)"
 
 decision cargo/callisto-cli 1.0.0
 run "$c1"
@@ -57,10 +61,11 @@ check "rerun on the same commit is a no-op" "$c3" "$(remote_tag v1)"
 decision cargo/callisto-cli 1.2.0-beta.1
 run "$c3"
 check "a prerelease moves nothing" "" "$(remote_tag v1 | grep -v "^$c3\$")"
+check "a prerelease gets its own version tag" "$c3" "$(remote_tag v1.2.0-beta.1)"
 
 decision cargo/other 1.5.0
 run "$c3"
-check "a release without the product package moves nothing" "" "$(remote_tag v1 | grep -v "^$c3\$")"
+check "a release without the product package moves nothing" "" "$(remote_tag v1 | grep -v "^$c3\$")$(remote_tag v1.5.0)"
 
 decision cargo/callisto-cli 2.0.0
 run "$c3"

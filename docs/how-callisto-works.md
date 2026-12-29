@@ -45,7 +45,7 @@ jobs:
         with:
           fetch-depth: 0
       # Pin the commit SHA of the Callisto release you use, with its tag in a comment.
-      - uses: orin-dx/callisto/.github/actions/callisto-validate@<sha> # callisto@X.Y.Z
+      - uses: orin-dx/callisto/.github/actions/callisto-validate@<sha> # vX.Y.Z
         with:
           since: origin/main
 ```
