@@ -165,7 +165,7 @@ pub(crate) const TARGETS: &[Target] = &[
         platform: "darwin",
         arch: "arm64",
         abi: None,
-        host_runner: "macos-latest",
+        host_runner: "macos-15-intel",
         use_cross: false,
     },
     Target {
@@ -173,7 +173,7 @@ pub(crate) const TARGETS: &[Target] = &[
         platform: "darwin",
         arch: "x64",
         abi: None,
-        host_runner: "macos-latest",
+        host_runner: "macos-15-intel",
         use_cross: false,
     },
     Target {

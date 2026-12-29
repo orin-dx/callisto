@@ -95,7 +95,7 @@ fn render_matrix_produces_non_json_non_empty_output() {
                 platform: "darwin".to_string(),
                 arch: "arm64".to_string(),
                 abi: None,
-                host_runner: "macos-latest".to_string(),
+                host_runner: "macos-15-intel".to_string(),
                 use_cross: false,
                 artifact_name: "native-mod-darwin-arm64".to_string(),
                 package_dir: "native-mod".to_string(),

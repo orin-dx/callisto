@@ -898,7 +898,7 @@ fn matrix_workflow_plan_job_runs_release_plan() {
     )));
 }
 
-// Napi entries flatten `callisto matrix`; each job runs on its hostRunner and
+// Napi entries flatten `callisto matrix`; each build leg runs on its hostRunner and
 // passes --use-cross when useCross.
 #[test]
 fn matrix_workflow_build_matrix_flattens_napi_targets() {
@@ -921,12 +921,12 @@ fn matrix_workflow_build_matrix_flattens_napi_targets() {
     );
 }
 
-// A napi entry runs `napi build --platform --release --target` and uploads its output.
+// A napi leg runs `napi build --platform --release --target` per target and uploads its output.
 #[test]
 fn matrix_workflow_napi_entry_builds_and_uploads() {
     let build = job(&render_matrix_workflow(), "build").to_owned();
     assert!(
-        build.contains(r#"args=(--platform --release --target "$TRIPLE" --output-dir "$RUNNER_TEMP/napi-out")"#),
+        build.contains(r#"args=(--platform --release --target "$(jq -r ".[$i].triple" <<< "$TARGETS")" --output-dir "$RUNNER_TEMP/napi-out")"#),
         "{build}"
     );
     assert!(
@@ -938,11 +938,11 @@ fn matrix_workflow_napi_entry_builds_and_uploads() {
         build.contains(r#"args+=(--manifest-path "$GITHUB_WORKSPACE/$MANIFEST_PATH")"#),
         "{build}"
     );
-    assert!(build.contains("name: napi-${{ matrix.artifactName }}"), "{build}");
+    assert!(build.contains("name: napi-${{ matrix.name }}"), "{build}");
     assert!(build.contains("path: ${{ runner.temp }}/napi-out/*.node"), "{build}");
 }
 
-// One entry per intent artifact slot, built with `cargo build --release --target`
+// Each intent artifact slot is built with `cargo build --release --target`
 // and archived to the slot's asset name.
 #[test]
 fn matrix_workflow_artifact_slots_build_and_archive_to_the_asset_name() {
@@ -959,12 +959,12 @@ fn matrix_workflow_artifact_slots_build_and_archive_to_the_asset_name() {
     );
     let build = job(&workflow, "build");
     assert!(
-        build.contains(r#""$cargo_bin" build --release --locked --target "$TRIPLE" --package "$PACKAGE""#),
+        build.contains(r#""$cargo_bin" build --release --locked --target "$triple" --package "$PACKAGE""#),
         "{build}"
     );
-    assert!(build.contains(r#"tar -czf "$out/$ASSET" ./*"#), "{build}");
+    assert!(build.contains(r#"tar -czf "$out/$asset" ./*"#), "{build}");
     assert!(!build.contains("actions/attest-build-provenance@"), "{build}");
-    assert!(build.contains("name: asset-${{ matrix.artifactName }}"), "{build}");
+    assert!(build.contains("name: asset-${{ matrix.name }}"), "{build}");
     let attest = job(&workflow, "attest");
     assert!(attest.contains("actions/attest-build-provenance@"), "{attest}");
     assert!(attest.contains("pattern: asset-*"), "{attest}");

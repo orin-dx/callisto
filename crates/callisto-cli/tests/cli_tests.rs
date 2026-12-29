@@ -246,7 +246,7 @@ fn matrix_lists_release_artifact_cargo_binaries_beside_napi_targets() {
     assert_eq!(targets.len(), 2, "{cargo}");
     assert_eq!(targets[0]["triple"], "aarch64-apple-darwin");
     assert_eq!(targets[0]["artifactName"], "tool-mac.tar.gz");
-    assert_eq!(targets[0]["hostRunner"], "macos-latest");
+    assert_eq!(targets[0]["hostRunner"], "macos-15-intel");
     assert_eq!(targets[1]["triple"], "x86_64-unknown-linux-musl");
     assert_eq!(targets[1]["artifactName"], "tool-musl.tar.gz");
     assert_eq!(targets[1]["useCross"], true);

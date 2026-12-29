@@ -102,8 +102,17 @@ jobs:
                 | select(.artifactName == $slot.assetName and .triple == $slot.platform)] | first
               // error("callisto matrix has no entry for artifact slot \($slot.assetName)"))
             | {kind: "cargo"} + .]' "$RUNNER_TEMP/release-intent/release-intent.json")
+          # macOS runners are scarce, so one macOS leg builds every Apple target; other targets keep a leg each.
+          matrix=$(jq -cn --argjson napi "$napi" --argjson slots "$slots" '($napi + $slots) as $entries
+            | [$entries | group_by([.kind, .hostRunner, .useCross, .packageDir, .packageName, .manifestPath,
+                (if (.hostRunner | startswith("macos")) then null else .triple end)])[]
+              | (.[0] | {kind, hostRunner, useCross, packageDir, packageName, manifestPath})
+                + {name: (map(.artifactName) | join("+")), targets: map({triple, artifactName})}]
+            | if ([.[] | .kind as $kind | .targets[] | {kind: $kind} + .] | sort) == ($entries | map({kind, triple, artifactName}) | sort)
+                and ($entries | map({kind, artifactName}) | unique | length) == ($entries | length)
+              then . else error("build legs must cover every matrix entry once, each with its own artifact name") end')
           {
-            echo "matrix=$(jq -cn --argjson napi "$napi" --argjson slots "$slots" '$napi + $slots')"
+            echo "matrix=$matrix"
             echo "has_napi=$(jq 'length > 0' <<< "$napi")"
             echo "napi_dirs=$(jq -c '[.[].packageDir] | unique' <<< "$napi")"
             echo "has_artifacts=$(jq 'length > 0' <<< "$slots")"
@@ -129,32 +138,33 @@ jobs:
     permissions: {contents: read}
     env:
       KIND: ${{ matrix.kind }}
-      TRIPLE: ${{ matrix.triple }}
+      TARGETS: ${{ toJSON(matrix.targets) }}
       USE_CROSS: ${{ matrix.useCross }}
       PACKAGE_DIR: ${{ matrix.packageDir }}
       PACKAGE: ${{ matrix.packageName }}
       MANIFEST_PATH: ${{ matrix.manifestPath }}
-      ASSET: ${{ matrix.artifactName }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: "${{ needs.plan.outputs.source }}", persist-credentials: false}
-      - name: Install the Rust target
+      - name: Install the Rust targets
         run: |
           set -euo pipefail
-          rustup target add "$TRIPLE"
+          for ((i = 0; i < $(jq length <<< "$TARGETS"); i++)); do rustup target add "$(jq -r ".[$i].triple" <<< "$TARGETS")"; done
           if [[ "$USE_CROSS" == true ]]; then cargo install cross --locked --version 0.2.5; fi
       - name: Build the napi addon
         if: matrix.kind == 'napi'
         run: |
           set -euo pipefail
-          args=(--platform --release --target "$TRIPLE" --output-dir "$RUNNER_TEMP/napi-out")
-          if [[ "$USE_CROSS" == true ]]; then args+=(--use-cross); fi
-          if [[ -n "$MANIFEST_PATH" ]]; then args+=(--manifest-path "$GITHUB_WORKSPACE/$MANIFEST_PATH"); fi
-          (cd "${PACKAGE_DIR:-.}" && npx --yes --package @napi-rs/cli@3.10.4 napi build "${args[@]}")
+          for ((i = 0; i < $(jq length <<< "$TARGETS"); i++)); do
+            args=(--platform --release --target "$(jq -r ".[$i].triple" <<< "$TARGETS")" --output-dir "$RUNNER_TEMP/napi-out")
+            if [[ "$USE_CROSS" == true ]]; then args+=(--use-cross); fi
+            if [[ -n "$MANIFEST_PATH" ]]; then args+=(--manifest-path "$GITHUB_WORKSPACE/$MANIFEST_PATH"); fi
+            (cd "${PACKAGE_DIR:-.}" && npx --yes --package @napi-rs/cli@3.10.4 napi build "${args[@]}")
+          done
       - if: matrix.kind == 'napi'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: napi-${{ matrix.artifactName }}
+          name: napi-${{ matrix.name }}
           path: ${{ runner.temp }}/napi-out/*.node
           if-no-files-found: error
       - name: Build and archive the release artifact
@@ -164,42 +174,49 @@ jobs:
           cargo_bin=cargo
           if [[ "$USE_CROSS" == true ]]; then cargo_bin=cross; fi
           cd "${PACKAGE_DIR:-.}"
-          "$cargo_bin" build --release --locked --target "$TRIPLE" --package "$PACKAGE"
           metadata=$(cargo metadata --no-deps --format-version 1)
           target_dir=$(jq -r .target_directory <<< "$metadata")
           temp=$RUNNER_TEMP
           if command -v cygpath > /dev/null; then target_dir=$(cygpath -u "$target_dir"); temp=$(cygpath -u "$temp"); fi
-          case "$TRIPLE" in *windows*) suffix=.exe ;; wasm32-*) suffix=.wasm ;; *) suffix= ;; esac
-          stage="$temp/release-stage"
           out="$temp/release-assets"
-          mkdir -p "$stage" "$out"
-          jq -r --arg package "$PACKAGE" '.packages[] | select(.name == $package) | .targets[]
-            | select(.kind | index("bin")) | .name' <<< "$metadata" | while IFS= read -r bin; do
-            cp "$target_dir/$TRIPLE/release/$bin$suffix" "$stage/"
+          mkdir -p "$out"
+          for ((i = 0; i < $(jq length <<< "$TARGETS"); i++)); do
+            triple=$(jq -r ".[$i].triple" <<< "$TARGETS")
+            asset=$(jq -r ".[$i].artifactName" <<< "$TARGETS")
+            "$cargo_bin" build --release --locked --target "$triple" --package "$PACKAGE"
+            case "$triple" in *windows*) suffix=.exe ;; wasm32-*) suffix=.wasm ;; *) suffix= ;; esac
+            stage="$temp/release-stage/$i"
+            mkdir -p "$stage"
+            jq -r --arg package "$PACKAGE" '.packages[] | select(.name == $package) | .targets[]
+              | select(.kind | index("bin")) | .name' <<< "$metadata" | while IFS= read -r bin; do
+              cp "$target_dir/$triple/release/$bin$suffix" "$stage/"
+            done
+            if [[ -z "$(ls -A "$stage")" ]]; then
+              echo "::error::$PACKAGE builds no binary target for $triple"
+              exit 1
+            fi
+            (
+              cd "$stage"
+              case "$asset" in
+                *.tar.gz | *.tgz) tar -czf "$out/$asset" ./* ;;
+                *.tar.xz) tar -cJf "$out/$asset" ./* ;;
+                *.zip) if command -v zip > /dev/null; then zip -q "$out/$asset" ./*; else 7z a -bd "$out/$asset" ./* > /dev/null; fi ;;
+                *)
+                  binaries=(./*)
+                  if [[ ${#binaries[@]} -ne 1 ]]; then
+                    echo "::error::$asset is not an archive name, but $PACKAGE builds ${#binaries[@]} binaries"
+                    exit 1
+                  fi
+                  cp "${binaries[0]}" "$out/$asset"
+                  ;;
+              esac
+            )
           done
-          if [[ -z "$(ls -A "$stage")" ]]; then
-            echo "::error::$PACKAGE builds no binary target for $TRIPLE"
-            exit 1
-          fi
-          cd "$stage"
-          case "$ASSET" in
-            *.tar.gz | *.tgz) tar -czf "$out/$ASSET" ./* ;;
-            *.tar.xz) tar -cJf "$out/$ASSET" ./* ;;
-            *.zip) if command -v zip > /dev/null; then zip -q "$out/$ASSET" ./*; else 7z a -bd "$out/$ASSET" ./* > /dev/null; fi ;;
-            *)
-              binaries=(./*)
-              if [[ ${#binaries[@]} -ne 1 ]]; then
-                echo "::error::$ASSET is not an archive name, but $PACKAGE builds ${#binaries[@]} binaries"
-                exit 1
-              fi
-              cp "${binaries[0]}" "$out/$ASSET"
-              ;;
-          esac
       - if: matrix.kind == 'cargo'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: asset-${{ matrix.artifactName }}
-          path: ${{ runner.temp }}/release-assets/${{ matrix.artifactName }}
+          name: asset-${{ matrix.name }}
+          path: ${{ runner.temp }}/release-assets
           if-no-files-found: error
 
   # Holds the OIDC token, so it has no checkout and runs no command: only the attestation action sees the build output.

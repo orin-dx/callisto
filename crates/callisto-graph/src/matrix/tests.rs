@@ -313,8 +313,8 @@ fn read_napi_targets_non_array_value_is_error() {
 #[test]
 fn triple_host_runner_use_cross_matches_all_18_triples() {
     let expected: &[(&str, &str, bool)] = &[
-        ("aarch64-apple-darwin", "macos-latest", false),
-        ("x86_64-apple-darwin", "macos-latest", false),
+        ("aarch64-apple-darwin", "macos-15-intel", false),
+        ("x86_64-apple-darwin", "macos-15-intel", false),
         ("x86_64-unknown-linux-gnu", "ubuntu-latest", false),
         ("x86_64-unknown-linux-musl", "ubuntu-latest", true),
         ("aarch64-unknown-linux-gnu", "ubuntu-latest", true),
@@ -385,7 +385,7 @@ fn build_platform_target_combines_role_and_ci_table() {
     assert_eq!(t.platform, "darwin");
     assert_eq!(t.arch, "arm64");
     assert_eq!(t.abi, None, "darwin targets must serialize abi as null");
-    assert_eq!(t.host_runner, "macos-latest");
+    assert_eq!(t.host_runner, "macos-15-intel");
     assert!(!t.use_cross);
     assert_eq!(t.artifact_name, "native-mod-darwin-arm64");
     assert_eq!(t.package_dir, "packages/native-mod");

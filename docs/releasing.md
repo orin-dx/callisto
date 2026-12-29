@@ -31,12 +31,12 @@ Generated build boundaries:
 
 ### Supported build targets and runners
 
-Targets recognized by generated build-matrix workflows (`[release] targets` and `napi.targets`):
+Targets recognized by generated build-matrix workflows (`[release] targets` and `napi.targets`). A package's Apple targets build in one job on one Intel macOS runner; every other target has its own job:
 
 | Target triple | GitHub runner | Cross-compiled |
 | --- | --- | --- |
-| `aarch64-apple-darwin` | `macos-latest` | No |
-| `x86_64-apple-darwin` | `macos-latest` | No |
+| `aarch64-apple-darwin` | `macos-15-intel` | No |
+| `x86_64-apple-darwin` | `macos-15-intel` | No |
 | `x86_64-unknown-linux-gnu` | `ubuntu-latest` | No |
 | `x86_64-unknown-linux-musl` | `ubuntu-latest` | Yes |
 | `aarch64-unknown-linux-gnu` | `ubuntu-latest` | Yes |
