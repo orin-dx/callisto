@@ -24,7 +24,7 @@
       "signature": "callisto status [--check] [--strict]",
       "description": "Shows each package's current version and planned bump, the pending package count, and diagnostics.",
       "error_conditions": [
-        "With --check, any error-level diagnostic (after --strict escalation) exits 1."
+        "With --check, any error-level diagnostic exits 1. --strict makes the warnings that would break a release errors (those with `escalatedBy` in JSON), not every warning."
       ]
     },
     {
@@ -51,12 +51,12 @@
       "description": "Sets every package's manifest version to a native-grammar snapshot without consuming changesets: 0.0.0-<TAG>-<short HEAD sha> for SemVer, 0.0.0.dev0+<TAG>.<short HEAD sha> for PEP 440.",
       "error_conditions": [
         "--tag missing (usage error, exit 2).",
-        "Error-level workspace graph diagnostics, which abort with or without --strict; --strict also escalates warnings to errors."
+        "Error-level workspace graph diagnostics, which abort with or without --strict; --strict also aborts on the warnings that would break a release (those with `escalatedBy` in JSON)."
       ]
     },
     {
       "name": "init",
-      "signature": "callisto init [--yes] [--versioning fixed|independent] [--artifact-target <TRIPLE>[,<TRIPLE>]...] [--product-package <PACKAGE>] [--workflow | --no-workflow]",
+      "signature": "callisto init [--yes] [--versioning fixed|independent] [--artifact-target <TRIPLE>[,<TRIPLE>]...] [--product-package <PACKAGE>] [--workflow [--stdout] | --no-workflow]",
       "description": "Detects the workspace, asks only for intent, previews the first release, then writes callisto.toml, .changeset/README.md and optionally .github/workflows/callisto-release.yml.",
       "error_conditions": [
         "callisto.toml already exists.",
@@ -188,7 +188,7 @@
     },
     {
       "id": "CLI-STATUS-06",
-      "criterion": "`status --strict` reports strict-escalatable warnings as errors, so `status --check --strict` exits 1 where `status --check` exits 0.",
+      "criterion": "`status --strict` reports the warnings that would break a release (those with `escalatedBy` in JSON, including `platform-package-without-owner`) as errors, so `status --check --strict` exits 1 where `status --check` exits 0.",
       "is_error_case": true
     },
     {
@@ -306,6 +306,10 @@
       "id": "CLI-WF-02",
       "criterion": "init never overwrites an existing .github/workflows/callisto-release.yml: when a workflow is requested with --workflow or the interactive question and the file exists, init exits 1 before writing any file.",
       "is_error_case": true
+    },
+    {
+      "id": "CLI-WF-08",
+      "criterion": "`init --workflow --stdout` writes only the workflow that `init --workflow` would generate to stdout, in every format, and its detection lines to stderr. It writes no file, succeeds when the workflow file already exists, and needs no hosted `origin` or callisto.toml. `--stdout` without `--workflow`, or with `--versioning`, `--artifact-target` or `--product-package`, is a usage error (exit 2)."
     },
     {
       "id": "CLI-WF-03",

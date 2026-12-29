@@ -112,3 +112,48 @@ fn init_without_a_terminal_or_yes_never_prompts_and_fails_with_e240() {
         assert!(!dir.path().join("callisto.toml").exists(), "{format}");
     }
 }
+
+// `init --workflow --stdout` prints the workflow over an existing file, without a hosted origin, and writes nothing.
+#[test]
+fn workflow_stdout_prints_without_touching_an_existing_workflow() {
+    // The workflow pins Callisto's own release tag: serve it from a local repository instead of GitHub.
+    let upstream = tempfile::tempdir().unwrap();
+    callisto_fixtures::git::init_repo(upstream.path());
+    callisto_fixtures::git::run_git(upstream.path(), &["commit", "-q", "--allow-empty", "-m", "release"]);
+    callisto_fixtures::git::run_git(
+        upstream.path(),
+        &["tag", &format!("callisto@{}", env!("CARGO_PKG_VERSION"))],
+    );
+    let dir = workspace(Some(upstream.path().to_str().unwrap()));
+    let root = dir.path();
+    callisto_fixtures::scaffold_callisto(root);
+    let path = root.join(".github/workflows/callisto-release.yml");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, "name: Mine\n").unwrap();
+
+    for format in ["text", "json"] {
+        let output = callisto_fixtures::git::fixture_command(env!("CARGO_BIN_EXE_callisto"))
+            .args([
+                "--format",
+                format,
+                "--cwd",
+                root.to_str().unwrap(),
+                "init",
+                "--workflow",
+                "--stdout",
+            ])
+            .env("GIT_CONFIG_COUNT", "2")
+            .env(
+                "GIT_CONFIG_KEY_1",
+                format!("url.file://{}.insteadOf", upstream.path().display()),
+            )
+            .env("GIT_CONFIG_VALUE_1", "https://github.com/orin-dx/callisto.git")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert_eq!(output.status.code(), Some(0), "{format}: {}", both(&output));
+        assert!(stdout.starts_with("name: Release\n"), "{format}: {stdout}");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "name: Mine\n", "{format}");
+    }
+}

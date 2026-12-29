@@ -796,7 +796,7 @@ fn platform_owners(
                     ),
                     package: None,
                     path: Some(rel_path.join("package.json")),
-                    escalated_by: None,
+                    escalated_by: Some(callisto_model::StrictFlag::Strict),
                     governed_by: None,
                 });
             }

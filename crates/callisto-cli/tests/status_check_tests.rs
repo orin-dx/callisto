@@ -224,6 +224,56 @@ fn test_status_check_strict_fails_on_a_napi_target_warning_that_check_alone_pass
     assert_eq!(napi[0].severity, callisto_model::DiagnosticSeverity::Warning);
 }
 
+/// A napi platform package left out of its owner's optionalDependencies would publish as its own package.
+#[test]
+fn test_status_check_strict_fails_on_a_platform_package_without_owner() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    callisto_fixtures::git::init_repo(root);
+    callisto_fixtures::scaffold_callisto(root);
+    fs::write(
+        root.join("package.json"),
+        r#"{"name":"addon","version":"1.0.0","workspaces":["npm/*"],"napi":{"binaryName":"addon","targets":["aarch64-apple-darwin","x86_64-unknown-linux-gnu"]},"optionalDependencies":{"addon-darwin-arm64":"1.0.0"}}"#,
+    )
+    .unwrap();
+    for (dir, name, os, cpu) in [
+        ("darwin-arm64", "addon-darwin-arm64", "darwin", "arm64"),
+        ("linux-x64-gnu", "addon-linux-x64-gnu", "linux", "x64"),
+    ] {
+        fs::create_dir_all(root.join("npm").join(dir)).unwrap();
+        fs::write(
+            root.join("npm").join(dir).join("package.json"),
+            format!(r#"{{"name":"{name}","version":"1.0.0","os":["{os}"],"cpu":["{cpu}"]}}"#),
+        )
+        .unwrap();
+    }
+    callisto_fixtures::git::run_git(root, &["add", "."]);
+    callisto_fixtures::git::run_git(root, &["commit", "-q", "-m", "initial workspace"]);
+
+    let status = |args: &[&str]| {
+        callisto_fixtures::git::fixture_command(env!("CARGO_BIN_EXE_callisto"))
+            .args(["--format", "json", "--cwd", root.to_str().unwrap(), "status"])
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let lenient = status(&["--check"]);
+    assert_eq!(
+        lenient.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&lenient.stdout)
+    );
+    let strict = status(&["--check", "--strict"]);
+    assert_eq!(
+        strict.status.code(),
+        Some(1),
+        "{}",
+        String::from_utf8_lossy(&strict.stdout)
+    );
+    assert!(String::from_utf8_lossy(&strict.stdout).contains("platform-package-without-owner"));
+}
+
 /// `callisto add --packages unknown-pkg:patch` must return an error when the
 /// package name is not present in the workspace, rather than silently writing
 /// a changeset that will fail during `callisto version`.

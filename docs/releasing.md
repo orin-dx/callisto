@@ -8,7 +8,7 @@ For registry credential setup (npm, crates.io, PyPI), see [`publishing.md`](publ
 
 ## Generated workflows
 
-`callisto init --workflow` (or answering yes to its prompt) writes `.github/workflows/callisto-release.yml`; in a workspace that already has `callisto.toml` it writes only the workflow and never overwrites an existing file. Keep that filename for generated artifact releases. This repository's [release workflow](../.github/workflows/callisto-release.yml) is a worked example.
+`callisto init --workflow` (or answering yes to its prompt) writes `.github/workflows/callisto-release.yml`; in a workspace that already has `callisto.toml` it writes only the workflow and never overwrites an existing file. To compare yours with the current template, diff it against the printed one: `callisto init --workflow --stdout | diff .github/workflows/callisto-release.yml -`. Keep that filename for generated artifact releases. This repository's [release workflow](../.github/workflows/callisto-release.yml) is a worked example.
 
 - **Simple shape** (no artifact slots or napi platform packages): `version-pr` maintains the Release PR. On each default-branch push, `package` (no secrets) asks [`callisto release pending`](#finding-releases-that-did-not-finish) for the oldest unfinished merged release, plans it from its commit, builds Python distributions and packs npm tarballs, and hands them to `execute`, which publishes those exact files. On a release push, `version-pr` waits for `execute` so the next Release PR is built from the new tags.
 - **Build-matrix shape** (artifact slots or napi platform packages): adds matrix build and attestation jobs before `execute` while keeping registry secrets isolated to `execute`.

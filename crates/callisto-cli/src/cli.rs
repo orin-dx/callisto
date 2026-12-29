@@ -184,7 +184,7 @@ pub struct AddArgs {
 /// Arguments for the `status` command.
 #[derive(Args, Clone, Debug)]
 pub struct StatusArgs {
-    /// Treat warnings as errors (fails with --check)
+    /// Fail on warnings that would break a release (fails with --check)
     #[arg(long)]
     pub strict: bool,
     /// Exit 1 if any diagnostic is an error (pending changesets never fail it)
@@ -209,7 +209,7 @@ pub struct VersionArgs {
     /// Skip regenerating lockfiles after applying the version bumps.
     #[arg(long)]
     pub no_refresh_lockfiles: bool,
-    /// Treat warnings as errors, including finding no pending changesets.
+    /// Fail on warnings that would break a release, including finding no pending changesets.
     #[arg(long)]
     pub strict: bool,
     /// Allow versioning to proceed even if no changesets are pending.
@@ -253,7 +253,7 @@ pub struct SnapshotArgs {
     /// Tag to append to the snapshot version (letters, digits and `-` only, e.g. a short commit SHA or PR number).
     #[arg(long)]
     pub tag: String,
-    /// Treat warnings as errors (graph errors abort with or without it)
+    /// Fail on warnings that would break a release (graph errors abort with or without it)
     #[arg(long)]
     pub strict: bool,
 }
@@ -285,6 +285,9 @@ pub struct InitArgs {
     /// Do not generate a GitHub Actions release workflow.
     #[arg(long)]
     pub no_workflow: bool,
+    /// With --workflow, print the workflow to stdout instead of writing it, even if the file exists.
+    #[arg(long, requires = "workflow", conflicts_with_all = ["versioning", "artifact_targets", "product_package"])]
+    pub stdout: bool,
 }
 
 /// `init --versioning` values.
