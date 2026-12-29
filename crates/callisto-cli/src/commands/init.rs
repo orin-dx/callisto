@@ -188,6 +188,9 @@ fn run_queued<'a, R: CommandRunner>(
         Err(error) => return Err(error),
     };
     let locator = IgnoreWalkLocator::new(&root);
+    if args.stdout {
+        return run_workflow_only(&root, &locator, global, true, out, err, runner);
+    }
     if args.workflow && scaffold::is_initialized(&root)? {
         // Answers feed callisto.toml, which stays as it is: refuse them rather than drop them.
         // The forge and product flags already require an artifact target.
@@ -197,7 +200,7 @@ fn run_queued<'a, R: CommandRunner>(
             }
             .into());
         }
-        return run_workflow_only(&root, &locator, global, out, err, runner);
+        return run_workflow_only(&root, &locator, global, false, out, err, runner);
     }
     let facts = scaffold::detect(&root, &locator, runner)?;
     if let Some(error) = no_root.filter(|_| facts.packages.is_empty()) {
@@ -292,7 +295,7 @@ fn run_queued<'a, R: CommandRunner>(
         }
         Ok(shape) => Some(shape),
     };
-    // An existing workflow is never overwritten, so it is not offered: `build_workflow` reports the same error.
+    // An existing workflow is never overwritten, so it is not offered: building it reports the same error.
     // Only an existing workflow skips the question; any other failure surfaces when the workflow is built.
     let workflow_blocked = matches!(
         scaffold::ensure_workflow_absent(&facts.root),
@@ -311,7 +314,10 @@ fn run_queued<'a, R: CommandRunner>(
     // A workflow nobody asked for (the default) never fails `init`: if it cannot be built, say why and go on.
     let asked_for_workflow = args.workflow || (prompting && !workflow_blocked);
     let workflow = match shape.filter(|_| want_workflow) {
-        Some(shape) => match build_workflow(&facts, shape, migration.base_branch.as_ref(), runner) {
+        Some(shape) => match scaffold::ensure_workflow_absent(&facts.root)
+            .map_err(CliError::from)
+            .and_then(|()| build_workflow(&facts, shape, migration.base_branch.as_ref(), runner))
+        {
             // The review line is required output, so its failure is not a workflow that could not be built.
             Ok((content, branch)) => {
                 write_default_branch(&branch, human!())?;
@@ -472,20 +478,23 @@ fn merge_publishes_diagnostic(branch: &BranchName) -> callisto_model::Diagnostic
     }
 }
 
-/// `init --workflow` in a workspace that already has `callisto.toml`: writes only the workflow.
+/// `init --workflow` in a workspace that already has `callisto.toml`: writes only the workflow, or with `print` puts
+/// it on stdout.
 fn run_workflow_only<R: CommandRunner>(
     root: &std::path::Path,
     locator: &IgnoreWalkLocator,
     global: &GlobalArgs,
+    print: bool,
     out: &mut dyn Write,
     err: &mut dyn Write,
     runner: &R,
 ) -> Result<ExitCode, CliError> {
     let facts = scaffold::detect_initialized(root, locator, runner)?;
     let json = global.format == OutputFormat::Json;
-    let human: &mut dyn Write = if json { &mut *err } else { &mut *out };
+    let human: &mut dyn Write = if json || print { &mut *err } else { &mut *out };
     write_facts(&facts, human)?;
-    if facts.origin.is_none() {
+    // The workflow names no repository, so printing it needs no hosted origin.
+    if facts.origin.is_none() && !print {
         return Err(CliError::InitFlagRequiresOrigin {
             flag: "workflow",
             not_hosted: facts.origin_not_hosted,
@@ -497,9 +506,16 @@ fn run_workflow_only<R: CommandRunner>(
                 reason: reason.to_string(),
             }
         })?;
+    if !print {
+        scaffold::ensure_workflow_absent(&facts.root)?;
+    }
     let base_branch = changesets::base_branch(root);
     let (workflow, branch) = build_workflow(&facts, shape, base_branch.as_ref(), runner)?;
     write_default_branch(&branch, human)?;
+    if print {
+        out.write_all(workflow.as_bytes())?;
+        return Ok(ExitCode::SUCCESS);
+    }
     let branch = branch.name;
     writeln!(human, "\n{}", workflow_summary(&facts.root, &branch))?;
     let mut diagnostics = Vec::new();
@@ -547,7 +563,6 @@ fn build_workflow<R: CommandRunner>(
     base_branch: Option<&BranchName>,
     runner: &R,
 ) -> Result<(String, scaffold::DefaultBranch), CliError> {
-    scaffold::ensure_workflow_absent(&facts.root)?;
     let branch = match base_branch {
         Some(name) => scaffold::DefaultBranch {
             name: name.clone(),

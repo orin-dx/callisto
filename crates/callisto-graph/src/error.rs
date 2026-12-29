@@ -1073,7 +1073,11 @@ pub enum ConfigError {
     #[error("`{path}` sets an unknown key: {message}")]
     #[diagnostic(
         code(E325),
-        help("Remove or correct the key named in the message; see docs/config.md for the supported keys.")
+        help(
+            "Remove or correct the key named in the message; see docs/config.md for the supported keys. This is \
+             Callisto {}: a key added in a newer release needs that release.",
+            env!("CARGO_PKG_VERSION")
+        )
     )]
     UnknownField { path: PathBuf, message: String },
 

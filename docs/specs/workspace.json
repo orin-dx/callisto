@@ -198,7 +198,7 @@
     },
     {
       "id": "WS-PLAT-05",
-      "criterion": "An admitted platform package named in no owner's or several owners' `optionalDependencies` stays its own package and emits a `platform-package-without-owner` warning with its manifest path and the owner count or paths.",
+      "criterion": "An admitted platform package named in no owner's or several owners' `optionalDependencies` stays its own package and emits a `platform-package-without-owner` warning with its manifest path and the owner count or paths; `--strict` makes it an error.",
       "is_error_case": true
     },
     {
