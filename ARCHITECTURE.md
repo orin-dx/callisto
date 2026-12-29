@@ -7,18 +7,19 @@
 ## Invariants
 
 1. **Safe Rust only.** `unsafe_code = "forbid"` workspace-wide.
-2. **License boundary.** `callisto-model` is MIT and must never depend on an FSL-1.1-MIT crate. Every other crate is FSL-1.1-MIT. Check with `grep -H "^license" crates/*/Cargo.toml`.
-3. **Format-preserving manifest edits.** `Cargo.toml` goes through `toml_edit`'s CST. String-only `package.json` changes replace scanned literal spans in the original text; other changes keep key order and fingerprinted indentation and line endings. No regex or line-based edits to manifests.
-4. **One file-write primitive, capability-gated.** `callisto_model::atomic::atomic_write` (`NamedTempFile` in the target's own directory, `fsync`, `persist` via `fs::rename`, then `fsync` the parent directory, and its parent when the call created it; a failed sync is returned unless the filesystem cannot sync a directory) is the only way file content is written; deletions and directory creation use `std::fs`. It takes `&ApplyPermit`, a token with a private field that only `ApplyPermit::granted_unless_dry_run(dry_run)` can construct, returning `None` on a dry run. A write path that forgets to check `--dry-run` has no permit to pass and fails to compile.
-5. **System Git only.** All VCS reads and writes shell out to the user's `git` binary (`callisto_model::vcs`), so Callisto sees exactly the repository, config, and identity Git itself does. No embedded Git implementation.
-6. **Versioning.** The four published crates version in lockstep (one fixed group). Only `callisto-cli`, its command-line interface and its JSON reports are a compatibility surface; `callisto-model`, `callisto-manifests` and `callisto-graph` are internal and may change in any release.
-7. **User-facing errors are diagnosable.** Every error surfaced to a user derives `miette::Diagnostic` with a stable code and, where the fix isn't obvious from the message, `help` text. A wrapper around another crate's error (for example `GraphError::Config`) is `#[diagnostic(transparent)]` and declares no code of its own, so the inner code reaches the user. Full list: [`docs/errors.md`](docs/errors.md).
-8. **Exit codes are classified by type.** A failure caused by a flag value exits 2, everything else exits 1. Each error type decides in its own `exit_kind()` (`GraphError`, `ConfigError`, `CliError`), and `ExitKind::Runtime` is the default arm, so a new error is a runtime failure until it is listed as usage.
-9. **One report envelope.** Every `--format json` report is a typed `Report` written by `emit_report`, which adds `schemaVersion`, `command` and `dryRun`. The untyped JSON writer (`write_document`) is crate-private, so a command cannot print a report that bypasses the envelope.
+2. **Format-preserving manifest edits.** `Cargo.toml` goes through `toml_edit`'s CST. String-only `package.json` changes replace scanned literal spans in the original text; other changes keep key order and fingerprinted indentation and line endings. No regex or line-based edits to manifests.
+3. **One file-write primitive, capability-gated.** `callisto_model::atomic::atomic_write` (`NamedTempFile` in the target's own directory, `fsync`, `persist` via `fs::rename`, then `fsync` the parent directory, and its parent when the call created it; a failed sync is returned unless the filesystem cannot sync a directory) is the only way file content is written; deletions and directory creation use `std::fs`. It takes `&ApplyPermit`, a token with a private field that only `ApplyPermit::granted_unless_dry_run(dry_run)` can construct, returning `None` on a dry run. A write path that forgets to check `--dry-run` has no permit to pass and fails to compile.
+4. **System Git only.** All VCS reads and writes shell out to the user's `git` binary (`callisto_model::vcs`), so Callisto sees exactly the repository, config, and identity Git itself does. No embedded Git implementation.
+5. **Versioning.** The four published crates version in lockstep (one fixed group). Only `callisto-cli`, its command-line interface and its JSON reports are a compatibility surface; `callisto-model`, `callisto-manifests` and `callisto-graph` are internal and may change in any release.
+6. **User-facing errors are diagnosable.** Every error surfaced to a user derives `miette::Diagnostic` with a stable code and, where the fix isn't obvious from the message, `help` text. A wrapper around another crate's error (for example `GraphError::Config`) is `#[diagnostic(transparent)]` and declares no code of its own, so the inner code reaches the user. Full list: [`docs/errors.md`](docs/errors.md).
+7. **Exit codes are classified by type.** A failure caused by a flag value exits 2, everything else exits 1. Each error type decides in its own `exit_kind()` (`GraphError`, `ConfigError`, `CliError`), and `ExitKind::Runtime` is the default arm, so a new error is a runtime failure until it is listed as usage.
+8. **One report envelope.** Every `--format json` report is a typed `Report` written by `emit_report`, which adds `schemaVersion`, `command` and `dryRun`. The untyped JSON writer (`write_document`) is crate-private, so a command cannot print a report that bypasses the envelope.
 
 Design decisions, with the options they rejected and why: [`docs/adr/README.md`](docs/adr/README.md).
 
 ## Crate map
+
+Every crate is MIT.
 
 ```
 Layer 1 (leaf)     callisto-model
@@ -28,13 +29,13 @@ Layer 4 (surface)  callisto-cli
 Dev-only           callisto-fixtures
 ```
 
-| Crate | License | Depends on | Purpose |
-| :--- | :--- | :--- | :--- |
-| [`callisto-model`](crates/callisto-model) | MIT | none (external: `michi-graph`) | Domain primitives (`PackageId`, `Version`, `Severity`, `Changeset`, `PreState`), `atomic_write`, `ApplyPermit`, the `CommandRunner`/`DependencyResolver` trait seams, `CredentialPolicy`, and `runner` (bounded 10 MiB pipe-draining subprocess execution); `format`: `.changeset/*.md` and `pre.json` parser/writer; `vcs`: `GitAccess`, every Git operation as a subprocess through `CommandRunner` |
-| [`callisto-manifests`](crates/callisto-manifests) | FSL-1.1-MIT | model | `Manifest` trait; format-preserving Cargo/npm/PyPI manifest editors |
-| [`callisto-graph`](crates/callisto-graph) | FSL-1.1-MIT | model, manifests | Dependency graph, cascade engine, version planning, release execution; `conventional`: Conventional Commit parsing and bump inference; `changelog`: Markdown changelog rendering, with `changelog::markdown` the only place Markdown is scanned; `release_preview`: the serializable view of a plan for the release PR |
-| [`callisto-cli`](crates/callisto-cli) | FSL-1.1-MIT | model, manifests, graph | `clap` CLI surface, `miette` diagnostic rendering |
-| [`callisto-fixtures`](crates/callisto-fixtures) | FSL-1.1-MIT | model (dev-only) | Multi-ecosystem test corpus and in-memory test doubles |
+| Crate | Depends on | Purpose |
+| :--- | :--- | :--- |
+| [`callisto-model`](crates/callisto-model) | none (external: `michi-graph`) | Domain primitives (`PackageId`, `Version`, `Severity`, `Changeset`, `PreState`), `atomic_write`, `ApplyPermit`, the `CommandRunner`/`DependencyResolver` trait seams, `CredentialPolicy`, and `runner` (bounded 10 MiB pipe-draining subprocess execution); `format`: `.changeset/*.md` and `pre.json` parser/writer; `vcs`: `GitAccess`, every Git operation as a subprocess through `CommandRunner` |
+| [`callisto-manifests`](crates/callisto-manifests) | model | `Manifest` trait; format-preserving Cargo/npm/PyPI manifest editors |
+| [`callisto-graph`](crates/callisto-graph) | model, manifests | Dependency graph, cascade engine, version planning, release execution; `conventional`: Conventional Commit parsing and bump inference; `changelog`: Markdown changelog rendering, with `changelog::markdown` the only place Markdown is scanned; `release_preview`: the serializable view of a plan for the release PR |
+| [`callisto-cli`](crates/callisto-cli) | model, manifests, graph | `clap` CLI surface, `miette` diagnostic rendering |
+| [`callisto-fixtures`](crates/callisto-fixtures) | model (dev-only) | Multi-ecosystem test corpus and in-memory test doubles |
 
 Dependencies only point down the layers (`cli` → `graph` → `manifests` → `model`). Nothing in Layer 1–3 depends on `callisto-cli`.
 
