@@ -67,7 +67,7 @@ Callisto is pre-v1. See the [workflow guide](docs/how-callisto-works.md) for day
 
 ## Install
 
-**proto** ([moonrepo/proto](https://moonrepo.dev/proto)), from a release binary:
+**proto** ([titon/proto](https://titon.dev/proto)), from a release binary:
 
 ```toml
 # .prototools
