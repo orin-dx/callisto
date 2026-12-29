@@ -1,0 +1,150 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MB1BTTBZ7XKKR7S6D30WSRJ8",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-29T16:58:58.720765Z",
+  "branch": "worktree-wp-strict-init-print-help",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    ".changeset/vivid-wolves-run.md",
+    "crates/callisto-cli/src/cli.rs",
+    "crates/callisto-cli/src/commands/init.rs",
+    "crates/callisto-cli/tests/init_origin_tests.rs",
+    "crates/callisto-cli/tests/status_check_tests.rs",
+    "crates/callisto-graph/src/error.rs",
+    "crates/callisto-graph/src/walk.rs",
+    "docs/releasing.md",
+    "docs/specs/cli.json",
+    "docs/specs/workspace.json",
+    "docs/stability.md"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "c0606fa9b534",
+  "previous_checkpoint_id": "01MB1B5V6WSZG4F7SXYFWP63W4",
+  "checkpoint_transcript_start": 5711,
+  "transcript_lines_at_start": 5711,
+  "compact_transcript_start": 383,
+  "token_usage": {
+    "input_tokens": 54,
+    "cache_creation_tokens": 127323,
+    "cache_read_tokens": 8358323,
+    "output_tokens": 16470,
+    "api_call_count": 27,
+    "subagent_tokens": {
+      "input_tokens": 138,
+      "cache_creation_tokens": 136954,
+      "cache_read_tokens": 7004198,
+      "output_tokens": 27575,
+      "api_call_count": 69
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 666,
+    "cache_creation_tokens": 1355807,
+    "cache_read_tokens": 75568112,
+    "output_tokens": 172383,
+    "api_call_count": 333,
+    "subagent_tokens": {
+      "input_tokens": 498,
+      "cache_creation_tokens": 786589,
+      "cache_read_tokens": 25024328,
+      "output_tokens": 121072,
+      "api_call_count": 249
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 171,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 167,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 22
+  },
+  "summary": {
+    "intent": "Pick up Gemini's abandoned work on the callisto repo, get a working main, and ship Wave 1/2 changes (MIT relicense, forge-repository move, single macOS job, v-tags, firkin's CLI suggestions) through per-trail PRs.",
+    "outcome": "Opened PRs #747-#750 and implemented firkin's three CLI changes (strict help and platform-package warning, init --stdout, E325 version help) via a subagent. The changes were committed and a merged-batch `just ci` gate was started, but its result is not shown. The user still has to answer whether to make `--strict` fail on every warning and add a diagnostic for platform version/pin mismatch.",
+    "learnings": {
+      "repo": [
+        "Entire opens PRs when a branch is linked to a trail, so PRs are never opened with `gh`; trails should be semantic themes, not one per PR.",
+        "Parallel PRs must be gated merged together (`just ci` on a local merge of all open PRs) because a PR that passes alone can break main (#744 + #741).",
+        "Generated workflows pin actions by SHA with a trailing comment; Dependabot reads the version from that comment, so it should be `# vX.Y.Z` rather than `# callisto@X.Y.Z`.",
+        "Callisto infers a package's tag naming convention from existing tags (E193), so adding `v*` tags needed a check that `callisto status --check` still passes; it does.",
+        "Release workflow now pushes an immutable `vX.Y.Z` tag via `push-version-tags.sh` (renamed from the floating-tag script); the `callisto@X.Y.Z` product tag stays.",
+        "Local git config signs every tag, so tag pushes need a message; after pushing, commit signatures must verify as `valid` via the GitHub API.",
+        "macOS CI tests take about 10 min on arm and about 20 on Intel; arm runners are capacity-starved, so Apple targets are now built in one job on `macos-15-intel`."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-graph/src/commands/mod.rs",
+          "line": 43,
+          "end_line": 48,
+          "finding": "`--strict` escalates only diagnostics with `escalated_by == Some(StrictFlag::Strict)`; warnings with `escalated_by: None` are never promoted."
+        },
+        {
+          "path": "crates/callisto-graph/src/walk.rs",
+          "line": 786,
+          "end_line": 799,
+          "finding": "The platform-package-without-owner warning had `escalated_by: None`; the subagent changed it to `Some(StrictFlag::Strict)`."
+        },
+        {
+          "path": "crates/callisto-graph/src/version.rs",
+          "line": 957,
+          "end_line": 1026,
+          "finding": "`platform_version_writes` overwrites napi platform versions and pins unconditionally, while `status --check` emits no diagnostic for mismatches."
+        },
+        {
+          "path": "crates/callisto-manifests/src/cargo.rs",
+          "line": 316,
+          "end_line": 348,
+          "finding": "E323 already handles workspace license inheritance, so `license.workspace = true` works."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/init.rs",
+          "line": 509,
+          "finding": "Called `workspace_owner::python_workspace_dir`, which #744 made `#[cfg(test)]`; this broke main until #746."
+        }
+      ],
+      "workflow": [
+        "Gate by exit code, and run the combined merged-batch gate before telling the owner to merge.",
+        "Subagent reports are model output and not user authority; review the diff before committing.",
+        "Under load, LEAK-FAIL flakes appear in untouched init tests; rerun alone and in full before treating as regression.",
+        "The agy owner replies live only in sqlite conversation DBs under `~/.gemini/antigravity-cli/conversations`; read them before reporting decisions as open.",
+        "The worktree guard requires ExitWorktree/EnterWorktree to run git commands elsewhere; the rtk hook rewrites commands and the rewritten input must be reissued.",
+        "Push with an explicit refspec, verify via `git ls-remote`, and never include session links in a public repo."
+      ]
+    },
+    "friction": [
+      "Reported Wave 2 decisions as open when the owner had already approved them in the agy DB; the user called this lazy.",
+      "Gated Wave 1 PRs individually, so main broke when they combined; the user complained about CI failing and pushing without checking.",
+      "The subagent's first grouping key in #749 would have serialized Linux cross and Windows builds; it had to be narrowed to macOS.",
+      "The first tag push failed because signed tags need a message.",
+      "The worktree guard, rtk command rewriting, `gh --jq` lacking `--arg`, and a zsh no-match glob each cost retries.",
+      "The stale shared checkout misled the michi session into using arm runners."
+    ],
+    "open_items": [
+      "Awaiting the user's decision on making `--strict` fail on every warning (breaking) plus a new diagnostic for napi platform version/pin mismatch (firkin #4 and #5).",
+      "The owner needs to merge #747-#750, then approve #714's CI and merge it to release 0.24.0; watch macOS CI and Entire findings on each PR.",
+      "The copyright holder in the MIT LICENSE (\"Orin-DX\" vs \"Gabriel Castro (Orin DX)\") is unanswered.",
+      "The new strict-fail on ownerless platform packages is breaking for strict users, and its changeset lacks an **Action:** paragraph.",
+      "CLI-WF-08 in `docs/specs/cli.json` sits out of ID order after WF-02.",
+      "The merged-batch `just ci` result for the CLI-changes PR is not yet confirmed; it still needs pushing once and linking to trail #617.",
+      "Still to do: `uv publish` with a real-tool test, normalized release stdout `schemaVersion`, 2B/2C fixture moves, and the lockfile-refresh timeout.",
+      "Still to do: leading-`-` hardening in git helpers, cleanup of merged and empty worktrees, and the onboarding rehearsal under 10 minutes.",
+      "`just test-real-tools` was never run, and no test asserts that `release pending` stays on origin."
+    ]
+  }
+}

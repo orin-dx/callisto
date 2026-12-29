@@ -1,0 +1,61 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MB1BTTBZ7XKKR7S6D30WSRJ8",
+  "strategy": "manual-commit",
+  "branch": "worktree-wp-strict-init-print-help",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/vivid-wolves-run.md",
+    "crates/callisto-cli/src/cli.rs",
+    "crates/callisto-cli/src/commands/init.rs",
+    "crates/callisto-cli/tests/init_origin_tests.rs",
+    "crates/callisto-cli/tests/status_check_tests.rs",
+    "crates/callisto-graph/src/error.rs",
+    "crates/callisto-graph/src/walk.rs",
+    "docs/releasing.md",
+    "docs/specs/cli.json",
+    "docs/specs/workspace.json",
+    "docs/stability.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 54,
+    "cache_creation_tokens": 127323,
+    "cache_read_tokens": 8358323,
+    "output_tokens": 16470,
+    "api_call_count": 27,
+    "subagent_tokens": {
+      "input_tokens": 138,
+      "cache_creation_tokens": 136954,
+      "cache_read_tokens": 7004198,
+      "output_tokens": 27575,
+      "api_call_count": 69
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 171,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 167,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "65f13f45c177f594ad6448992ccb51d5aad88cb3"
+  ]
+}
