@@ -420,3 +420,66 @@ fn pending_releases_batches_blob_reads_and_memoizes_shared_historical_config() {
         "3 commits fit in one cat-file --batch chunk"
     );
 }
+
+/// Records the arguments of every `gh` call and answers like `forge`.
+struct RecordingForge {
+    forge: Forge,
+    gh_calls: std::sync::Mutex<Vec<String>>,
+}
+
+impl callisto_model::CommandRunner for RecordingForge {
+    fn run(
+        &self,
+        program: &str,
+        args: &[&str],
+        cwd: &Path,
+    ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
+        if program == "gh" {
+            self.gh_calls
+                .lock()
+                .expect("no test thread panicked holding it")
+                .push(args.join(" "));
+        }
+        self.forge.run(program, args, cwd)
+    }
+
+    fn run_with_stdin(
+        &self,
+        program: &str,
+        args: &[&str],
+        cwd: &Path,
+        stdin: &[u8],
+    ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
+        self.forge.run_with_stdin(program, args, cwd, stdin)
+    }
+}
+
+#[test]
+fn a_changelog_repository_does_not_move_where_pending_looks_for_the_github_release() {
+    let (dir, _) = fixture();
+    std::fs::write(
+        dir.path().join("callisto.toml"),
+        format!("{WITH_GITHUB}\n[changelog]\nrepository = \"example/elsewhere\"\n"),
+    )
+    .unwrap();
+    release_commit(dir.path(), "1.0.0");
+    tag(dir.path(), "1.0.0");
+    let runner = RecordingForge {
+        forge: Forge {
+            graphql: fixtures::GITHUB_GRAPHQL_RELEASE_FOUND,
+            rest: release(false),
+        },
+        gh_calls: std::sync::Mutex::default(),
+    };
+    let workspace = Workspace::load(dir.path().to_path_buf(), &IgnoreWalkLocator::new(dir.path()), &runner).unwrap();
+    let found = pending_releases(&workspace, Path::new(DECISION), 10, None).unwrap();
+    assert!(found.is_empty(), "{found:?}");
+    let calls = runner.gh_calls.lock().unwrap();
+    assert!(
+        calls
+            .iter()
+            .any(|call| call.contains("owner=example") && call.contains("name=release-fixture")),
+        "{calls:?}"
+    );
+    assert!(!calls.iter().any(|call| call.contains("elsewhere")), "{calls:?}");
+}
