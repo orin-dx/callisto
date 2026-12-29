@@ -1,4 +1,4 @@
-//! `[release].forge-repository` is the one release destination; profiles are gone.
+//! Releases always go to `origin`: `[release]` takes neither `forge-repository` nor profiles.
 
 use std::fs;
 
@@ -86,10 +86,12 @@ fn release_execute_rejects_profile_as_an_unknown_argument() {
     assert!(err.contains("unexpected argument '--profile'"), "{err}");
 }
 
+/// The moved key fails loudly, naming its replacement.
 #[test]
-fn top_level_forge_repository_loads() {
+fn release_forge_repository_is_rejected_naming_changelog_repository() {
     let (ok, codes, detail) = status_with("forge-repository = \"org/one\"\n", "");
-    assert!(ok && codes.is_empty(), "codes {codes:?}: {detail}");
+    assert!(!ok && codes == ["E325"], "codes {codes:?}: {detail}");
+    assert!(detail.contains("`[changelog] repository`"), "{detail}");
 }
 
 /// The old `[release.profiles]` table is gone: it is an unknown key, named in the error.
@@ -97,8 +99,8 @@ fn top_level_forge_repository_loads() {
 fn a_release_profile_table_is_rejected() {
     for profile in ["production", "rehearsal"] {
         let (ok, _, detail) = status_with(
-            "forge-repository = \"org/one\"\n",
-            &format!("\n[release.profiles.{profile}]\nforge-repository = \"org/two\"\n"),
+            "",
+            &format!("\n[release.profiles.{profile}]\nproduct-package = \"cargo/core-crate\"\n"),
         );
         assert!(!ok && detail.contains("profiles"), "{profile}: ok={ok}: {detail}");
     }

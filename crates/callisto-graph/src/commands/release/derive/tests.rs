@@ -31,7 +31,7 @@ fn comments_in_callisto_toml_do_not_change_semantic_release_inputs() {
     assert_eq!(before_operations, after_operations);
 }
 
-/// A `[release]` with neither `forge-repository` nor a GitHub `origin` cannot plan.
+/// A `[release]` without a GitHub `origin` cannot plan.
 #[test]
 fn a_release_section_without_a_forge_destination_cannot_derive() {
     let (dir, runner) = super::super::tests::fixture();
@@ -511,7 +511,7 @@ fn product_and_plugin_repo(core_version: &str, plugin_version: &str) -> tempfile
         ),
         (
             "callisto.toml",
-            "[release]\nproduct-package = \"cargo/core\"\nforge-repository = \"example/parity\"\n\n\
+            "[release]\nproduct-package = \"cargo/core\"\n\n\
                  [[release.artifact]]\npackage = \"cargo/plugin\"\ntarget = \"t\"\nasset-name = \"a.tar.gz\"\n\n\
                  [[package]]\nmatch = \"cargo/core\"\npublish-to = [\"github-release\"]\n\n\
                  [[package]]\nmatch = \"cargo/plugin\"\npublish-to = [\"crates-io\"]\n",
@@ -519,7 +519,7 @@ fn product_and_plugin_repo(core_version: &str, plugin_version: &str) -> tempfile
     ])
 }
 
-/// Same derivation as `derive`, but with the `ArtifactBuildPolicy` a real release run would build.
+/// Same derivation as `derive`, but with the `ArtifactBuildPolicy` a real release run would build for `example/parity`.
 fn derive_with_artifact_policy(
     dir: &tempfile::TempDir,
     decision: &ReleaseDecisionV1,
@@ -532,14 +532,7 @@ fn derive_with_artifact_policy(
             .unwrap();
     let SourceIdentity::GitCommit { sha } = source.clone();
     let policy = ArtifactBuildPolicy {
-        repository: workspace
-            .config
-            .product_release
-            .as_ref()
-            .unwrap()
-            .forge_repository
-            .clone()
-            .unwrap(),
+        repository: callisto_model::GitHubRepository::parse("example/parity").unwrap(),
         workflow_path: callisto_model::RELEASE_COORDINATOR_WORKFLOW_PATH.to_owned(),
         workflow_commit: sha,
     };
@@ -730,13 +723,15 @@ fn a_product_without_its_artifact_owner_cannot_derive_slots() {
 #[test]
 fn an_artifact_policy_for_another_repository_than_origin_is_refused() {
     let dir = product_and_plugin_repo("1.0.0", "2.0.0");
-    let config = std::fs::read_to_string(dir.path().join("callisto.toml")).unwrap();
-    std::fs::write(
-        dir.path().join("callisto.toml"),
-        config.replace("example/parity", "example/elsewhere"),
-    )
-    .unwrap();
-    git(dir.path(), &["commit", "-qam", "retarget the forge"]);
+    git(
+        dir.path(),
+        &[
+            "remote",
+            "set-url",
+            "origin",
+            "https://github.com/example/elsewhere.git",
+        ],
+    );
     let error = derive_with_artifact_policy(&dir, &cargo_release(&["core", "plugin"])).unwrap_err();
     assert!(
         matches!(error, GraphError::ReleaseArtifactRepositoryMismatch { .. }),
@@ -1382,7 +1377,7 @@ fn a_dual_product_with_an_artifact_derives_one_upload() {
         ("dual/package.json", r#"{"name":"dual","version":"1.0.0"}"#),
         (
             "callisto.toml",
-            "[release]\nproduct-package = \"cargo/dual\"\nforge-repository = \"example/parity\"\n\n\
+            "[release]\nproduct-package = \"cargo/dual\"\n\n\
                  [[release.artifact]]\npackage = \"cargo/dual\"\ntarget = \"t\"\nasset-name = \"a.tar.gz\"\n\n\
                  [[package]]\nmatch = \"cargo/dual\"\npublish-to = [\"crates-io\", \"npm\", \"github-release\"]\n",
         ),

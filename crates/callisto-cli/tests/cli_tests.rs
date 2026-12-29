@@ -221,7 +221,7 @@ fn matrix_lists_release_artifact_cargo_binaries_beside_napi_targets() {
     .unwrap();
     std::fs::write(
         root.join("callisto.toml"),
-        "[release]\nproduct-package = \"cargo/tool\"\nforge-repository = \"example/tool\"\n\n\
+        "[release]\nproduct-package = \"cargo/tool\"\n\n\
          [[release.artifact]]\npackage = \"cargo/tool\"\ntarget = \"x86_64-unknown-linux-musl\"\nasset-name = \"tool-musl.tar.gz\"\n\n\
          [[release.artifact]]\npackage = \"cargo/tool\"\ntarget = \"aarch64-apple-darwin\"\nasset-name = \"tool-mac.tar.gz\"\n",
     )
@@ -274,7 +274,7 @@ fn matrix_orders_same_triple_cargo_artifacts_by_asset_name() {
     std::fs::write(root.join("crates/cli/src/main.rs"), "fn main() {}\n").unwrap();
     std::fs::write(
         root.join("callisto.toml"),
-        "[release]\nproduct-package = \"cargo/tool\"\nforge-repository = \"example/tool\"\n\n\
+        "[release]\nproduct-package = \"cargo/tool\"\n\n\
          [[release.artifact]]\npackage = \"cargo/tool\"\ntarget = \"x86_64-unknown-linux-gnu\"\nasset-name = \"tool-z.tar.gz\"\n\n\
          [[release.artifact]]\npackage = \"cargo/tool\"\ntarget = \"x86_64-unknown-linux-gnu\"\nasset-name = \"tool-a.tar.gz\"\n",
     )
@@ -318,7 +318,7 @@ fn matrix_warns_on_a_release_artifact_with_an_unknown_package() {
     .unwrap();
     std::fs::write(
         root.join("callisto.toml"),
-        "[release]\nproduct-package = \"cargo/tool\"\nforge-repository = \"example/tool\"\n\n\
+        "[release]\nproduct-package = \"cargo/tool\"\n\n\
          [[release.artifact]]\npackage = \"cargo/missing\"\ntarget = \"x86_64-unknown-linux-gnu\"\nasset-name = \"missing.tar.gz\"\n",
     )
     .unwrap();

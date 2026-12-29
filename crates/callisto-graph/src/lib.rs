@@ -234,32 +234,28 @@ impl<'a, R: CommandRunner, D: DependencyResolver> Workspace<'a, R, D> {
         Ok(self.origin_cache.0.get_or_init(|| origin).clone())
     }
 
-    /// The GitHub repository a product release publishes to: `[release] forge-repository` when set, else `origin`'s.
-    /// No remote, or one not on GitHub, means none; an `origin` that is not hosted refuses a real run and reads as
-    /// none in a preview.
-    pub fn forge_repository(&self) -> Result<Option<callisto_model::GitHubRepository>, GraphError> {
-        self.forge_repository_for(crate::commands::release::GitRemoteRequirement::Required)
-    }
-
-    /// [`Workspace::forge_repository`] for a real run (`Required`) or a preview (`OptionalForPreview`).
-    pub(crate) fn forge_repository_for(
+    /// The GitHub repository a release publishes to: always `origin`'s. No remote, or one not on GitHub, means none;
+    /// an `origin` that is not hosted refuses a real run (`Required`) and reads as none in a preview.
+    pub(crate) fn release_repository(
         &self,
         remote: crate::commands::release::GitRemoteRequirement,
     ) -> Result<Option<callisto_model::GitHubRepository>, GraphError> {
-        if let Some(configured) = self
-            .config
-            .product_release
-            .as_ref()
-            .and_then(|release| release.forge_repository.clone())
-        {
-            return Ok(Some(configured));
-        }
         let origin = self.origin()?;
         let remote = match remote {
             crate::commands::release::GitRemoteRequirement::Required => origin.optional()?,
             crate::commands::release::GitRemoteRequirement::OptionalForPreview => origin.preview(),
         };
         Ok(remote.and_then(|remote| remote.github_repository))
+    }
+
+    /// The GitHub repository changelog compare and pull request links point at: `[changelog] repository`, else
+    /// `origin`'s; none when neither is known.
+    pub(crate) fn changelog_repository(&self) -> Option<callisto_model::GitHubRepository> {
+        self.config.changelog_repository.clone().or_else(|| {
+            self.release_repository(crate::commands::release::GitRemoteRequirement::OptionalForPreview)
+                .ok()
+                .flatten()
+        })
     }
 
     pub fn base_versions(&self) -> Result<BTreeMap<PackageId, Version>, GraphError> {

@@ -797,20 +797,6 @@ fn plan(args: ReleasePlanArgs, global: &GlobalArgs) -> Result<ExitCode, CliError
                     detail: error.to_string(),
                 }
             })?;
-            // A missing forge-repository is the graph's error; only the match lives here.
-            if let Some(configured) = workspace
-                .config
-                .product_release
-                .as_ref()
-                .and_then(|release| release.forge_repository.as_ref())
-                .filter(|configured| **configured != repository)
-            {
-                return Err(CliError::ReleaseForgeRepositoryMismatch {
-                    configured: configured.as_slug(),
-                    requested: repository.as_slug(),
-                    from_flag: true,
-                });
-            }
             build_release_intent(
                 &workspace.root,
                 &locator,
@@ -924,23 +910,6 @@ fn execute(args: ReleaseExecuteArgs, global: &GlobalArgs) -> Result<ExitCode, Cl
     let runner = CliCommandRunner;
     let source_global = source_global(global, args.source_root.as_deref());
     let source_workspace = load_workspace(&source_global, &runner)?;
-    // A missing forge-repository is the graph's error during intent validation; only the match lives here.
-    if let Some(configured) = source_workspace
-        .config
-        .product_release
-        .as_ref()
-        .and_then(|release| release.forge_repository.as_ref())
-        && let Some(slot) = intent
-            .artifact_slots()
-            .iter()
-            .find(|slot| slot.attestation_policy.repository != *configured)
-    {
-        return Err(CliError::ReleaseForgeRepositoryMismatch {
-            configured: configured.as_slug(),
-            requested: slot.attestation_policy.repository.as_slug(),
-            from_flag: false,
-        });
-    }
     // The workspace root, resolved exactly as `plan` resolves it. Executing
     // from a subdirectory must reach the same root, not the process cwd.
     let root = source_workspace.root.clone();

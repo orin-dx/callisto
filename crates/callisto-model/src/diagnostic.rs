@@ -165,8 +165,7 @@ pub enum DiagnosticCode {
     /// under that name, so the package did not make it and does not take it as its last release. A package that
     /// was renamed declares its old tags with `previous-tag-templates`.
     TagOwnedByAnotherPackage,
-    /// A preview found neither `[release] forge-repository` nor a GitHub `origin`, so a declared artifact is bound to
-    /// no repository and would not be uploaded.
+    /// A preview found no GitHub `origin`, so a declared artifact is bound to no repository and would not be uploaded.
     ArtifactWithoutForgeDestination,
     /// A release preview found version work `callisto version` has pending for packages the preview's plan does not
     /// include: a release plans only versions already written.

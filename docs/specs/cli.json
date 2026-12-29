@@ -237,7 +237,7 @@
     },
     {
       "id": "CLI-INIT-04",
-      "criterion": "The written callisto.toml starts with `# callisto configuration` and contains only answered intent: a `[[fixed-group]]` named `all` listing every non-platform package for fixed versioning, a `[[package]]` `tag-template` for each package whose existing tags follow a non-default convention, and, when shipping binaries, `publish-to` with `github-release` on the selected Cargo product plus a `[release]` table with `product-package`, `targets` and an `asset-name` template named after the product's one binary, or after the package when it has several, plus one `[[release.artifact]]` per Windows target (a `.zip`). It never writes `forge-repository`."
+      "criterion": "The written callisto.toml starts with `# callisto configuration` and contains only answered intent: a `[[fixed-group]]` named `all` listing every non-platform package for fixed versioning, a `[[package]]` `tag-template` for each package whose existing tags follow a non-default convention, and, when shipping binaries, `publish-to` with `github-release` on the selected Cargo product plus a `[release]` table with `product-package`, `targets` and an `asset-name` template named after the product's one binary, or after the package when it has several, plus one `[[release.artifact]]` per Windows target (a `.zip`)."
     },
     {
       "id": "CLI-INIT-05",

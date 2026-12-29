@@ -451,37 +451,6 @@ fn p18_plan_rejects_artifact_repository_that_differs_from_the_git_remote() {
 }
 
 #[test]
-fn p19_plan_rejects_artifact_repository_that_differs_from_forge_repository() {
-    let (dir, release_commit) = product_release_commit_fixture();
-    let external = tempfile::tempdir().unwrap();
-    let intent = external.path().join("i.json");
-    let r = callisto(
-        dir.path(),
-        &[
-            "release",
-            "plan",
-            "--from-release-commit",
-            &release_commit,
-            "--decision",
-            DECISION_PATH,
-            "--orchestration-revision",
-            &release_commit,
-            "--artifact-repository",
-            "example/elsewhere",
-            "--out",
-            intent.to_str().unwrap(),
-        ],
-    );
-    assert!(!r.status.success());
-    let err = stderr(&r);
-    assert!(
-        err.contains("`example/core-crate`") && err.contains("`example/elsewhere`") && !err.contains("profile"),
-        "{err}"
-    );
-    assert!(!intent.exists());
-}
-
-#[test]
 fn red_p20_lightweight_preexisting_tag_reports_a_typed_conflict() {
     let e = Env::new(false);
     git(e.root(), &["tag", "core-crate@0.2.0", "HEAD^"]);

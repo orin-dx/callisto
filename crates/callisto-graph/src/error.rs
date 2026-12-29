@@ -742,10 +742,10 @@ pub enum GraphError {
         cause: callisto_model::ProviderIndeterminateCause,
     },
 
-    #[error("[release] has no forge repository: `origin` is not a GitHub repository and `[release] forge-repository` is not set")]
+    #[error("[release] has no forge repository: `origin` is not a GitHub repository")]
     #[diagnostic(
         code(E198),
-        help("Point the `origin` Git remote at your GitHub repository (releases always publish to `origin`; `[release] forge-repository` alone does not supply a GitHub push remote).")
+        help("Point the `origin` Git remote at your GitHub repository: releases always publish to `origin`.")
     )]
     ReleaseForgeRepositoryMissing,
 

@@ -235,11 +235,6 @@ fn typed_release_errors_carry_code_and_help() {
             repository: "x".to_owned(),
             detail: "x".to_owned(),
         },
-        CliError::ReleaseForgeRepositoryMismatch {
-            configured: "x".to_owned(),
-            requested: "x".to_owned(),
-            from_flag: true,
-        },
         CliError::ReleaseOrchestrationFlagsRequired,
         CliError::ReleaseUnexpectedArtifactInputs,
         CliError::ReleaseMissingArtifactInputs,

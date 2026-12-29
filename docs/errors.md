@@ -2,7 +2,7 @@
 
 Every Callisto error carries a stable numeric code (`E####`) and prints a suggested fix (`help`) when it occurs. Codes are grouped below by the workflow where you are most likely to see them.
 
-Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E047, E050, E053, E055, E106, E187, E195, E199, E205, E206, E216, E217, E218, E234, E248, E253, E254, E257, E258, E262, E282, E284, E318, E339.
+Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E047, E050, E053, E055, E106, E187, E195, E199, E205, E206, E216, E217, E218, E230, E234, E248, E253, E254, E257, E258, E262, E282, E284, E318, E339.
 
 ## Setup & configuration
 
@@ -72,8 +72,8 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 | E316 | A package reference uses the colon form (`cargo:foo`); use the slash form (`cargo/foo`) instead |
 | E317 | A package named in `callisto.toml` or CLI flags has no ecosystem (`foo`) or an unsupported one (`go/foo`) |
 | E321 | A `[registries.<name>]` entry for a custom registry has no `kind` |
-| E325 | `callisto.toml` sets an unknown key, including the retired `[[package-set]]` or `cratesIo` |
-| E326 | `callisto.toml` has a value that does not fit its key (wrong type, or a required key missing) |
+| E325 | `callisto.toml` sets an unknown key, including the retired `[[package-set]]`, `[release] forge-repository` or `cratesIo` |
+| E326 | `callisto.toml` has a value that does not fit its key (wrong type, a required key missing, or a `[changelog] repository` that is not `owner/repo`) |
 | E330 | A `publish-to` entry in a `[[package]]` block is not a valid publish target |
 | E331 | A `release-trigger` in a `[[package]]` block is not `changeset` or `auto` |
 | E332 | `cascade.mode` is not `always` or `out-of-range` |
@@ -95,7 +95,7 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 | E193 | Package matches more than one tag naming convention |
 | E194 | More than one package shares a `v{version}` tag |
 | E196 | `--artifact-target` triple is invalid |
-| E198 | `[release]` has no forge repository: `origin` is not a GitHub repository and `[release] forge-repository` is not set |
+| E198 | `[release]` has no forge repository: `origin` is not a GitHub repository |
 | E200 | Generated workflow file already exists; `callisto init` refuses to overwrite it |
 | E201 | Could not resolve `callisto@{version}` to a commit on `orin-dx/callisto` |
 | E202 | `callisto init` cannot generate a release workflow for this workspace |
@@ -278,7 +278,6 @@ These codes come from hidden CI subcommands (`release plan`, `release artifact-m
 | E227 | `--package` value is not a valid ecosystem-qualified package identity |
 | E228 | `--orchestration-revision` value is invalid |
 | E229 | `--artifact-repository` value is invalid |
-| E230 | `--artifact-repository` does not match `[release].forge-repository` in `callisto.toml` |
 | E231 | Product release planning requires both `--orchestration-revision` and `--artifact-repository` |
 | E232 | `--artifact-manifest`/`--artifact-dir` given, but the intent has no binary slots and seals no Python distributions or npm tarballs |
 | E233 | Intent has binary slots or seals Python distributions or npm tarballs, but `--artifact-manifest`/`--artifact-dir` are missing |

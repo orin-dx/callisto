@@ -508,7 +508,6 @@ fn shipping_binaries_asks_product_and_targets() {
     );
     let written = config(dir.path());
     assert!(written.contains("[release]\nproduct-package = \"cargo/tool\"\ntargets = [\"x86_64-unknown-linux-gnu\"]\nasset-name = \"tool-{target}.tar.gz\""));
-    assert!(!written.contains("forge-repository"));
     assert!(written.contains("asset-name = \"tool-x86_64-pc-windows-msvc.zip\""));
     assert!(
         run.out.contains("upload tool-x86_64-unknown-linux-gnu.tar.gz"),

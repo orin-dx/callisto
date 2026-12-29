@@ -69,8 +69,9 @@ preserve-npm-ranges = true
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `layout` | `"grouped"` \| `"flat"` | `"grouped"` | Changelog section layout for new entries |
+| `repository` | string | `origin`'s GitHub repository | `owner/repo` that compare and pull request links point at; releases always go to `origin`'s GitHub repository |
 
-- **`grouped` (default):** Writes a date line (with a GitHub compare link when the repository is known from `[release] forge-repository` or the GitHub `origin` remote and the previous version has a tag), then `### Major Changes`, `### Minor Changes`, and `### Patch Changes` sections (omitting empty ones). Changeset headlines gain `([#N](https://github.com/<owner>/<repo>/pull/N))` when the commit adding the changeset names a PR and the repository is known (or `(#N)` without a repository). Dependency updates appear under Patch Changes; a package bumped solely with its group gets a single group line.
+- **`grouped` (default):** Writes a date line (with a GitHub compare link when the repository is known from `repository` or the GitHub `origin` remote and the previous version has a tag), then `### Major Changes`, `### Minor Changes`, and `### Patch Changes` sections (omitting empty ones). Changeset headlines gain `([#N](https://github.com/<owner>/<repo>/pull/N))` when the commit adding the changeset names a PR and the repository is known (or `(#N)` without a repository). Dependency updates appear under Patch Changes; a package bumped solely with its group gets a single group line.
 - **`flat`:** Writes a single bullet list under the version heading with no date line or PR links.
 
 Existing sections in a `CHANGELOG.md` file are never rewritten.
@@ -79,12 +80,11 @@ Example: `layout = "flat"`.
 
 ## `[release]`
 
-Declares product binary assets attached to a GitHub release. Registry credentials and endpoints do not belong here — see [`publishing.md`](publishing.md).
+Declares product binary assets attached to a GitHub release, which always goes to `origin`'s GitHub repository. Registry credentials and endpoints do not belong here — see [`publishing.md`](publishing.md).
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `product-package` | string | required | Ecosystem-qualified package whose binaries ship as GitHub release assets, e.g. `cargo/callisto-cli` |
-| `forge-repository` | string | `origin`'s GitHub repository | `owner/repo` used for compare links when different from `origin` (real releases always upload to `origin`'s GitHub repository) |
 | `targets` | array of strings | `[]` | Target triples the product is built for; requires `asset-name` |
 | `asset-name` | string | none | Asset filename template for `targets`; `{target}` is the only placeholder; requires `targets` |
 | `[[release.artifact]]` | array of tables | `[]` | Another package's artifact, or an irregular filename such as a Windows `.zip` |

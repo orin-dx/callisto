@@ -225,7 +225,7 @@ fn derive_release_inputs_with<R: CommandRunner, D: DependencyResolver>(
     // A preview needs no destination: `origin` is optional for it.
     if workspace.config.product_release.is_some()
         && remote == GitRemoteRequirement::Required
-        && workspace.forge_repository_for(remote)?.is_none()
+        && workspace.release_repository(remote)?.is_none()
     {
         return Err(GraphError::ReleaseForgeRepositoryMissing);
     }
@@ -979,7 +979,7 @@ fn unbound_product_artifact_diagnostic(
         code: DiagnosticCode::ArtifactWithoutForgeDestination,
         severity: DiagnosticSeverity::Warning,
         message: format!(
-            "no forge destination (set `[release] forge-repository` or point origin at GitHub): the `{}` asset of product `{product}` is not bound and will not be uploaded",
+            "no forge destination (point origin at GitHub): the `{}` asset of product `{product}` is not bound and will not be uploaded",
             artifact.asset_name
         ),
         package: Some(product.clone()),

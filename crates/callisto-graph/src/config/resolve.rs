@@ -20,6 +20,8 @@ pub struct ResolvedConfig {
     pub cascade: CascadeConfig,
     pub validation: ValidationConfig,
     pub changelog_layout: ChangelogLayout,
+    /// `[changelog] repository`: the GitHub repository changelog links point at instead of `origin`'s.
+    pub changelog_repository: Option<GitHubRepository>,
     pub product_release: Option<ProductReleaseConfig>,
     pub registries: BTreeMap<RegistryKey, RegistryConfig>,
     /// Per-package override rules from `[[package]]` blocks, in TOML declaration order. Every rule is
@@ -39,8 +41,6 @@ pub struct ResolvedConfig {
 pub struct ProductReleaseConfig {
     pub package: PackageId,
     pub artifacts: Vec<ProductArtifactConfig>,
-    /// The one forge destination; planning requires it.
-    pub forge_repository: Option<GitHubRepository>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -233,20 +233,7 @@ fn resolve_product_release(raw: RawProductReleaseConfig) -> Result<ProductReleas
             asset_name,
         });
     }
-    let forge_repository = raw
-        .forge_repository
-        .clone()
-        .map(|raw| {
-            GitHubRepository::parse(&raw).map_err(|error| ConfigError::InvalidProductRelease {
-                detail: format!("forge-repository `{raw}` is invalid: {error}"),
-            })
-        })
-        .transpose()?;
-    Ok(ProductReleaseConfig {
-        package,
-        artifacts,
-        forge_repository,
-    })
+    Ok(ProductReleaseConfig { package, artifacts })
 }
 
 /// Per-package overrides from a `[[package]]` block in `callisto.toml`.
@@ -560,7 +547,17 @@ pub fn resolve(root: &Path, raw: RawConfig) -> Result<ResolvedConfig, ConfigErro
         provenance.insert(ConfigKey::VALIDATION_ALLOW_EMPTY_CHANGESETS, ConfigProvenance::Explicit);
     }
 
-    let changelog_layout = match raw.changelog.unwrap_or_default().layout.as_deref() {
+    let changelog_raw = raw.changelog.unwrap_or_default();
+    let changelog_repository = changelog_raw
+        .repository
+        .map(|value| {
+            GitHubRepository::parse(&value).map_err(|error| ConfigError::InvalidValue {
+                path: callisto_toml.clone(),
+                message: format!("`changelog.repository` is `{value}`, which is not `owner/repo`: {error}"),
+            })
+        })
+        .transpose()?;
+    let changelog_layout = match changelog_raw.layout.as_deref() {
         Some("grouped") | None => ChangelogLayout::Grouped,
         Some("flat") => ChangelogLayout::Flat,
         Some(other) => {
@@ -725,6 +722,7 @@ pub fn resolve(root: &Path, raw: RawConfig) -> Result<ResolvedConfig, ConfigErro
         },
         validation: ValidationConfig { allow_empty_changesets },
         changelog_layout,
+        changelog_repository,
         product_release,
         registries,
         packages,
