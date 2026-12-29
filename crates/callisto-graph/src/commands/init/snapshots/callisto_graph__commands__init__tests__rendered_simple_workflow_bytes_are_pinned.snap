@@ -52,7 +52,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: "${{ github.sha }}", fetch-depth: 0, persist-credentials: false}
       - uses: orin-dx/callisto/.github/actions/setup-callisto@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # v0.8.0
-        with: {version: callisto@0.8.0}
       # The oldest merged release that did not finish, wherever it sits in the push; the next push finds the next one.
       - name: Find the release to publish
         id: decision
@@ -144,7 +143,6 @@ jobs:
     steps:
       # The action's own setup would install the checkout's project-selected toolchains beside the credentials.
       - uses: orin-dx/callisto/.github/actions/setup-callisto@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # v0.8.0
-        with: {version: callisto@0.8.0}
       - name: Install twine
         if: needs.package.outputs.has_python == 'true'
         run: |
