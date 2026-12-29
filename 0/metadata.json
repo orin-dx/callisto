@@ -1,0 +1,152 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MB1B5V6WSZG4F7SXYFWP63W4",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-29T16:47:30.994399Z",
+  "branch": "worktree-wp-action-version-tags",
+  "checkpoints_count": 4,
+  "save_step_count": 1,
+  "files_touched": [
+    ".changeset/sharp-cobras-roar.md",
+    ".github/actions/setup-callisto/tests/test_action_ref_version_resolution.sh",
+    ".github/scripts/move-floating-tag.sh",
+    ".github/scripts/push-version-tags.sh",
+    ".github/tests/test-move-floating-tag.sh",
+    ".github/tests/test-push-version-tags.sh",
+    ".github/workflows/callisto-release.yml",
+    "crates/callisto-cli/src/commands/init/tests.rs",
+    "crates/callisto-graph/src/commands/init/snapshots/callisto_graph__commands__init__tests__rendered_matrix_workflow_bytes_are_pinned.snap",
+    "crates/callisto-graph/src/commands/init/snapshots/callisto_graph__commands__init__tests__rendered_simple_workflow_bytes_are_pinned.snap",
+    "crates/callisto-graph/src/commands/init/tests.rs",
+    "crates/callisto-graph/src/templates/matrix_workflow.tmpl",
+    "crates/callisto-graph/src/templates/simple_workflow.tmpl",
+    "docs/how-callisto-works.md",
+    "docs/install-in-ci.md",
+    "docs/releasing.md",
+    "justfile"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "529fa3843b18",
+  "previous_checkpoint_id": "01MB0AB31G17CRWJ46KM9GJ9VA",
+  "checkpoint_transcript_start": 5447,
+  "transcript_lines_at_start": 5447,
+  "compact_transcript_start": 361,
+  "token_usage": {
+    "input_tokens": 30,
+    "cache_creation_tokens": 329605,
+    "cache_read_tokens": 4435450,
+    "output_tokens": 11887,
+    "api_call_count": 15,
+    "subagent_tokens": {
+      "input_tokens": 22,
+      "cache_creation_tokens": 69362,
+      "cache_read_tokens": 605187,
+      "output_tokens": 4579,
+      "api_call_count": 11
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 612,
+    "cache_creation_tokens": 1228484,
+    "cache_read_tokens": 67209789,
+    "output_tokens": 155913,
+    "api_call_count": 306,
+    "subagent_tokens": {
+      "input_tokens": 360,
+      "cache_creation_tokens": 649635,
+      "cache_read_tokens": 18020130,
+      "output_tokens": 93497,
+      "api_call_count": 180
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 138,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 134,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 21
+  },
+  "summary": {
+    "intent": "Land a change so generated release workflows build both Apple targets in one macOS runner job, then triage firkin's eight feature and bug suggestions for Callisto, keeping the product simple and not over-engineered.",
+    "outcome": "PR #749 (single macos-15-intel job per package for Apple targets, grouping limited to macOS) was pushed and passed `just ci` merged with #747 and #748. Firkin's suggestions were triaged; both bug claims (#4, #5) reproduced, but the user asked for a simpler approach, so the plan narrowed to three small changes plus a possible `v{version}` tag.",
+    "learnings": {
+      "repo": [
+        "Callisto's product tag is `callisto@{version}`, which Dependabot can't parse as a version. A separate immutable `v{version}` tag (not a moving `v0`, which defeats SHA pinning) is the proposed fix and awaits user approval.",
+        "`callisto version` rewrites every napi platform package version and optionalDependencies pin to the owner's version, so a mismatch can't ship. A new diagnostic code for it isn't needed, and codes are permanent after 1.0.",
+        "`--strict` escalates only warnings that opt in via `escalated_by`. Only about 3 of roughly 20 warnings opt in, and the JSON output reports this as `escalatedBy`. Escalating all warnings would be a breaking change.",
+        "The `platform-package-without-owner` warning (platform package missing from optionalDependencies, so it publishes as its own package) doesn't opt into `--strict`, so `status --check --strict` exits 0 on it.",
+        "Reusable `workflow_call` release workflows conflict with trusted-publishing setup and with the design where each repo owns its release workflow. Advanced builds (glibc floor, extra binaries, custom build) are supported through a hand-written workflow using `release plan`, `release artifact-manifest` and `release execute`.",
+        "AGENTS.md bug-fix pattern is to remove the cause rather than opt in one more case.",
+        "The 0.23 `init --workflow` leaves an existing workflow file alone and refuses a clone whose push remote is a local path; the second looks like a bug."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-graph/src/commands/version.rs",
+          "line": 957,
+          "end_line": 1026,
+          "finding": "`platform_version_writes` reads the current platform version only to record `from: current`, then overwrites it with the owner's target version unconditionally. No mismatch check exists in `status`."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/mod.rs",
+          "line": 43,
+          "end_line": 48,
+          "finding": "`escalate` raises a diagnostic to error only when `escalated_by == Some(StrictFlag::Strict)`, so `--strict` is opt-in per diagnostic rather than global."
+        },
+        {
+          "path": "crates/callisto-graph/src/walk.rs",
+          "line": 786,
+          "end_line": 799,
+          "finding": "`platform_owners` pushes the platform-package-without-owner warning with `escalated_by: None`, so `--strict` doesn't fail on it."
+        },
+        {
+          "path": "crates/callisto-cli/src/cli.rs",
+          "line": 187,
+          "finding": "`--strict` help says 'Treat warnings as errors (fails with --check)', which overstates its actual behavior."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/release_decision.rs",
+          "line": 621,
+          "finding": "`ManifestVersionMismatch` is the only version-mismatch check, and it runs at release-commit verification, not in `status`."
+        }
+      ],
+      "workflow": [
+        "Verify claims from other repos' sessions by reproducing them with the real binary in a scratch workspace before filing or fixing. Here the subagent confirmed both bugs with `cargo build -p callisto-cli`.",
+        "When delegating to a subagent, review its design critically. Its grouping of all targets sharing a runner would have serialized Linux and Windows builds, and was narrowed to macOS only, with a test that fails on the naive version.",
+        "Check the user's own product framing before recommending: the 'typical user vs. advanced repos' lens cut most of firkin's requests down.",
+        "Run `just ci` (coverage, audit, zizmor) on the combined state of multiple PRs, not just the individual ones."
+      ]
+    },
+    "friction": [
+      "The first triage over-scoped: it proposed a breaking `--strict` change and a new diagnostic code before checking whether the problem could ship. The user had to ask for a simpler, more critical evaluation.",
+      "Dependabot moved firkin's action pins to an unreleased main commit because it can't read `callisto@0.23.0`. That broke check-drift and forced firkin to add an ignore rule and a guard script.",
+      "Firkin's comparison against the template meant deleting its workflow file and rewriting the remote in a scratch copy, since `init --workflow` skips existing files and rejects local-path remotes.",
+      "A stale callisto 0.5.0 on PATH produced 'unknown field release', which read like broken config rather than an old binary."
+    ],
+    "open_items": [
+      "Awaiting user decision: make the three small changes (#5, #8, #7) in one PR in trail #617, and add an immutable `v{version}` tag to Callisto's release workflow for Dependabot.",
+      "#5: fix the `--strict` help text and opt in the platform-package-missing-from-optionalDependencies warning.",
+      "#8: add a flag that prints the workflow template to stdout, so users can diff it themselves.",
+      "#7: improve the E325 'unknown field' help to name the running Callisto version and note that a newer key may need a newer Callisto.",
+      "Investigate separately why `init --workflow` refuses a clone whose push remote is a local path.",
+      "Open michi's PR for `ci/single-macos-job` (c26aff74) and later drop its `macos-15-intel` pin once #749 ships and michi regenerates its workflow.",
+      "Merge #747, #748 and #749 (any order once checks pass), then regenerated release PR #714 and the 0.24.0 release.",
+      "Not verified: building `aarch64-apple-darwin` on a real `macos-15-intel` runner, and `just test-real-tools` hasn't been run.",
+      "Deferred or declined firkin items: `release verify`, template knobs for glibc, extra binaries and custom build, and the reusable workflow. Revisit only if outside users ask.",
+      "Firkin can delete `check-packaging.mjs` now, and `check-drift.sh` once the `v{version}` tag ships."
+    ]
+  }
+}

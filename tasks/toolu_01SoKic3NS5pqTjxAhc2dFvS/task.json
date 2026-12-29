@@ -1,0 +1,16 @@
+{
+  "tool_use_id": "toolu_01SoKic3NS5pqTjxAhc2dFvS",
+  "agent_id": "added8abd1c7d4070",
+  "subagent_type": "general-purpose",
+  "task_description": "Reproduce strict and platform-version claims",
+  "token_usage": {
+    "input_tokens": 22,
+    "cache_creation_tokens": 69362,
+    "cache_read_tokens": 605187,
+    "output_tokens": 4579,
+    "api_call_count": 11
+  },
+  "started_at": "2026-12-29T08:10:49.605392-08:00",
+  "completed_at": "2026-12-29T08:11:40.217919-08:00",
+  "transcript_unavailable_reason": "transcript unreadable"
+}
