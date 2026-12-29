@@ -1,0 +1,18 @@
+{
+  "tool_use_id": "toolu_013EuLNAscWYQmGBSuCMczc3",
+  "agent_id": "a2e54180f92025119",
+  "subagent_type": "general-purpose",
+  "task_description": "Single macOS job in generated matrix workflow",
+  "files": [
+    ".changeset/eager-bears-climb.md"
+  ],
+  "token_usage": {
+    "input_tokens": 80,
+    "cache_creation_tokens": 111388,
+    "cache_read_tokens": 3625463,
+    "output_tokens": 20207,
+    "api_call_count": 40
+  },
+  "started_at": "2026-12-28T23:02:16.981111-08:00",
+  "completed_at": "2026-12-28T23:11:36.683657-08:00"
+}

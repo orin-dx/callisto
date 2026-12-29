@@ -1,0 +1,62 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MB0AB31G17CRWJ46KM9GJ9VA",
+  "strategy": "manual-commit",
+  "branch": "worktree-wp-matrix-single-apple-job",
+  "checkpoints_count": 9,
+  "files_touched": [
+    ".changeset/eager-bears-climb.md",
+    "crates/callisto-cli/src/render/tests.rs",
+    "crates/callisto-cli/tests/cli_tests.rs",
+    "crates/callisto-cli/tests/generated_workflow_napi_roster_tests.rs",
+    "crates/callisto-graph/src/commands/init/snapshots/callisto_graph__commands__init__tests__rendered_matrix_workflow_bytes_are_pinned.snap",
+    "crates/callisto-graph/src/commands/init/tests.rs",
+    "crates/callisto-graph/src/matrix/tests.rs",
+    "crates/callisto-graph/src/napi.rs",
+    "crates/callisto-graph/src/templates/matrix_workflow.tmpl",
+    "docs/releasing.md",
+    "docs/specs/cli.json",
+    "docs/specs/matrix.json"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 158,
+    "cache_creation_tokens": 385276,
+    "cache_read_tokens": 18432974,
+    "output_tokens": 41214,
+    "api_call_count": 79,
+    "subagent_tokens": {
+      "input_tokens": 80,
+      "cache_creation_tokens": 111388,
+      "cache_read_tokens": 3625463,
+      "output_tokens": 20207,
+      "api_call_count": 40
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 130,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 126,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "f5fc30636558a0767d8f436af89eb87f0e12153f"
+  ]
+}
