@@ -1,5 +1,134 @@
 # callisto-cli
 
+## 0.24.0
+
+_2026-12-29 · [compare](https://github.com/orin-dx/callisto/compare/callisto@0.23.0...callisto@0.24.0)_
+
+### Minor Changes
+
+- **Changelog entries now link to the pull request that added each changeset.** Under the default `grouped` changelog layout, each changeset bullet appends its PR link directly to the headline so readers can jump straight to the change. ([#738](https://github.com/orin-dx/callisto/pull/738))
+
+  - Links render as `([#N](https://github.com/<owner>/<repo>/pull/N))` when a GitHub repository is known (from `[changelog] repository` or `origin`), or `(#N)` when no repository is configured.
+  - Multi-line summaries keep the link on the first line, leaving continuation bullets and `**Breaking:**` paragraphs untouched.
+  - The `flat` changelog layout stays unchanged.
+- **Preview planned file edits with `callisto version --dry-run --diff`.** Inspect the exact manifest, changelog, `pre.json`, and changeset changes before applying them, without writing anything to disk. ([#738](https://github.com/orin-dx/callisto/pull/738))
+
+  - Run `callisto version --dry-run --diff` in text mode to print compact unified diffs (3 lines of context) for every file the plan edits, creates, or removes; ANSI colors follow `NO_COLOR` and TTY detection.
+  - Lockfile refreshes are omitted from the preview because lockfiles are regenerated only when applying.
+  - Passing `--diff` without `--dry-run` exits with status 2.
+- **Generated release workflows build both macOS targets in one job on the Intel macOS runner.** macOS release builds use one job on GitHub's `macos-15-intel` pool, avoiding the arm64 queue cancellations and taking one slot of a plan's macOS job limit. ([#749](https://github.com/orin-dx/callisto/pull/749))
+
+  - The `build` job builds a package's Apple targets in one macOS job; other targets keep one job each.
+  - The `plan` job fails if the grouped jobs miss a target, repeat one, or reuse an artifact name.
+  - `callisto matrix` now reports `hostRunner: "macos-15-intel"` for `aarch64-apple-darwin` and `x86_64-apple-darwin`, so update any script that matches `macos-latest`.
+
+  **Action:** to pick up the new workflow, keep a copy of `.github/workflows/callisto-release.yml`, delete it, run `callisto init --workflow`, and re-apply your own changes from the copy.
+- **Smoother Changesets v2/v3 migration in `init`, `pre enter`, and `callisto-validate`.** Workspaces migrating from Changesets carry over `linked` groups automatically, keep `pre.json` formatting when resuming, and can enforce changesets on pull requests through the validate action. ([#738](https://github.com/orin-dx/callisto/pull/738))
+
+  - `callisto init` now translates `.changeset/config.json` `linked` groups into `[[linked-group]]` entries (`linked-<n>`) with the same glob expansion and hold-back warnings as `fixed`, strips a leading UTF-8 BOM on `.changeset/config.json`, holds back any `linked` group overlapping a `fixed` group, and drops both under `--versioning fixed` with clear warnings.
+  - `.github/actions/callisto-validate` now accepts an optional `since` input (for example `since: origin/main`) to run `callisto status --check --since <ref>` and fail pull requests with uncovered package changes.
+  - Resuming an exited `.changeset/pre.json` with `callisto pre enter <tag>` now preserves its UTF-8 BOM, line endings, indentation, and Changesets v3 minimal shape.
+- **`[changelog] repository` sets where changelog links point.** Compare and pull request links can name a GitHub repository other than `origin` without affecting where releases go. ([#748](https://github.com/orin-dx/callisto/pull/748))
+
+  **Breaking:** `[release] forge-repository` is removed. It looked like it chose the release destination, but releases always went to `origin`'s GitHub repository. A `callisto.toml` that still sets it now fails to load with E325. Move the value to `[changelog] repository` if your links should point elsewhere, or delete it.
+- **Hand-written changesets now parse exactly as Changesets parses them.** The frontmatter is read as YAML, so notes written by hand or by other tools bump the same packages under callisto and `changeset version`. ([#711](https://github.com/orin-dx/callisto/pull/711))
+
+  - Single-quoted names (`'@scope/pkg': minor`) are now applied; before, they named no package and the note was silently left unapplied.
+  - Trailing comments, quoted change types (`pkg: "patch"`), flow mappings (`{ a: patch, b: minor }`), text before the opening `---` and an empty summary are now accepted instead of failing with E210.
+
+  **Breaking:** Notes that Changesets itself refuses are now refused too. An unquoted name starting with `@` (`@scope/pkg: minor`) and a change type that is not lowercase (`pkg: Patch`) used to be accepted and now fail with E210. Quote the name (`"@scope/pkg": minor`) and write the change type in lowercase.
+- **Packages that depend through `workspace:*`, `workspace:^` or `workspace:~` are released when the dependency leaves that range.** Plans now match Changesets and the range pnpm writes at publish. ([#712](https://github.com/orin-dx/callisto/pull/712))
+
+  - The shorthand is read as the exact, caret or tilde range on the dependency's current version: a patch of a `workspace:*` dependency releases its dependents, a minor also releases `workspace:~` dependents, and a major releases all three.
+  - The ranges are left as written; pnpm resolves them when it publishes.
+  - Before, these dependents were never released by a dependency's bump, so their published manifests kept pointing at the old version.
+- **Release plans no longer record a trust profile.** The field only ever held `gitCommit`, so the plan file is smaller and carries one less value to check. ([#715](https://github.com/orin-dx/callisto/pull/715))
+
+  **Breaking:** `release execute` and `release artifact-manifest` refuse a plan written by an earlier Callisto with E215. Run `release plan` again with this version.
+- **Fixed groups, linked groups and prerelease numbers now version exactly as Changesets does.** A repository moving from Changesets gets the same versions from `callisto version`. ([#713](https://github.com/orin-dx/callisto/pull/713))
+
+  - A fixed group whose members are at different versions, tagged or not, releases every member at the highest member version bumped. It no longer stops with E106.
+  - E106, E205 and E206 are retired: none of them can occur any more.
+  - `callisto init` still does not translate a Changesets `linked` key: write a `[[linked-group]]` with the same members by hand.
+
+  **Breaking:** In pre mode the prerelease number used to restart at 0 whenever the release part changed (1.0.1-next.0, then 1.1.0-next.0). It now runs on through the whole pre cycle, as in Changesets (1.0.1-next.0, then 1.1.0-next.1). A repository in the middle of a pre cycle continues from its current number on the next `callisto version` instead of restarting at 0. Nothing needs to be done unless a script expects the number to restart.
+
+  **Breaking:** A linked group used to release every member whenever any member released. It now releases only the members that have changes, each at the group's highest version bumped by their highest severity; members with nothing to release keep their version, as in Changesets. Run `callisto version --dry-run` to see which members a release now includes.
+
+### Patch Changes
+
+- **Batch Git and preflight operations for large workspaces.** `status`, `version`, release previews, checkpoint resume, and `release-pr commit-plan` now run in a fixed number of Git processes regardless of package count. ([#734](https://github.com/orin-dx/callisto/pull/734))
+
+  - Commit inference (`release-trigger = "auto"`) and release previews now batch multi-tag history and tree diffs instead of spawning one Git process per distinct tag commit.
+  - Preflight checks run once per `version` apply, deduplicate write probes by directory, and query ignored paths in one `git check-ignore` process.
+  - `release-pr commit-plan` and checkpoint resume now batch `git hash-object` and index checks, and clean-tree partial-run checks skip reading historical manifests.
+- **Callisto is now MIT licensed.** Every crate, including the `callisto` CLI, moves from FSL-1.1-MIT to MIT from this release, so you can use, fork and redistribute it under the same terms as Changesets or Knope. ([#747](https://github.com/orin-dx/callisto/pull/747))
+- **One error code for an invalid release run envelope:** `callisto release` and `callisto release execute` now both report E178 when the orchestration revision or artifact manifest does not match the intent; E234 is retired. ([#729](https://github.com/orin-dx/callisto/pull/729))
+- **Package names with an unsupported ecosystem prefix are rejected as unqualified.** `go/foo`, `maven/foo` and similar now fail with E317 wherever `callisto.toml`, `add --package` or `matrix --package` needs an `<ecosystem>/<name>`, instead of a later "package not found" (E102). ([#715](https://github.com/orin-dx/callisto/pull/715))
+
+  - Only `cargo/`, `npm/` and `pypi/` are ecosystem prefixes.
+- **Reject invalid package names during workspace discovery.** Workspace manifests declaring empty, flag-like (leading hyphen), leading-slash, or path-traversal package names now fail loudly with E209 instead of falling back to an unvalidated bare package ID, while valid PEP 503 PyPI names containing consecutive dots (`My..Lib`) parse and round-trip cleanly. ([#727](https://github.com/orin-dx/callisto/pull/727))
+- **Harden release safety checks, changelog extraction, and npm packing.** Releases now catch stale dual-manifest versions, read BOM-prefixed npm tarballs, and extract release notes accurately. ([#733](https://github.com/orin-dx/callisto/pull/733))
+
+  - Dual-manifest packages now check every selected ecosystem against the published-version guard (`E320`) instead of only the primary ecosystem.
+  - Changelog section lookup ignores `##` headings inside fenced code blocks, handles UTF-8 BOM headers, and stops at adjacent headings without leaking older release notes.
+  - `release pack-npm` now reads UTF-8 BOM-prefixed `package.json` manifests inside packed tarballs instead of failing with `E306`.
+- **Faster release previews and safer lockfile refreshes.** `callisto version`, `release pending` and local releases do less repeated work, and lockfile refreshes no longer run install scripts. ([#744](https://github.com/orin-dx/callisto/pull/744))
+
+  - A Cargo root that is both a package and a workspace is now rewritten in one write, so an interrupted `version` cannot leave it half-updated.
+  - `release pending` and partial-run checks read the files they need in batches instead of once per package.
+  - `callisto version` runs `pnpm` and `bun` lockfile refreshes with `--ignore-scripts`.
+- **Fix dependency range rewriting and linked-group peer escalation.** Upper-bound specs, short Cargo bounds, inline-table Cargo workspaces, and linked-group peer escalations in prerelease mode now behave consistently. ([#732](https://github.com/orin-dx/callisto/pull/732))
+
+  - Upper-bound-only `<`, `<=`, and `>` Cargo and npm ranges are no longer narrowed during floor raises or silently lifted past their cap; out-of-range targets now report `E319`.
+  - Compound Cargo ranges with 1- or 2-component upper bounds such as `>=1.0.0, <2.0` or `>=1.0, <2` now rewrite cleanly instead of failing.
+  - Inline-table `workspace = { ... }` and `workspace.package` tables in root `Cargo.toml` files now update without error.
+  - Linked and fixed groups in prerelease or pre-exit mode now propagate escalated severities to peer dependents even when a member's target version does not change.
+- **Crate packaging no longer exposes Cargo registry tokens to build scripts:** `callisto release package-cargo` fetches dependencies with your registry tokens, then packages offline with every `CARGO_REGISTRY_TOKEN` and `CARGO_REGISTRIES_<NAME>_TOKEN` withheld, so build scripts and proc macros cannot read them. ([#719](https://github.com/orin-dx/callisto/pull/719))
+
+  - Crates that depend on a private registry requiring authentication still package: the fetch step uses the token.
+- **Detect nested npm, pnpm, and Bun workspaces for `workspace:` dependencies.** Monorepos with a JavaScript workspace nested under a Cargo or Python root, or rooted by `bun.lock` / `bun.lockb`, now resolve and rewrite `workspace:` ranges instead of treating them as opaque strings. ([#732](https://github.com/orin-dx/callisto/pull/732))
+- **Fixed GitHub Actions setup and Cargo-only workflow permissions:** `callisto-validate` now works from external repositories with clean Markdown step summaries and matching problem-matcher annotations, `setup-callisto` registers the problem matcher from its own action path without exposing `GH_TOKEN` to local source builds, and Cargo-only workflows generated by `callisto init` no longer request `id-token: write`. ([#720](https://github.com/orin-dx/callisto/pull/720))
+- **Report complete diagnostics in `status`, `snapshot`, and release previews.** Commands no longer hide or abort on recoverable diagnostics. ([#733](https://github.com/orin-dx/callisto/pull/733))
+
+  - `callisto status` now reports an `UnknownPackage` diagnostic instead of aborting with `E102` when a v3 prerelease exit archive references a removed package.
+  - `callisto snapshot` now surfaces dependency-rewrite diagnostics (such as `catalog:` warnings) in its text and JSON output.
+  - Release previews no longer hide changed but unreleased siblings in a linked group when another member of the group releases.
+- **Linked-group prereleases and credential redaction fixes.** Releases in pre mode, PR links in changelogs, and command output that may carry tokens now behave correctly. ([#743](https://github.com/orin-dx/callisto/pull/743))
+
+  - Members of a `linked` group in pre mode now share one prerelease counter, so `version --emit-decision` no longer fails with a divergent group target.
+  - Changelog PR links count only changeset files directly in the changesets folder; `README.md` and files in subfolders are ignored.
+  - Python versions are written to the table that already holds `version` (`[project]`, Poetry or Flit).
+  - Child tools no longer inherit npm credential variables (`npm_config_*` tokens and passwords) unless they are npm tools that need them, and quoted `_authToken` values, `Basic` credentials and multi-line secrets are redacted from output.
+  - Git output that hit the capture limit is refused instead of being parsed as complete.
+  - A command that never reads its input no longer hangs `callisto` after it exits.
+  - PyPI upload files that are symlinks are refused.
+- **Fixed legacy Flit publishability, PEP 621 dynamic-version safety, and symlinked manifest discovery:** Legacy `[tool.flit.metadata]` packages are now recognized as publishable to PyPI, `write_version` refuses to inject a static `[project].version` alongside `dynamic = ["version"]`, and workspace discovery rejects symlinked canonical manifest files at read time. ([#723](https://github.com/orin-dx/callisto/pull/723))
+- **Callisto releases now carry `vX.Y.Z` tags, so Dependabot can update pinned Callisto actions.** Dependabot could not read `callisto@X.Y.Z` as a version and moved pins to an unreleased commit; generated workflows now write `# vX.Y.Z` after each pinned commit, and every release from this one on has an immutable `vX.Y.Z` tag on its release commit. ([#750](https://github.com/orin-dx/callisto/pull/750))
+
+  - `setup-callisto` steps no longer pass `version:`: the action installs the release its pinned commit belongs to, so a Dependabot bump moves every step to the new release together.
+
+  **Action:** in a workflow you already generated, change each `# callisto@X.Y.Z` comment after a Callisto action pin to `# vX.Y.Z` and delete the `with: {version: callisto@X.Y.Z}` lines under `setup-callisto`, or regenerate the workflow (`callisto init --workflow --stdout` prints it).
+- **Honored Cargo `publish = ["<registry>"]` arrays:** Callisto now reads named registries from `[package] publish` (including `publish.workspace = true`) instead of treating every publishable crate as `crates-io`, routing `cargo info` and `cargo publish` to the declared registry once configured under `[registries]` and failing with `E330` when unconfigured. ([#721](https://github.com/orin-dx/callisto/pull/721))
+- **Generated release workflows keep credentials away from setup tools.** Workflows from `callisto init --workflow` and the `callisto-action` now install tools before any credentialed checkout and skip steps a release does not need. ([#741](https://github.com/orin-dx/callisto/pull/741))
+
+  - `callisto-action` installs the prebuilt Callisto binary only: it no longer sets up Rust or restores and saves a shared Cargo cache.
+  - The `execute` job installs Callisto and `twine` before the checkout that keeps Git credentials, and installs `twine` only when the release publishes a Python package.
+  - The release PR job now sets up `uv`, Poetry or PDM when a Python workspace keeps that lockfile, so `callisto version` can refresh it.
+  - The matrix workflow downloads binaries, Python and npm artifacts into separate folders and fails on a file name collision instead of overwriting.
+  - `callisto init --artifact-target` refuses a target triple Callisto cannot schedule.
+
+  **Action:** to pick up the new workflow, keep a copy of `.github/workflows/callisto-release.yml`, delete it, run `callisto init --workflow`, and re-apply your own changes from the copy.
+- **Clearer `--strict`, a printable release workflow and a version hint on unknown config keys.** ([#751](https://github.com/orin-dx/callisto/pull/751))
+
+  - **`--strict` fails on release-breaking warnings:** its help now says it escalates only the warnings that would break a release (those with `escalatedBy` in JSON), not every warning. A napi platform package missing from its owner's `optionalDependencies`, which would publish as a package of its own, is now one of them.
+  - **`callisto init --workflow --stdout`:** prints the generated release workflow instead of writing it, even when the file exists, so you can diff yours against the current template: `callisto init --workflow --stdout | diff .github/workflows/callisto-release.yml -`.
+  - **Unknown config keys (E325) name your Callisto version:** a key added in a newer release needs that release, so the help now says which version you are running.
+- Dependency updates
+  - `callisto-graph` → `0.24.0`
+  - `callisto-manifests` → `0.24.0`
+  - `callisto-model` → `0.24.0`
+
 ## 0.23.0
 
 _2026-12-16 · [compare](https://github.com/orin-dx/callisto/compare/callisto@0.22.0...callisto@0.23.0)_
