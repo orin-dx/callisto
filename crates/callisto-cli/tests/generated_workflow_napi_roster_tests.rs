@@ -50,7 +50,7 @@ fn addon_with(root: &Path, dir: &str, crate_name: &str, npm_name: &str, broken: 
     fs::write(
         path.join("package.json"),
         format!(
-            r#"{{"name":"{npm_name}","version":"0.1.0","napi":{{"binaryName":"{crate_name}","targets":["aarch64-apple-darwin"]}}}}"#
+            r#"{{"name":"{npm_name}","version":"0.1.0","napi":{{"binaryName":"{crate_name}","targets":["aarch64-apple-darwin","x86_64-apple-darwin","x86_64-unknown-linux-gnu","aarch64-unknown-linux-gnu","x86_64-unknown-linux-musl"]}}}}"#
         ),
     )
     .unwrap();
@@ -235,6 +235,29 @@ fn only_the_addon_in_the_release_is_built_and_placed() {
         "built an unrelated addon: {packages:?}"
     );
     assert_eq!(output(&run, "has_napi"), "true");
+    let matrix: serde_json::Value = serde_json::from_str(&output(&run, "matrix")).unwrap();
+    let legs: Vec<(&str, Vec<&str>)> = matrix
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|leg| {
+            let triples = leg["targets"].as_array().unwrap().iter();
+            (
+                leg["hostRunner"].as_str().unwrap(),
+                triples.map(|t| t["triple"].as_str().unwrap()).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        legs,
+        [
+            ("macos-15-intel", vec!["aarch64-apple-darwin", "x86_64-apple-darwin"]),
+            ("ubuntu-latest", vec!["x86_64-unknown-linux-gnu"]),
+            ("ubuntu-latest", vec!["aarch64-unknown-linux-gnu"]),
+            ("ubuntu-latest", vec!["x86_64-unknown-linux-musl"]),
+        ],
+        "both Apple targets build in one leg, and each other target in its own"
+    );
     assert!(run.placed.contains("--cwd wanted"), "{}", run.placed);
     assert!(!run.placed.contains("unrelated"), "{}", run.placed);
 }
