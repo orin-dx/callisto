@@ -42,14 +42,6 @@ struct ByPackage {
     ecosystems: [bool; 3],
 }
 
-fn ecosystem_slot(eco: Ecosystem) -> usize {
-    match eco {
-        Ecosystem::Cargo => 0,
-        Ecosystem::Npm => 1,
-        Ecosystem::Pypi => 2,
-    }
-}
-
 impl IdentityIndex {
     pub fn native(&self) -> &BTreeMap<NativeName, PackageId> {
         &self.native
@@ -79,7 +71,7 @@ impl IdentityIndex {
         let view = cached.get_or_insert_with(|| {
             let mut view = ByPackage::default();
             for (name, id) in &self.native {
-                view.ecosystems[ecosystem_slot(name.ecosystem())] = true;
+                view.ecosystems[usize::from(name.ecosystem().primary_priority())] = true;
                 view.native.entry(id.clone()).or_default().push(name.clone());
             }
             for (name, (owner, _, _)) in &self.platform {
@@ -137,7 +129,7 @@ impl IdentityIndex {
         let present = self.by_package(|view| view.ecosystems);
         let mut found = BTreeSet::new();
         for eco in Ecosystem::CANONICAL {
-            if !present[ecosystem_slot(eco)] {
+            if !present[usize::from(eco.primary_priority())] {
                 continue;
             }
             if let Some((native, registered)) = self.native.get_key_value(&NativeName::new(eco, name))
@@ -172,7 +164,7 @@ impl IdentityIndex {
         let present = self.by_package(|view| view.ecosystems);
         let mut candidates: Vec<(Ecosystem, &str, &PackageId)> = Vec::new();
         for candidate_eco in Ecosystem::CANONICAL {
-            if candidate_eco == eco || !present[ecosystem_slot(candidate_eco)] {
+            if candidate_eco == eco || !present[usize::from(candidate_eco.primary_priority())] {
                 continue;
             }
             if let Some((native, id)) = self.native.get_key_value(&NativeName::new(candidate_eco, name))

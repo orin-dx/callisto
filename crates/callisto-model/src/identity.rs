@@ -289,7 +289,7 @@ impl NativeName {
         let key = match ecosystem {
             Ecosystem::Pypi => crate::normalize_pypi_project_name(name),
             Ecosystem::Cargo => name.to_lowercase().replace('_', "-"),
-            _ => name.to_owned(),
+            Ecosystem::Npm => name.to_owned(),
         };
         NativeName {
             ecosystem,
