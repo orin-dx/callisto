@@ -168,7 +168,7 @@ impl NpmWorkspace {
         Ok(Self {
             manager: detect_npm_package_manager(&at)?,
             packs,
-            refreshed_by: crate::apply::npm_lockfile_refreshes(root, &dir)?
+            refreshed_by: crate::apply::npm_lockfile_refreshes(root, &dir, &|path, e| io_err(&root.join(path))(e))?
                 .into_iter()
                 .map(|(_, manager, _)| manager)
                 .collect(),
@@ -522,7 +522,9 @@ fn detect_facts<L: ProjectLocator, R: CommandRunner>(
     }
     let mut python_lockfile_managers = BTreeSet::new();
     for dir in pypi_dirs {
-        if let Some((_, manager, _)) = crate::apply::pypi_lockfile_refresh(&root, &dir)? {
+        if let Some((_, manager, _)) =
+            crate::apply::pypi_lockfile_refresh(&root, &dir, &|path, e| io_err(&root.join(path))(e))?
+        {
             python_lockfile_managers.insert(manager);
         }
     }

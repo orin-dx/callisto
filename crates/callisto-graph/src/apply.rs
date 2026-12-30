@@ -84,10 +84,21 @@ pub(crate) fn classify_manifest_writes(plan: &VersionPlan) -> ManifestWriteClass
 
 /// Whether `root/path` exists; a failure to look is an error, never "deleted".
 fn path_exists(root: &Path, path: &Path) -> Result<bool, GraphError> {
-    callisto_model::strict_fs::exists(&root.join(path)).map_err(|e| GraphError::ApplyIo {
+    probe_exists(root, path, &apply_io)
+}
+
+/// Maps a failed check of `path` (relative to the workspace root) to the error of the command doing it.
+pub(crate) type ProbeError<'a> = &'a dyn Fn(&Path, std::io::Error) -> GraphError;
+
+fn apply_io(path: &Path, error: std::io::Error) -> GraphError {
+    GraphError::ApplyIo {
         path: path.to_path_buf(),
-        message: e.to_string(),
-    })
+        message: error.to_string(),
+    }
+}
+
+fn probe_exists(root: &Path, path: &Path, on_err: ProbeError<'_>) -> Result<bool, GraphError> {
+    callisto_model::strict_fs::exists(&root.join(path)).map_err(|e| on_err(path, e))
 }
 
 /// The original and proposed contents of one workspace-relative file edited by a [`VersionPlan`].
@@ -784,7 +795,7 @@ fn refresh_lockfiles<R: CommandRunner>(
     }
 
     for dir in &lockfile_dirs.npm {
-        for (file, manager, args) in npm_lockfile_refreshes(root, dir)? {
+        for (file, manager, args) in npm_lockfile_refreshes(root, dir, &apply_io)? {
             refresh_results.push(refresh_in(runner, root, dir, file, manager.program(), args)?);
         }
     }
@@ -817,7 +828,7 @@ fn pypi_lockfile_refreshes<R: CommandRunner>(
 ) -> Result<Vec<(PathBuf, PypiRefresh)>, GraphError> {
     let mut found = Vec::new();
     for dir in &lockfile_dirs.pypi {
-        if let Some(refresh) = pypi_lockfile_refresh(root, dir)? {
+        if let Some(refresh) = pypi_lockfile_refresh(root, dir, &apply_io)? {
             found.push((dir.clone(), refresh));
         }
     }
@@ -839,9 +850,13 @@ fn pypi_lockfile_refreshes<R: CommandRunner>(
 }
 
 /// The Python lockfile refresh `callisto version` runs in the workspace `dir` (relative to `root`), if any.
-pub(crate) fn pypi_lockfile_refresh(root: &Path, dir: &Path) -> Result<Option<PypiRefresh>, GraphError> {
+pub(crate) fn pypi_lockfile_refresh(
+    root: &Path,
+    dir: &Path,
+    on_err: ProbeError<'_>,
+) -> Result<Option<PypiRefresh>, GraphError> {
     for refresh in PYPI_REFRESH {
-        if path_exists(root, &dir.join(refresh.0))? {
+        if probe_exists(root, &dir.join(refresh.0), on_err)? {
             return Ok(Some(refresh));
         }
     }
@@ -880,10 +895,16 @@ const NPM_REFRESH: [NpmRefresh; 5] = [
 ];
 
 /// The lockfile refreshes `callisto version` runs in the npm workspace `dir` (relative to `root`), in order.
-pub(crate) fn npm_lockfile_refreshes(root: &Path, dir: &Path) -> Result<Vec<NpmRefresh>, GraphError> {
+pub(crate) fn npm_lockfile_refreshes(
+    root: &Path,
+    dir: &Path,
+    on_err: ProbeError<'_>,
+) -> Result<Vec<NpmRefresh>, GraphError> {
     let mut found: Vec<NpmRefresh> = Vec::new();
     for refresh in NPM_REFRESH {
-        if !found.iter().any(|(_, manager, _)| *manager == refresh.1) && path_exists(root, &dir.join(refresh.0))? {
+        if !found.iter().any(|(_, manager, _)| *manager == refresh.1)
+            && probe_exists(root, &dir.join(refresh.0), on_err)?
+        {
             found.push(refresh);
         }
     }
