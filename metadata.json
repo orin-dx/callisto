@@ -1,0 +1,54 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MB478GMW9C91WCRDV98SR4CR",
+  "strategy": "manual-commit",
+  "branch": "worktree-wp-ci-cache",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".github/scripts/build-release-artifact.sh",
+    ".github/workflows/callisto-ci.yml",
+    ".github/workflows/callisto-release-preflight.yml",
+    ".github/workflows/callisto-release.yml"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 16,
+    "cache_creation_tokens": 35696,
+    "cache_read_tokens": 2735145,
+    "output_tokens": 5313,
+    "api_call_count": 8,
+    "subagent_tokens": {
+      "input_tokens": 8,
+      "cache_creation_tokens": 8238,
+      "cache_read_tokens": 600879,
+      "output_tokens": 22647,
+      "api_call_count": 4
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 421,
+    "layers": {
+      "betterleaks": 6,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 11,
+      "credentialed_uri": 0,
+      "entropy": 404,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "65bc7d2092a811eb91157a9f6dca99aaa856875d"
+  ]
+}

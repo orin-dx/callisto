@@ -1,0 +1,16 @@
+{
+  "tool_use_id": "toolu_011D8jMgfkVTLk8EyLSCjBnw",
+  "agent_id": "a77460f554cbe9620",
+  "subagent_type": "general-purpose",
+  "task_description": "R1-R3 adapter seams and credentials",
+  "token_usage": {
+    "input_tokens": 90,
+    "cache_creation_tokens": 153215,
+    "cache_read_tokens": 5039816,
+    "output_tokens": 32377,
+    "api_call_count": 45
+  },
+  "started_at": "2026-12-30T06:13:52.282251-08:00",
+  "completed_at": "2026-12-30T06:20:55.869718-08:00",
+  "transcript_unavailable_reason": "transcript unreadable"
+}

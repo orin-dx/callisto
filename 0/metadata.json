@@ -1,0 +1,141 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MB478GMW9C91WCRDV98SR4CR",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-30T19:36:50.984254Z",
+  "branch": "worktree-wp-ci-cache",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    ".github/scripts/build-release-artifact.sh",
+    ".github/workflows/callisto-ci.yml",
+    ".github/workflows/callisto-release-preflight.yml",
+    ".github/workflows/callisto-release.yml"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "906b8f74e86d",
+  "previous_checkpoint_id": "01MB3N3GE6H7KTWF8A6J801EQP",
+  "checkpoint_transcript_start": 11635,
+  "transcript_lines_at_start": 11635,
+  "compact_transcript_start": 783,
+  "token_usage": {
+    "input_tokens": 16,
+    "cache_creation_tokens": 35696,
+    "cache_read_tokens": 2735145,
+    "output_tokens": 5313,
+    "api_call_count": 8,
+    "subagent_tokens": {
+      "input_tokens": 8,
+      "cache_creation_tokens": 8238,
+      "cache_read_tokens": 600879,
+      "output_tokens": 22647,
+      "api_call_count": 4
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 1216,
+    "cache_creation_tokens": 2520739,
+    "cache_read_tokens": 139078477,
+    "output_tokens": 368539,
+    "api_call_count": 608,
+    "subagent_tokens": {
+      "input_tokens": 1714,
+      "cache_creation_tokens": 2501011,
+      "cache_read_tokens": 91383432,
+      "output_tokens": 448331,
+      "api_call_count": 854
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 421,
+    "layers": {
+      "betterleaks": 6,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 11,
+      "credentialed_uri": 0,
+      "entropy": 404,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 66
+  },
+  "summary": {
+    "intent": "Apply review fixes to two open PRs (#753 release-receipt schema changeset, #754 uv publish credentials/pinning) and run read-only research (R1-R4, R7) to inform an upcoming ADR 14 on adapter seams, credentials, and Go/NuGet support.",
+    "outcome": "Both #753 and #754 were fixed, pushed, signed, and pass pre-push/test gates when merged together. Research R1-R4 and R7 completed with concrete findings; R5, R6, R8 and the ADR 14 draft remain, pending user decisions on a scratch branch and a separate CI cache PR.",
+    "learnings": {
+      "repo": [
+        "Callisto uses git worktrees under .claude/worktrees/ per work package (e.g. wp-uv-publish, wp-release-stdout-schema); work switches via ExitWorktree/EnterWorktree.",
+        "Gates are justfile recipes: `just pre-push`, `just doc-check`, `just ci`, `just test`; changeset-only edits were verified with doc-check/pre-push/test without rerunning ci.",
+        "Changesets live in .changeset/*.md and have a **Breaking:** paragraph that must mention schema changes such as the release-receipt change.",
+        "Commits are expected to be signed and verified as `valid` after push.",
+        "uv ignores ~/.pypirc and REQUESTS_CA_BUNDLE; in uv 0.12.19 the system cert store flag is UV_SYSTEM_CERTS (not UV_NATIVE_TLS). uv refuses token plus username/password, so token must win.",
+        "Registry adapter design: five existing traits are the right seams; RegistryEcosystem would gain visibility-wait, build/pack/seal, and auth-resolution methods; Manifest gains a version-files method; lockfile refresh should be one per-ecosystem table shared by apply.rs and init.rs.",
+        "polyglot-v1.md rules out a public framework, so a merged cross-crate entry point is rejected; ADR 11 defines configurable tag templates, which conflicts with Go's fixed `sub/vX.Y.Z` tag format.",
+        "CI findings: macOS test cache is never saved (9 of 22 min critical path); release macOS build caches the checkout root but builds in release-source/ (13.7 of 20.3 min merge-to-publish); repo cache is at GitHub's 10 GB cap; registry visibility waits are only ~5s; `just ci` runs the test suite once."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-graph/src/commands/release/provider/registry/pypi.rs",
+          "finding": "PyPI env builder changed so a token takes precedence over username/password."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/release/provider/policy.rs",
+          "finding": "Cargo visibility window changed from a `_ =>` fallthrough to an explicit match arm."
+        },
+        {
+          "path": "crates/callisto-model/src/registry.rs",
+          "finding": "Doc comment on `apply_to_command` was misleading and was corrected."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/release/cascade.rs",
+          "line": 173,
+          "finding": "An unrecognised manifest is treated as npm instead of failing, a latent bug."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/release/init.rs",
+          "line": 515,
+          "finding": "Restates Python lockfile names, which can drift from the copy used in apply.rs."
+        },
+        {
+          "path": "crates/callisto-graph/src/identity.rs",
+          "line": 292,
+          "finding": "Wildcard `_ =>` arm on one of the project's own enums; three more exist at artifact.rs:378, apply.rs:927, derive.rs:1132."
+        },
+        {
+          "path": "crates/callisto-graph/src/graph/identity.rs",
+          "line": 46,
+          "finding": "Duplicates an existing ordering function."
+        }
+      ],
+      "workflow": [
+        "Launching read-only research agents before editing lets them run in parallel with code fixes without cargo build collisions.",
+        "Verify tool flag and env var names against the installed version rather than memory; a wrong UV_NATIVE_TLS name was caught this way.",
+        "After fixing two related PRs, build and test them merged together to catch interaction problems.",
+        "Pushing a scratch branch with a throwaway workflow is outward-facing, so the assistant asked permission first."
+      ]
+    },
+    "friction": [
+      "The assistant's recalled uv TLS env var name (UV_NATIVE_TLS) was wrong and had to be corrected in docs and changeset.",
+      "Moving between worktrees for #754 and #753 required exit/enter cycles.",
+      "The transcript's file-modified list (CI workflows and build script) doesn't match the edits described, so what changed there is unclear."
+    ],
+    "open_items": [
+      "R5: verify trusted publishing (OIDC) for PyPI via uv, crates.io, npm on real GitHub Actions, needing a temporary scratch branch that awaits user approval.",
+      "R6: list public surface that would change in each slice.",
+      "R8: test plan for the adapter conformance suite.",
+      "Draft ADR 14 covering adapter surface, auth choice, role argument, and Go/NuGet constraints, with fixed Go tag format and per-dependency tag ordering as open questions.",
+      "Decide whether to fix the macOS test cache and release build cache in a separate small PR (the release one touches the release workflow).",
+      "Decide whether to move the npmrc handoff and PyPI token mapping from shell into Rust, which changes the action contract and generated workflows.",
+      "Cleanups: fix the cascade.rs:173 npm fallback, replace four `_ =>` arms, and dedupe the ordering function in graph/identity.rs:46.",
+      "Central credential lists stay until per-adapter auth choice and role argument land, then re-measure the shared table."
+    ]
+  }
+}

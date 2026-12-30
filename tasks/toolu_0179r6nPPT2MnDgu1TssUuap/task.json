@@ -1,0 +1,16 @@
+{
+  "tool_use_id": "toolu_0179r6nPPT2MnDgu1TssUuap",
+  "agent_id": "aab81fbdd54b23e6a",
+  "subagent_type": "general-purpose",
+  "task_description": "R7 CI and release time baseline",
+  "token_usage": {
+    "input_tokens": 60,
+    "cache_creation_tokens": 92670,
+    "cache_read_tokens": 2454078,
+    "output_tokens": 16274,
+    "api_call_count": 30
+  },
+  "started_at": "2026-12-30T06:13:52.282224-08:00",
+  "completed_at": "2026-12-30T06:19:14.82218-08:00",
+  "transcript_unavailable_reason": "transcript unreadable"
+}
