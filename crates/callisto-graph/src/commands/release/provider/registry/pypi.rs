@@ -25,10 +25,15 @@ const UV_PUBLISH_ENV: &[&str] = &[
 ];
 
 /// The `uv publish` child's credentials, each read with `read`; an unset or empty one is left out.
+///
+/// uv refuses a token beside a username or password, so a token wins, as it did when it overwrote twine's pair.
 pub(super) fn pypi_publisher_environment(read: impl Fn(&str) -> Option<String>) -> Vec<(&'static str, String)> {
+    let read = |name: &str| read(name).filter(|value| !value.is_empty());
+    let has_token = read("UV_PUBLISH_TOKEN").is_some();
     UV_PUBLISH_ENV
         .iter()
-        .filter_map(|name| read(name).filter(|value| !value.is_empty()).map(|value| (*name, value)))
+        .filter(|name| !(has_token && matches!(**name, "UV_PUBLISH_USERNAME" | "UV_PUBLISH_PASSWORD")))
+        .filter_map(|name| read(name).map(|value| (*name, value)))
         .collect()
 }
 

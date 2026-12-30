@@ -1029,7 +1029,7 @@ const PNPM_VERSION: &str = "10.34.9";
 const BUN_SETUP_ACTION: &str = "oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0";
 const BUN_VERSION: &str = "1.4.4";
 const UV_SETUP_ACTION: &str = "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2";
-/// The uv `execute` publishes with.
+/// The uv the release PR job locks with and `execute` publishes with.
 const UV_PUBLISH_VERSION: &str = "0.12.19";
 const POETRY_REQUIREMENT: &str = "poetry==2.2.1";
 const PDM_REQUIREMENT: &str = "pdm==2.30.0";
@@ -1056,7 +1056,14 @@ fn python_refresh_setup_steps(managers: &BTreeSet<PythonLockfileManager>) -> Str
     for manager in managers {
         match manager {
             PythonLockfileManager::Uv => {
-                steps.push_str(&workflow_step("Set up uv", None, &[format!("uses: {UV_SETUP_ACTION}")]));
+                steps.push_str(&workflow_step(
+                    "Set up uv",
+                    None,
+                    &[
+                        format!("uses: {UV_SETUP_ACTION}"),
+                        format!("with: {{version: \"{UV_PUBLISH_VERSION}\"}}"),
+                    ],
+                ));
             }
             PythonLockfileManager::Poetry => {
                 steps.push_str(&PYTHON_POETRY_SETUP_STEP.replace("__POETRY__", POETRY_REQUIREMENT));

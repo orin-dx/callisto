@@ -1272,12 +1272,18 @@ fn pypi_publisher_environment_hands_uv_its_credentials_and_oidc_only() {
         names,
         [
             "UV_PUBLISH_TOKEN",
-            "UV_PUBLISH_USERNAME",
-            "UV_PUBLISH_PASSWORD",
             "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
             "ACTIONS_ID_TOKEN_REQUEST_URL"
-        ]
+        ],
+        "a token wins over a username and password, which uv refuses beside it"
     );
+    let basic = pypi_publisher_environment(env(&[
+        ("UV_PUBLISH_TOKEN", ""),
+        ("UV_PUBLISH_USERNAME", "user"),
+        ("UV_PUBLISH_PASSWORD", "pass"),
+    ]));
+    let names: Vec<&str> = basic.iter().map(|(name, _)| *name).collect();
+    assert_eq!(names, ["UV_PUBLISH_USERNAME", "UV_PUBLISH_PASSWORD"]);
     assert!(pypi_publisher_environment(env(&[("UV_PUBLISH_TOKEN", "")])).is_empty());
 }
 

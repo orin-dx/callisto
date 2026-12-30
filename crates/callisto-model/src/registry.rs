@@ -386,7 +386,8 @@ impl CredentialPolicy {
     ///
     /// For Cargo and npm-family children, inherited dynamic or case-insensitive credentials are stripped when `remove`
     /// withholds that ecosystem's credentials *before* applying `set`, so a publisher receives only explicit overrides
-    /// while a credential-free build receives none. Non-owning tools never receive them, even if present in `set`.
+    /// while a credential-free build receives none. `set` is applied as given, so a publisher such as `uv publish`
+    /// gets credentials it does not own; only foreign Cargo and npm config credentials are stripped afterwards.
     pub fn apply_to_command(command: &mut Command, program: &str, remove: &[&str], set: &[(&str, &str)]) {
         let tool = Self::tool_name(program);
         if tool == "git" {

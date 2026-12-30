@@ -111,7 +111,7 @@ Cargo reads `CARGO_REGISTRY_TOKEN` directly; no `.cargo/credentials` file is nee
 
 ## Python (PyPI)
 
-Callisto uploads with `uv publish`, so a release machine needs `uv` on `PATH`. It hands the upload only `UV_PUBLISH_TOKEN`, or `UV_PUBLISH_USERNAME` and `UV_PUBLISH_PASSWORD`, plus the job's OIDC variables for trusted publishing. It reads no `TWINE_*` variables. Generated workflows and callisto-action map `PYPI_TOKEN` to `UV_PUBLISH_TOKEN` automatically. In a manual workflow or a local release, set it yourself:
+Callisto uploads with `uv publish`, so a release machine needs `uv` on `PATH`. It hands the upload only `UV_PUBLISH_TOKEN`, or `UV_PUBLISH_USERNAME` and `UV_PUBLISH_PASSWORD`, plus the job's OIDC variables for trusted publishing. It reads no `TWINE_*` variables. A token wins over a username and password, which uv refuses beside it. uv ignores `~/.pypirc` and `REQUESTS_CA_BUNDLE`: a private index with its own CA needs `SSL_CERT_FILE` (or `UV_SYSTEM_CERTS=1` for the platform store) in the environment. Generated workflows and callisto-action map `PYPI_TOKEN` to `UV_PUBLISH_TOKEN` automatically. In a manual workflow or a local release, set it yourself:
 
 ```yaml
 env:
