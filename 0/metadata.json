@@ -1,0 +1,121 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MB47GQAGRKRSBN3FC5PNBH2D",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-30T19:41:13.836975Z",
+  "branch": "worktree-agent-aa98fd4a4baa1b653",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    "crates/callisto-graph/src/cascade.rs",
+    "crates/callisto-graph/src/commands/release/derive.rs",
+    "crates/callisto-graph/src/error.rs",
+    "crates/callisto-graph/src/identity.rs",
+    "crates/callisto-model/src/identity.rs",
+    "crates/callisto-model/src/release/artifact.rs"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "03d397c864d4",
+  "previous_checkpoint_id": "01MB47DZDSVJ6SY8CD4EEHDCJS",
+  "checkpoint_transcript_start": 12157,
+  "transcript_lines_at_start": 12157,
+  "compact_transcript_start": 807,
+  "token_usage": {
+    "input_tokens": 54,
+    "cache_creation_tokens": 509752,
+    "cache_read_tokens": 3791087,
+    "output_tokens": 26983,
+    "api_call_count": 27,
+    "subagent_tokens": {
+      "input_tokens": 142,
+      "cache_creation_tokens": 327992,
+      "cache_read_tokens": 6048869,
+      "output_tokens": 36249,
+      "api_call_count": 70
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 1270,
+    "cache_creation_tokens": 3030491,
+    "cache_read_tokens": 142869564,
+    "output_tokens": 395522,
+    "api_call_count": 635,
+    "subagent_tokens": {
+      "input_tokens": 1856,
+      "cache_creation_tokens": 2829003,
+      "cache_read_tokens": 97432301,
+      "output_tokens": 484580,
+      "api_call_count": 924
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 450,
+    "layers": {
+      "betterleaks": 7,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 12,
+      "credentialed_uri": 0,
+      "entropy": 431,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 66
+  },
+  "summary": {
+    "intent": "Continue Callisto Wave 2 work: finish #754 (uv publish) and #753 fixes, start architecture research, and per the latest user message push a scratch branch (OIDC trusted-publish probe) and fix the CI caches.",
+    "outcome": "Applied CI cache fixes across CI, preflight, release workflows and the build script, workflow contracts passed, and a commit with full gates was started; the scratch-branch push, the #754 and #753 remaining fixes and the research reports were not confirmed complete in this segment.",
+    "learnings": {
+      "repo": [
+        "PRs are opened by Entire from trails, never by gh. Commits must be signed and verified `valid` after push.",
+        "Main's CI workflow contains an odd `uses: $/` local-action path that works on main, so new edits match it rather than fix it.",
+        "The R5 scratch-branch OIDC check can show that the OIDC request reaches `uv publish` and `npm publish` and that the token exchange is attempted, but it cannot show a complete trusted publish, which needs a trusted publisher configured on the registry by the owner.",
+        "Version-pr should stay one job with a per-job scoped token, which matches Changesets and release-plz and the recorded Brain decisions on credential lists.",
+        "Version-pr's `Set up uv` step in `init.rs` (~line 1059, `python_refresh_setup_steps`) has no uv version pin, unlike the publish step."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-graph/src/commands/release/provider/registry/pypi.rs",
+          "finding": "`pypi_publisher_environment` now drops UV_PUBLISH_USERNAME and UV_PUBLISH_PASSWORD when a token is present, because uv errors on a token alongside a username or password."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/release/provider/policy.rs",
+          "finding": "`default_visibility_window` uses an exhaustive match on `Ecosystem::Cargo` instead of a `_ =>` wildcard, so new ecosystems force a decision."
+        },
+        {
+          "path": "crates/callisto-model/src/registry.rs",
+          "finding": "The `apply_to_command` doc comment was corrected: `set` is applied as given, and only foreign Cargo and npm config credentials are stripped afterwards."
+        }
+      ],
+      "workflow": [
+        "Judge gates by exit code only and state which checks were run.",
+        "Read ADRs, Brain recall and docs before recommending architecture changes, and ground each claim in a stated requirement; the user pushed back three times on over-engineering and unverified decisions.",
+        "Switch worktrees with ExitWorktree(keep) then EnterWorktree, and do not work around the shared-checkout edit refusal.",
+        "When the classifier denies for a hook-changed input, reissue the exact rewritten command.",
+        "Sandbox blocks gpg, network, gh, entire and cargo with local ports, so these need dangerouslyDisableSandbox."
+      ]
+    },
+    "friction": [
+      "The context ran out and the work had to resume from a summary.",
+      "The CI linter step text did not match the expected bytes, which required several byte-level inspections of the workflow files.",
+      "The shared-checkout ledger edit was refused by the worktree guard.",
+      "The sandbox blocked a process-substitution diff, and the classifier denied commands whose input the rtk hook had changed.",
+      "`just ci` failed once on #754 because of TWINE credential test matrices."
+    ],
+    "open_items": [
+      "Finish #754: pin uv in the version-pr setup step and update snapshots, add the TLS/.pypirc note to docs/publishing.md, update the changeset Breaking paragraph, then run the gates and push a signed commit.",
+      "Finish #753: add the receipt-schema change to the Breaking paragraph of .changeset/noble-lions-bound.md, gate and push.",
+      "Re-gate #753 and #754 merged together.",
+      "Collect the R1–R4 and R7 research agent reports, do R5 (OIDC spike) and R6 (public surface diff), then draft ADR 14 (Proposed) and a plan in docs/projects/.",
+      "Correct the outdated 'Callisto architecture evaluation' artifact so it no longer lists the version-pr split, credential table or `mode: release` refusal as decisions.",
+      "Later items: Wave 2 items 2C and 2B, 1C follow-ups, and the deprioritized Titon follow-ups."
+    ]
+  }
+}
