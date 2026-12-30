@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01FgqTMBnTFsBay2bFT5HqsE",
+  "agent_id": "ada09fc5e773a0dbd",
+  "subagent_type": "wisp:verifier",
+  "task_description": "Verify ADR 14 retry",
+  "token_usage": {
+    "input_tokens": 56,
+    "cache_creation_tokens": 88822,
+    "cache_read_tokens": 2179317,
+    "output_tokens": 12561,
+    "api_call_count": 28
+  },
+  "started_at": "2026-12-30T13:20:51.762877-08:00",
+  "completed_at": "2026-12-30T13:26:51.566309-08:00"
+}

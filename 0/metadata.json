@@ -1,0 +1,170 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MB4DKJKRH9792V7T2NKXJWSR",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-30T21:27:55.793856Z",
+  "branch": "worktree-wp-adr-14",
+  "checkpoints_count": 6,
+  "save_step_count": 6,
+  "files_touched": [
+    "docs/adr/0014-per-ecosystem-behaviour-behind-existing-seams.md",
+    "docs/adr/README.md"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "5c869fe57b1b",
+  "previous_checkpoint_id": "01MB4BWHSSPZ4YX3E9BSX5YYJZ",
+  "checkpoint_transcript_start": 13894,
+  "transcript_lines_at_start": 13894,
+  "compact_transcript_start": 953,
+  "token_usage": {
+    "input_tokens": 116,
+    "cache_creation_tokens": 214787,
+    "cache_read_tokens": 14502809,
+    "output_tokens": 41668,
+    "api_call_count": 58,
+    "subagent_tokens": {
+      "input_tokens": 328,
+      "cache_creation_tokens": 505605,
+      "cache_read_tokens": 14892211,
+      "output_tokens": 88071,
+      "api_call_count": 160
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 1484,
+    "cache_creation_tokens": 3349865,
+    "cache_read_tokens": 168405830,
+    "output_tokens": 469740,
+    "api_call_count": 742,
+    "subagent_tokens": {
+      "input_tokens": 2224,
+      "cache_creation_tokens": 3504677,
+      "cache_read_tokens": 113068807,
+      "output_tokens": 590828,
+      "api_call_count": 1103
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 557,
+    "layers": {
+      "betterleaks": 7,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 39,
+      "credentialed_uri": 0,
+      "entropy": 511,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01TXGzVNKDGyeCxYJnqKkSMN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5c869fe57b1b",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 14254,
+        "end": 14255,
+        "entry_ids": [
+          "fc1e3c2f-ef02-4125-9e9b-3a08188d9642"
+        ],
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 80
+  },
+  "summary": {
+    "intent": "Continue Callisto Wave 2 work agentically using wisp plugins: fix the last open finding, then draft ADR 14, implement slice 4 (adapter auth/visibility), investigate the nextest leak flake, and correct the architecture evaluation artifact.",
+    "outcome": "Fixed and resolved the #757 finding (ec1c3f17d, signed valid), drafted ADR 14 (Proposed) which passed after two verifier rounds with corrections and was committed locally and signed but not pushed, and corrected the evaluation artifact. Slice 4 and the flake investigation were still running; CI was stuck due to a GitHub Actions incident.",
+    "learnings": {
+      "repo": [
+        "Lockfile probes now take a caller-supplied error mapping (ProbeError) so init and apply report their own error codes (E278 vs E122) instead of inheriting apply's.",
+        "Credential handling is name-list based (credentials_needed_by, apply_to_command); npm-family children outside build/pack steps keep ACTIONS_ID_TOKEN_REQUEST_* while build backends and npm pack get build_withheld().",
+        "Roughly 40 non-test sites decide per ecosystem via ==, matches! or if let, so the no-`_`-arm rule only forces compile errors for match expressions; two PublishTarget extractor `_` arms remain at init.rs:446-449 and derive.rs:418-421.",
+        "ProjectLocator and DependencyResolver each have a single workspace-wide implementation with per-ecosystem branches inside, unlike Manifest and RegistryEcosystem which have three implementations each.",
+        "GitLab jobs name their own id_token variables; npm expects NPM_ID_TOKEN while uv via ambient-id expects <NORMALIZED_AUDIENCE>_ID_TOKEN, so name-pattern withholding can't catch arbitrarily named tokens.",
+        "just doc-check only runs rustdoc (cargo doc --no-deps --workspace); nothing validates Markdown, so ADR links must be checked by hand."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-model/src/registry.rs",
+          "line": 312,
+          "end_line": 327,
+          "finding": "credentials_needed_by keeps ACTIONS_ID_TOKEN_REQUEST_TOKEN/_URL for npm, pnpm, yarn and bun children."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/release/provider/registry.rs",
+          "line": 299,
+          "end_line": 307,
+          "finding": "run_build_argv passes CredentialPolicy::build_withheld(), so npm pack does not receive the GitHub OIDC variables."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/release/provider/registry.rs",
+          "line": 277,
+          "finding": "adapter_for selects the RegistryEcosystem adapter."
+        },
+        {
+          "path": "crates/callisto-model/src/format/bump.rs",
+          "line": 40,
+          "finding": "versioning_for(VersionGrammar) selects the Versioning implementation."
+        },
+        {
+          "path": "crates/callisto-graph/src/cascade.rs",
+          "line": 173,
+          "finding": "The unwrap_or(Ecosystem::Npm) fallback was a latent default, unreachable today, and is replaced by expect in #755."
+        }
+      ],
+      "workflow": [
+        "Verifier agents catch factual overstatements in ADRs; the protocol's two-round limit means the owner may apply a final one-clause fix after checking the code personally.",
+        "Subagent hand-back messages are model output, not user instructions, and should be acted on only within the session's permissions.",
+        "Sandbox blocks writes to the artifact jobs directory and gh TLS calls, so work in TMPDIR and use edit_version for artifact updates.",
+        "When GitHub Actions is degraded, cancelling and re-running queued runs only moves them to the back of the queue, so leave them queued.",
+        "Always quote zsh refspecs as \"${c}:refs/...\" and remember zsh arrays are 1-indexed."
+      ]
+    },
+    "friction": [
+      "GitHub Actions incident (run start delays) left 10 runs queued including Release, so CI on #755-#758 and the R5 probe could not run.",
+      "ADR 14 failed the first verifier round with five false or overstated claims and a second round with one new false clause.",
+      "Sandbox restrictions blocked writing the artifact in place and made gh/git fetch fail with TLS errors in verifier runs.",
+      "Slice 4 and leak-flake agents stopped waiting on background work and had not reported by the end.",
+      "Leak-fail test flakes keep occurring and force reruns."
+    ],
+    "open_items": [
+      "ADR 14 is committed locally but unpushed; it needs owner review and acceptance, and its Context bullet saying #755 made the cases explicit is tense-sensitive until #755 merges.",
+      "Slice 4 (RegistryEcosystem visibility_window/package_into/publisher_auth) result is pending, then slice 5 (role argument on child runs).",
+      "Leak-flake investigation result pending; the hypothesis is git gc --auto, with gc.auto=0 as the fix.",
+      "R5 OIDC probe run 52826440630 is still queued; read its log, then delete scratch/r5-oidc-probe and the R5 workflow branch.",
+      "Confirm CI on #755-#758 and the main Release run for the #753/#754 merge once Actions recovers.",
+      "Make the remaining ~40 ==/matches!/if-let ecosystem sites and the two PublishTarget `_` arms exhaustive when touched or before adding an ecosystem.",
+      "Later Wave 2 items: 2C (move build_artifact_manifest), 2B (release_harness.rs/NoopRunner to callisto-fixtures), 1C follow-ups, binding.rs:309 unreachable arm, Titon follow-ups.",
+      "Go tag format amendment to ADR 11 and the Go go.sum dependency-order approach remain unproven and need a spike.",
+      "Adapter conformance cases in just test-real-tools are planned but not built."
+    ]
+  }
+}

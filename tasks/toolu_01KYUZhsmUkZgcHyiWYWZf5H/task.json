@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01KYUZhsmUkZgcHyiWYWZf5H",
+  "agent_id": "a5c0add20af57c927",
+  "subagent_type": "general-purpose",
+  "task_description": "Slice 4: adapter auth and visibility",
+  "token_usage": {
+    "input_tokens": 82,
+    "cache_creation_tokens": 165792,
+    "cache_read_tokens": 4592773,
+    "output_tokens": 24514,
+    "api_call_count": 40
+  },
+  "started_at": "2026-12-30T13:08:12.190593-08:00",
+  "completed_at": "2026-12-30T13:23:05.099339-08:00"
+}

@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01HCgBshPFgWLWALHTddEwig",
+  "agent_id": "aefddb31e28dccc5e",
+  "subagent_type": "wisp:verifier",
+  "task_description": "Verify ADR 14 claims",
+  "token_usage": {
+    "input_tokens": 100,
+    "cache_creation_tokens": 127080,
+    "cache_read_tokens": 4641718,
+    "output_tokens": 31968,
+    "api_call_count": 49
+  },
+  "started_at": "2026-12-30T13:11:29.211302-08:00",
+  "completed_at": "2026-12-30T13:20:06.042289-08:00"
+}

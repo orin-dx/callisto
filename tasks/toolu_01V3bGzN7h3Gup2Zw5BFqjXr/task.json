@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01V3bGzN7h3Gup2Zw5BFqjXr",
+  "agent_id": "a52cdb6b8a0972a1f",
+  "subagent_type": "general-purpose",
+  "task_description": "Investigate nextest leak flake",
+  "token_usage": {
+    "input_tokens": 90,
+    "cache_creation_tokens": 123911,
+    "cache_read_tokens": 3478403,
+    "output_tokens": 19028,
+    "api_call_count": 43
+  },
+  "started_at": "2026-12-30T13:08:12.245706-08:00",
+  "completed_at": "2026-12-30T13:24:11.759832-08:00"
+}
