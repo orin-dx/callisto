@@ -11,6 +11,7 @@ fn release_pending_json_carries_the_keys_the_workflow_reads() {
     let out = callisto(dir.path(), &["release", "pending"]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_stdout_matches_schema(&out.stdout, "release-pending");
 
     assert_eq!(report["schemaVersion"], 1, "{report}");
     assert_eq!(report["command"], "release pending", "{report}");
@@ -44,4 +45,33 @@ fn release_pending_json_is_an_empty_list_when_every_release_finished() {
     assert_eq!(report["pending"], serde_json::json!([]), "{report}");
     assert_eq!(report["schemaVersion"], 1, "{report}");
     assert_eq!(report["command"], "release pending", "{report}");
+}
+
+#[test]
+fn release_plan_stdout_shares_the_stdout_schema_version_while_its_intent_file_keeps_its_own() {
+    let (dir, release_commit) = release_commit_fixture();
+    let external = tempfile::tempdir().unwrap();
+    let intent = external.path().join("release-intent.json");
+    let plan = callisto(
+        dir.path(),
+        &[
+            "release",
+            "plan",
+            "--from-release-commit",
+            &release_commit,
+            "--decision",
+            DECISION_PATH,
+            "--out",
+            intent.to_str().unwrap(),
+        ],
+    );
+    assert!(plan.status.success(), "{}", String::from_utf8_lossy(&plan.stderr));
+    let pending = callisto(dir.path(), &["release", "pending"]);
+    assert!(pending.status.success(), "{}", String::from_utf8_lossy(&pending.stderr));
+
+    let plan: serde_json::Value = serde_json::from_slice(&plan.stdout).unwrap();
+    let pending: serde_json::Value = serde_json::from_slice(&pending.stdout).unwrap();
+    assert_eq!(plan["schemaVersion"], pending["schemaVersion"], "{plan}");
+    let file: serde_json::Value = serde_json::from_slice(&std::fs::read(&intent).unwrap()).unwrap();
+    assert_eq!(file["schemaVersion"], callisto_model::ReleaseIntentV1::SCHEMA_VERSION);
 }

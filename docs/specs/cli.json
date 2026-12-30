@@ -87,7 +87,7 @@
     {
       "name": "schema (hidden)",
       "signature": "callisto schema [--type <TYPE>]",
-      "description": "Prints the JSON Schema for a report type (status by default; also version, snapshot, init, changeset, pre-state, matrix, release-receipt). `pre-state` is the on-disk `.changeset/pre.json` file shape, not `pre`'s own `--format json` report.",
+      "description": "Prints the JSON Schema for a report type (status by default; also version, snapshot, init, changeset, pre-state, matrix, release-receipt, release-pending). `pre-state` is the on-disk `.changeset/pre.json` file shape, not `pre`'s own `--format json` report.",
       "error_conditions": [
         "An unknown --type is a clap usage error (exit 2) listing the supported values."
       ]
@@ -357,7 +357,7 @@
     },
     {
       "id": "CLI-SCHEMA-01",
-      "criterion": "`callisto schema` prints the StatusReport JSON Schema; `--type` is a fixed value enum selecting another report type, and an unrecognized value is a clap usage error (exit 2) listing the supported values. Schemas describe the selected payload's serialized values, including string versions, package identities, commit SHAs, repository slugs and digests, not their internal Rust representation. Report payload schemas are distinct from command/dryRun stdout metadata; the release-receipt schema describes the durable receipt file. Native value validity remains enforced by domain readers."
+      "criterion": "`callisto schema` prints the StatusReport JSON Schema; `--type` is a fixed value enum selecting another report type, and an unrecognized value is a clap usage error (exit 2) listing the supported values. Schemas describe the selected payload's serialized values, including string versions, package identities, commit SHAs, repository slugs and digests, not their internal Rust representation. Report payload schemas are distinct from command/dryRun stdout metadata, except that release-receipt describes the stdout of a `release` or `release execute` run that publishes and release-pending the stdout of `release pending`, each with `schemaVersion`, `command` and `dryRun`; neither describes a file. Native value validity remains enforced by domain readers."
     }
   ],
   "spec_file_path": "docs/specs/cli.json"

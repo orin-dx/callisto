@@ -150,6 +150,20 @@ pub fn callisto(root: &Path, args: &[&str]) -> Output {
 
 pub const DECISION_PATH: &str = ".callisto/release-decision.json";
 
+/// Asserts `stdout` is valid against what `callisto schema --type <target>` prints.
+pub fn assert_stdout_matches_schema(stdout: &[u8], target: &str) {
+    let schema = callisto_command().args(["schema", "--type", target]).output().unwrap();
+    assert!(schema.status.success(), "{}", String::from_utf8_lossy(&schema.stderr));
+    let schema: serde_json::Value = serde_json::from_slice(&schema.stdout).unwrap();
+    let payload: serde_json::Value = serde_json::from_slice(stdout).unwrap();
+    let validator = jsonschema::validator_for(&schema).expect("published schema must compile");
+    let errors: Vec<String> = validator.iter_errors(&payload).map(|error| error.to_string()).collect();
+    assert!(
+        errors.is_empty(),
+        "`schema --type {target}` rejected {payload}: {errors:?}"
+    );
+}
+
 pub fn system_git() -> PathBuf {
     std::env::var_os("PATH")
         .into_iter()

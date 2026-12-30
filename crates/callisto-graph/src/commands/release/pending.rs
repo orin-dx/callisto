@@ -9,8 +9,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 use callisto_model::{
-    CommandRunner, CommitSha, PublishTarget, ReleaseDecisionEntry, ReleaseDecisionV1, ReleasePackageId, TagName,
-    Version,
+    CommandRunner, CommitSha, PendingReleaseCommit, PendingReleasePackage, PublishTarget, ReleaseDecisionEntry,
+    ReleaseDecisionV1, TagName,
 };
 
 use super::github::{github_release_for_tag, GitHubReleaseLookup};
@@ -24,16 +24,6 @@ use crate::{DependencyResolver, GraphError, IgnoreWalkLocator, ManifestWalkResol
 /// Number of release commits whose decision and config blobs are read in one `git cat-file --batch`.
 const BLOB_BATCH_CHUNK: usize = 8;
 
-/// A merged release the committed decision describes that has not finished.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PendingRelease {
-    /// The release commit: the source to release.
-    pub source: CommitSha,
-    pub packages: Vec<(ReleasePackageId, Version)>,
-    /// What the release should have produced and did not: tags, and GitHub releases that are missing or still drafts.
-    pub missing: Vec<String>,
-}
-
 /// The unfinished releases among the last `limit` commits on HEAD's first-parent line that wrote the decision at
 /// `decision_path`, oldest first. Scanning newest to oldest stops at the first finished release, since releases are
 /// sequential and anything older was released before it. With `from`, only that release commit and newer ones count.
@@ -42,7 +32,7 @@ pub fn pending_releases<'a, R: CommandRunner, D: DependencyResolver>(
     decision_path: &Path,
     limit: usize,
     from: Option<&CommitSha>,
-) -> Result<Vec<PendingRelease>, GraphError> {
+) -> Result<Vec<PendingReleaseCommit>, GraphError> {
     let git = workspace.git_access();
     let mut commits = git.first_parent_commits_touching(&[decision_path.to_path_buf()])?;
     if let Some(from) = from {
@@ -135,12 +125,15 @@ pub fn pending_releases<'a, R: CommandRunner, D: DependencyResolver>(
             }
             // Only an unfinished release is released again, so only its decision must be one this build writes.
             let decision: ReleaseDecisionV1 = serde_json::from_str(text).map_err(decode_error)?;
-            pending.push(PendingRelease {
+            pending.push(PendingReleaseCommit {
                 source,
                 packages: decision
                     .entries()
                     .iter()
-                    .map(|entry| (entry.package.clone(), entry.target_version.clone()))
+                    .map(|entry| PendingReleasePackage {
+                        package: entry.package.clone(),
+                        version: entry.target_version.clone(),
+                    })
                     .collect(),
                 missing,
             });
