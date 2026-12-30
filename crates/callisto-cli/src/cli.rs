@@ -158,7 +158,11 @@ pub enum SchemaReportType {
     #[value(name = "pre-state")]
     PreState,
     Matrix,
+    /// The stdout of `callisto --format json release` and `release execute` when they publish: the envelope plus the
+    /// receipt fields, not the `--receipt` file.
     ReleaseReceipt,
+    /// The stdout of `callisto --format json release pending`.
+    ReleasePending,
 }
 
 /// Arguments for the hidden `help` subcommand: prints a subcommand's help

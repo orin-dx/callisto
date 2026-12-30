@@ -2,7 +2,9 @@ use super::*;
 use crate::commands::release::provider::loopback::fixtures;
 use crate::commands::release::tests::{fixture, RealGitRunner};
 use crate::IgnoreWalkLocator;
-use callisto_model::{Ecosystem, ReleaseDecisionEntry, ReleaseInclusionReason, VersionGrammar};
+use callisto_model::{
+    Ecosystem, ReleaseDecisionEntry, ReleaseInclusionReason, ReleasePackageId, Version, VersionGrammar,
+};
 
 const DECISION: &str = ".callisto/release-decision.json";
 
@@ -38,12 +40,12 @@ fn tag(root: &Path, version: &str) {
     );
 }
 
-fn pending(root: &Path, limit: usize, from: Option<&CommitSha>) -> Result<Vec<PendingRelease>, GraphError> {
+fn pending(root: &Path, limit: usize, from: Option<&CommitSha>) -> Result<Vec<PendingReleaseCommit>, GraphError> {
     let workspace = Workspace::load(root.to_path_buf(), &IgnoreWalkLocator::new(root), &RealGitRunner)?;
     pending_releases(&workspace, Path::new(DECISION), limit, from)
 }
 
-fn sources(found: &[PendingRelease]) -> Vec<&CommitSha> {
+fn sources(found: &[PendingReleaseCommit]) -> Vec<&CommitSha> {
     found.iter().map(|release| &release.source).collect()
 }
 
@@ -265,7 +267,7 @@ const WITH_GITHUB: &str =
 
 /// Tags a release made under `source_config`, then commits `later_config`, and lists what is pending with no GitHub
 /// release published.
-fn pending_after_config_change(source_config: &str, later_config: &str) -> (CommitSha, Vec<PendingRelease>) {
+fn pending_after_config_change(source_config: &str, later_config: &str) -> (CommitSha, Vec<PendingReleaseCommit>) {
     let (dir, _) = fixture();
     let root = dir.path();
     std::fs::write(root.join("callisto.toml"), source_config).unwrap();
