@@ -1,0 +1,16 @@
+{
+  "tool_use_id": "toolu_016vdKGtnyD7Avop5wb1uSyY",
+  "agent_id": "aac330d4a3024ea92",
+  "subagent_type": "general-purpose",
+  "task_description": "R4 Go and NuGet model check",
+  "token_usage": {
+    "input_tokens": 14,
+    "cache_creation_tokens": 108401,
+    "cache_read_tokens": 533956,
+    "output_tokens": 12640,
+    "api_call_count": 7
+  },
+  "started_at": "2026-12-30T06:13:52.282287-08:00",
+  "completed_at": "2026-12-30T06:16:44.321763-08:00",
+  "transcript_unavailable_reason": "transcript unreadable"
+}
