@@ -4,7 +4,7 @@
   "scope": "Local `callisto release`, the hidden CI release subcommands, decision verification and source checks, operation order, registry publish and observation, reruns and receipts, tags and GitHub releases and assets, the managed release PR, `[release]` config, and release error codes.",
   "non_goals": [
     "Forges other than GitHub, and publish targets other than crates.io-style Cargo registries, npm and PyPI.",
-    "Checking registry credentials before publishing; cargo, npm, twine and gh report their own auth failures.",
+    "Checking registry credentials before publishing; cargo, npm, uv and gh report their own auth failures.",
     "A workspace lock file; re-observing Git state before every operation guards against concurrent changes.",
     "Persisting execution state between runs; a rerun re-observes providers from scratch.",
     "Apple code signing and notarization of product assets."
@@ -237,7 +237,7 @@
     },
     {
       "id": "REL-PUB-04",
-      "criterion": "PyPI publish builds with `python3 -m build --sdist --wheel --outdir <temporary directory>` in the package directory of a temporary copy of the release commit's tree, written through its `.gitattributes` filters, so build output never enters the checkout, falling back to `python` and failing with E170 when neither is on PATH, and fails with E306 when the build produced no wheel or no sdist for the version. It then runs `twine upload` naming only the built files the index lacks, with `--repository-url` for a configured upload endpoint (a registry's `publish-url`, else its `url`) and never `--skip-existing`. One build serves the preflight and the publish of a run. Every build runs with `SOURCE_DATE_EPOCH` set to the release commit's committer time. `release build-python` runs the same build for each Python publish of a plan into `--artifact-dir`."
+      "criterion": "PyPI publish builds with `python3 -m build --sdist --wheel --outdir <temporary directory>` in the package directory of a temporary copy of the release commit's tree, written through its `.gitattributes` filters, so build output never enters the checkout, falling back to `python` and failing with E170 when neither is on PATH, and fails with E306 when the build produced no wheel or no sdist for the version. It then runs `uv publish --no-config` naming only the built files the index lacks, with `--publish-url` for a configured upload endpoint (a registry's `publish-url`, else its `url`) and never `--check-url`, so uv never skips a file the server already holds. The upload child receives only `UV_PUBLISH_TOKEN`, `UV_PUBLISH_USERNAME`, `UV_PUBLISH_PASSWORD`, `ACTIONS_ID_TOKEN_REQUEST_TOKEN` and `ACTIONS_ID_TOKEN_REQUEST_URL` from the release credentials, each only when set and non-empty. One build serves the preflight and the publish of a run. Every build runs with `SOURCE_DATE_EPOCH` set to the release commit's committer time. `release build-python` runs the same build for each Python publish of a plan into `--artifact-dir`."
     },
     {
       "id": "REL-PUB-19",
@@ -278,11 +278,11 @@
     },
     {
       "id": "REL-PUB-12",
-      "criterion": "A `pypi` `[registries]` entry may set `publish-url`, the endpoint Twine uploads to when the index at `url` is not also the upload route. Both endpoints follow the registry URL rules of REL-PUB-05 and both enter the registry binding, so changing either makes an earlier intent stale. A package-level `publish-to` index names both routes and overrides the entry's `publish-url`. A `publish-url` on a registry that is not `pypi` is rejected when the configuration loads."
+      "criterion": "A `pypi` `[registries]` entry may set `publish-url`, the endpoint `uv publish` uploads to when the index at `url` is not also the upload route. Both endpoints follow the registry URL rules of REL-PUB-05 and both enter the registry binding, so changing either makes an earlier intent stale. A package-level `publish-to` index names both routes and overrides the entry's `publish-url`. A `publish-url` on a registry that is not `pypi` is rejected when the configuration loads."
     },
     {
       "id": "REL-PUB-13",
-      "criterion": "A registry entry may set `publish-timeout`, the longest one publish command (`cargo publish`, `npm publish`, `twine upload`) may run, as a whole number with `s`, `m` or `h` from 1 s to 1 h; the default is 15 minutes. A command that runs longer is stopped and fails with E025. The value does not enter the registry binding, so changing it does not make an earlier intent stale. A value outside that form or range is rejected when the configuration loads.",
+      "criterion": "A registry entry may set `publish-timeout`, the longest one publish command (`cargo publish`, `npm publish`, `uv publish`) may run, as a whole number with `s`, `m` or `h` from 1 s to 1 h; the default is 15 minutes. A command that runs longer is stopped and fails with E025. The value does not enter the registry binding, so changing it does not make an earlier intent stale. A value outside that form or range is rejected when the configuration loads.",
       "is_error_case": true
     },
     {

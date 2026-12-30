@@ -163,7 +163,7 @@ impl CommandOutput {
     }
 
     /// How a failed run reads to a user: its exit, then the redacted end of stderr and of stdout. Both, because some
-    /// tools (pnpm, twine) print their error on stdout while stderr holds only warnings.
+    /// tools (pnpm) print their error on stdout while stderr holds only warnings.
     pub fn failure_summary(&self) -> String {
         let status = match self.exit_code {
             Some(code) => format!("exited with status {code}"),

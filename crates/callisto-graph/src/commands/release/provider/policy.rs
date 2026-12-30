@@ -14,7 +14,7 @@ use crate::GraphError;
 pub(crate) mod timeouts {
     use std::time::Duration;
 
-    /// `cargo publish`, `npm publish`, `python -m build`, `twine upload`.
+    /// `cargo publish`, `npm publish`, `python -m build`, `uv publish`.
     pub(crate) const PUBLISH: Duration = Duration::from_secs(900);
     /// The subprocess deadline around one registry query (`cargo info`, `npm view`, `curl` PyPI simple index).
     pub(crate) const REGISTRY_QUERY: Duration = Duration::from_secs(300);

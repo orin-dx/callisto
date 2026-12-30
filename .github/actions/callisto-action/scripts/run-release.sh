@@ -26,8 +26,7 @@ if [[ -n "${NPM_TOKEN:-}" ]]; then
 fi
 
 if [[ -n "${PYPI_TOKEN:-}" ]]; then
-  export TWINE_USERNAME=__token__
-  export TWINE_PASSWORD="$PYPI_TOKEN"
+  export UV_PUBLISH_TOKEN="$PYPI_TOKEN"
   unset PYPI_TOKEN
 fi
 

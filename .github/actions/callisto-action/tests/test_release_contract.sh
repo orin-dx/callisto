@@ -93,7 +93,7 @@ printf 'legacy=true\n//registry.example/:_authToken=${NPM_TOKEN}\n' > "$auth_hom
 cat > "$auth_bin/callisto" <<'STUB'
 #!/usr/bin/env bash
 [[ "${NPM_TOKEN:-}" == 'secret-npm-value' && -z "${PYPI_TOKEN:-}" ]] || exit 21
-[[ "${TWINE_USERNAME:-}" == '__token__' && "${TWINE_PASSWORD:-}" == 'secret-pypi-value' ]] || exit 25
+[[ "${UV_PUBLISH_TOKEN:-}" == 'secret-pypi-value' ]] || exit 25
 [[ -z "${NPM_CONFIG_USERCONFIG:-}" && -z "${NPM_CONFIG_TOKEN:-}" ]] || exit 26
 [[ "$(stat -c '%a' "$CALLISTO_PUBLISH_NPM_CONFIG" 2>/dev/null || stat -f '%Lp' "$CALLISTO_PUBLISH_NPM_CONFIG")" == 600 ]] || exit 22
 grep -Fxq 'legacy=true' "$CALLISTO_PUBLISH_NPM_CONFIG" || exit 23

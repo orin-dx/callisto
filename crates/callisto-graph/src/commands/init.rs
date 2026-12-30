@@ -978,7 +978,6 @@ const WORKFLOW_TEMPLATE: &str = include_str!("../templates/simple_workflow.tmpl"
 const MATRIX_WORKFLOW_TEMPLATE: &str = include_str!("../templates/matrix_workflow.tmpl");
 
 const BUILD_REQUIREMENT: &str = "build==1.4.4";
-const TWINE_REQUIREMENT: &str = "twine==7.0.0";
 
 /// The simple workflow's package-job steps. They run project code (a build backend, `prepack`), so they hold no secret.
 /// Compiles every crate of the release, one `cargo package` call per Cargo workspace, so the executing job publishes
@@ -1030,6 +1029,8 @@ const PNPM_VERSION: &str = "10.34.9";
 const BUN_SETUP_ACTION: &str = "oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0";
 const BUN_VERSION: &str = "1.4.4";
 const UV_SETUP_ACTION: &str = "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2";
+/// The uv `execute` publishes with.
+const UV_PUBLISH_VERSION: &str = "0.12.19";
 const POETRY_REQUIREMENT: &str = "poetry==2.2.1";
 const PDM_REQUIREMENT: &str = "pdm==2.30.0";
 
@@ -1210,22 +1211,24 @@ const MATRIX_NPM_AUTH: &str = "          if [[ -n \"${NPM_TOKEN:-}\" ]]; then
           fi
 ";
 
-/// Hands a repository secret to twine as a PyPI API token; an empty secret leaves trusted publishing to twine.
+/// Hands a repository secret to `uv publish` as a PyPI API token; an empty secret leaves trusted publishing to uv.
 const MATRIX_PYPI_AUTH: &str = "          if [[ -n \"${PYPI_TOKEN:-}\" ]]; then
-            export TWINE_USERNAME=__token__ TWINE_PASSWORD=\"$PYPI_TOKEN\"
+            export UV_PUBLISH_TOKEN=\"$PYPI_TOKEN\"
             unset PYPI_TOKEN
           fi
 ";
 
-/// Installs the upload tool into a venv put on the PATH of the later steps; the executing job is the only one with credentials.
-const SIMPLE_TWINE_STEP: &str = "      - name: Install twine
-        if: needs.package.outputs.has_python == 'true'
-        run: |
-          set -euo pipefail
-          python3 -m venv \"$RUNNER_TEMP/publish-venv\"
-          \"$RUNNER_TEMP/publish-venv/bin/python\" -m pip install --quiet __TWINE__
-          echo \"$RUNNER_TEMP/publish-venv/bin\" >> \"$GITHUB_PATH\"
-";
+/// Puts the pinned uv on the PATH for `uv publish`, with no cache: the executing job is the only one with credentials.
+fn uv_publish_step(condition: &str) -> String {
+    workflow_step(
+        "Set up uv",
+        Some(condition),
+        &[
+            format!("uses: {UV_SETUP_ACTION}"),
+            format!("with: {{version: \"{UV_PUBLISH_VERSION}\", enable-cache: false}}"),
+        ],
+    )
+}
 
 /// Resolves `callisto@<version>`'s commit SHA on `orin-dx/callisto`'s remote.
 ///
@@ -1370,7 +1373,11 @@ pub fn render_workflow(
     .into_iter()
     .filter_map(|(wanted, step)| wanted.then_some(step))
     .collect();
-    let twine_step = if has(Ecosystem::Pypi) { SIMPLE_TWINE_STEP } else { "" };
+    let uv_publish = match shape {
+        WorkflowShape::Simple if has(Ecosystem::Pypi) => uv_publish_step("needs.package.outputs.has_python == 'true'"),
+        WorkflowShape::Simple => String::new(),
+        WorkflowShape::BuildMatrix => uv_publish_step("needs.plan.outputs.has_python == 'true'"),
+    };
     let publish_auth: String = [
         (has(Ecosystem::Npm), MATRIX_NPM_AUTH),
         (has(Ecosystem::Pypi), MATRIX_PYPI_AUTH),
@@ -1398,12 +1405,8 @@ pub fn render_workflow(
                 "      __PACKAGE_STEPS__\n",
                 WorkflowScalar::trusted(package_steps.replace("__BUILD__", BUILD_REQUIREMENT)),
             ),
-            (
-                "      __TWINE_STEP__\n",
-                WorkflowScalar::trusted(twine_step.replace("__TWINE__", TWINE_REQUIREMENT)),
-            ),
+            ("      __UV_PUBLISH_STEP__\n", WorkflowScalar::trusted(uv_publish)),
             ("__BUILD__", WorkflowScalar::trusted(BUILD_REQUIREMENT)),
-            ("__TWINE__", WorkflowScalar::trusted(TWINE_REQUIREMENT)),
             ("__EXECUTE_PERMISSIONS__", WorkflowScalar::trusted(execute_permissions)),
             (
                 "        __RELEASE_ENV__",

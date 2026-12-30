@@ -351,13 +351,10 @@ jobs:
     permissions: {contents: write, id-token: write, attestations: read}
     steps:
       - uses: orin-dx/callisto/.github/actions/setup-callisto@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # v0.8.0
-      - name: Install twine
+      - name: Set up uv
         if: needs.plan.outputs.has_python == 'true'
-        run: |
-          set -euo pipefail
-          python3 -m venv "$RUNNER_TEMP/publish-venv"
-          "$RUNNER_TEMP/publish-venv/bin/python" -m pip install --quiet twine==7.0.0
-          echo "$RUNNER_TEMP/publish-venv/bin" >> "$GITHUB_PATH"
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: {version: "0.12.19", enable-cache: false}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: "${{ needs.plan.outputs.source }}", fetch-depth: 0} # zizmor: ignore[artipacked] tag push needs persisted credentials
       # Downloads land under $RUNNER_TEMP: `release execute` requires a clean worktree.

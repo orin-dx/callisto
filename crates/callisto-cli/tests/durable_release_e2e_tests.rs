@@ -1139,7 +1139,7 @@ mod static_python_release {
             ("curl", PYPI_CURL),
             ("python3", PYTHON_BUILD),
             ("python", PYTHON_BUILD),
-            ("twine", TWINE_UPLOAD),
+            ("uv", UV_PUBLISH),
         ] {
             let path = rig.bin.join(program);
             write_fixture(&path, body);
@@ -1219,19 +1219,19 @@ printf ']}'
 "#;
 
     /// Uploads each named file in order, and dies with a 503 before the second one when told to.
-    const PYPI_STATE_TWINE: &str = r#"#!/bin/sh
+    const PYPI_STATE_UV: &str = r#"#!/bin/sh
 set -eu
-[ "$1" = upload ] || exit 64
-shift
-printf 'twine %s\n' "$#" >> "$CALLISTO_TEST_PYPI_CALLS"
+[ "$1" = publish ] && [ "$2" = --no-config ] || exit 64
+shift 2
+printf 'uv %s\n' "$#" >> "$CALLISTO_TEST_PYPI_CALLS"
 sent=0
 for f in "$@"; do
   name=$(basename "$f")
   [ -f "$f" ] || exit 65
-  [ ! -e "$CALLISTO_TEST_PYPI_STATE/$name" ] || { echo 'HTTPError: 400 File already exists' >&2; exit 1; }
+  [ ! -e "$CALLISTO_TEST_PYPI_STATE/$name" ] || { echo 'cause: Server returned status code 409 Conflict' >&2; exit 2; }
   if [ "$sent" = 1 ] && [ -e "$CALLISTO_TEST_PYPI_FAIL" ]; then
-    echo 'HTTPError: 503 Service Unavailable' >&2
-    exit 1
+    echo 'cause: Server returned status code 503 Service Unavailable' >&2
+    exit 2
   fi
   shasum -a 256 "$f" | cut -d' ' -f1 > "$CALLISTO_TEST_PYPI_STATE/$name"
   printf 'Uploading %s\n' "$name"
@@ -1301,7 +1301,7 @@ done
         let calls = fs::read_to_string(external.path().join("pypi-calls.log")).unwrap();
         let count = |prefix: &str| calls.lines().filter(|line| line.starts_with(prefix)).count();
         assert_eq!(count("python "), 1, "only the build job built: {calls}");
-        assert_eq!(count("twine "), 1);
+        assert_eq!(count("uv "), 1);
 
         fs::remove_file(&receipt).unwrap();
         let second = execute_rig(dir.path(), &intent_path, &receipt, &rig, TAG, &args, None);
@@ -1314,7 +1314,7 @@ done
             "a rerun builds nothing"
         );
         assert_eq!(
-            calls.lines().filter(|l| l.starts_with("twine ")).count(),
+            calls.lines().filter(|l| l.starts_with("uv ")).count(),
             1,
             "a rerun uploads nothing"
         );
@@ -1352,7 +1352,7 @@ done
         assert!(!receipt.exists());
         let calls = fs::read_to_string(external.path().join("pypi-calls.log")).unwrap();
         assert_eq!(
-            calls.lines().filter(|line| line.starts_with("twine ")).count(),
+            calls.lines().filter(|line| line.starts_with("uv ")).count(),
             0,
             "{calls}"
         );
@@ -1393,7 +1393,7 @@ done
 
         assert!(!receipt.exists());
         let calls = fs::read_to_string(external.path().join("pypi-calls.log")).unwrap_or_default();
-        assert_eq!(calls.lines().filter(|line| line.starts_with("twine ")).count(), 0);
+        assert_eq!(calls.lines().filter(|line| line.starts_with("uv ")).count(), 0);
     }
 
     #[test]
@@ -1411,7 +1411,7 @@ done
         let mut rig = python_publishers(external.path(), &revision);
         rig.set("CALLISTO_TEST_PYPI_STATE", state.to_str().unwrap());
         rig.set("CALLISTO_TEST_PYPI_FAIL", fail.to_str().unwrap());
-        for (program, body) in [("curl", PYPI_STATE_CURL), ("twine", PYPI_STATE_TWINE)] {
+        for (program, body) in [("curl", PYPI_STATE_CURL), ("uv", PYPI_STATE_UV)] {
             let path = rig.bin.join(program);
             write_fixture(&path, body);
             fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
@@ -1435,8 +1435,8 @@ done
         assert!(second.status.success(), "the rerun failed: {}", stderr_of(&second));
         assert_python_receipt(&receipt, &intent, "published", &revision);
         let calls = fs::read_to_string(external.path().join("pypi-calls.log")).unwrap();
-        let twine: Vec<_> = calls.lines().filter(|line| line.starts_with("twine ")).collect();
-        assert_eq!(twine, ["twine 2", "twine 1"], "{calls}");
+        let uploads: Vec<_> = calls.lines().filter(|line| line.starts_with("uv ")).collect();
+        assert_eq!(uploads, ["uv 2", "uv 1"], "{calls}");
         assert_eq!(
             calls.lines().filter(|line| line.starts_with("python ")).count(),
             1,
@@ -1469,16 +1469,17 @@ printf 'fixture wheel\n' > "$6/stable_python-0.2.0-py3-none-any.whl"
 printf 'fixture sdist\n' > "$6/stable_python-0.2.0.tar.gz"
 "#;
 
-    const TWINE_UPLOAD: &str = r#"#!/bin/sh
+    const UV_PUBLISH: &str = r#"#!/bin/sh
 set -eu
-[ "$#" = 3 ] && [ "$1" = upload ] || exit 64
-case "$2" in */stable_python-0.2.0-py3-none-any.whl) ;; *) exit 64 ;; esac
-case "$3" in */stable_python-0.2.0.tar.gz) ;; *) exit 64 ;; esac
-[ -f "$2" ] && [ -f "$3" ] || exit 65
+[ "$#" = 4 ] && [ "$1" = publish ] && [ "$2" = --no-config ] || exit 64
+shift 2
+case "$1" in */stable_python-0.2.0-py3-none-any.whl) ;; *) exit 64 ;; esac
+case "$2" in */stable_python-0.2.0.tar.gz) ;; *) exit 64 ;; esac
+[ -f "$1" ] && [ -f "$2" ] || exit 65
 [ ! -e "$CALLISTO_TEST_PYPI_MARKER" ] || exit 66
-printf 'twine upload\n' >> "$CALLISTO_TEST_PYPI_CALLS"
-wheel_sha=$(shasum -a 256 "$2" | cut -d' ' -f1)
-sdist_sha=$(shasum -a 256 "$3" | cut -d' ' -f1)
+printf 'uv publish\n' >> "$CALLISTO_TEST_PYPI_CALLS"
+wheel_sha=$(shasum -a 256 "$1" | cut -d' ' -f1)
+sdist_sha=$(shasum -a 256 "$2" | cut -d' ' -f1)
 printf '{"meta":{"api-version":"1.0"},"name":"stable-python","files":[{"filename":"stable_python-0.2.0-py3-none-any.whl","url":"https://files.example.invalid/w","hashes":{"sha256":"%s"},"yanked":false},{"filename":"stable_python-0.2.0.tar.gz","url":"https://files.example.invalid/s","hashes":{"sha256":"%s"},"yanked":false}]}\n' "$wheel_sha" "$sdist_sha" > "$CALLISTO_TEST_PYPI_MARKER"
 printf 'Uploading stable_python-0.2.0-py3-none-any.whl\nUploading stable_python-0.2.0.tar.gz\n'
 "#;

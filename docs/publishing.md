@@ -2,7 +2,7 @@
 
 Registry credentials, package manager behavior, provenance, and private registries. For release workflows and recovery, see [`releasing.md`](releasing.md). For `[registries.<name>]` config syntax, see [`config.md`](config.md#registries).
 
-Callisto delegates authentication to native tools (`cargo`, `npm`, and `twine`) and passes registry secrets only to the `execute` job.
+Callisto delegates authentication to native tools (`cargo`, `npm`, and `uv publish`) and passes registry secrets only to the `execute` job.
 
 ---
 
@@ -15,9 +15,9 @@ Add only the secrets for the ecosystems your workspace publishes under **Setting
 | `CARGO_REGISTRY_TOKEN` | `cargo publish` (crates.io) | Passed directly to `cargo` in `execute`. |
 | `CARGO_REGISTRIES_<NAME>_TOKEN` | `cargo publish --registry <name>` | Required for custom `[registries.<name>]` Cargo registries (name upper-cased, `-` replaced with `_`). Add it manually to the `execute` job's `env:` block. |
 | `NPM_TOKEN` | `npm publish <tarball>` | Configured via an `.npmrc` entry inside `execute`. Leave unset for OIDC trusted publishing. |
-| `PYPI_TOKEN` | `twine upload` | Mapped to `TWINE_USERNAME=__token__` and `TWINE_PASSWORD` inside `execute`. Leave unset for OIDC trusted publishing. |
+| `PYPI_TOKEN` | `uv publish` | Mapped to `UV_PUBLISH_TOKEN` inside `execute`. Leave unset for OIDC trusted publishing. |
 
-An unset or empty secret configures no token, letting native `npm` or `twine` fall back to [tokenless trusted publishing](#tokenless-trusted-publishing). Custom npm registries need their own `.npmrc` auth configuration.
+An unset or empty secret configures no token, letting native `npm` or `uv publish` fall back to [tokenless trusted publishing](#tokenless-trusted-publishing). Custom npm registries need their own `.npmrc` auth configuration.
 
 For npm packages, `prepack` and `prepare` run in the credential-free pack job. `prepublishOnly`, `publish`, and `postpublish` do not run because Callisto publishes with `npm publish <tarball> --ignore-scripts`; move publish-time build steps into `prepack`.
 
@@ -53,7 +53,7 @@ A registry entry with no `url` in `callisto.toml` publishes wherever native chec
 
 - **Cargo:** A crate targeting `crates-io` runs `cargo publish`. If `Cargo.toml` sets `publish = ["my-registry"]` or `[[package]]` sets `publish-to = ["my-registry"]` against a `[registries.my-registry]` entry (`kind = "cargo"`), Callisto runs `cargo publish --registry my-registry`, `.cargo/config.toml` supplies the registry URL, and the `execute` job needs `CARGO_REGISTRIES_MY_REGISTRY_TOKEN`. Setting `url` on a Cargo registry in `callisto.toml` is rejected (`E336`).
 - **npm (npm, pnpm, yarn, bun):** Setting `url` on an `npm` registry entry in `callisto.toml` configures the registry Callisto publishes to and confirms against (and approves matching `publishConfig.registry` entries). Scoped routing in `.npmrc` (`@scope:registry`) is still respected by `npm`.
-- **PyPI:** Setting `url` configures the simple index Callisto reads and (unless `publish-url` is also set) the endpoint Twine uploads to.
+- **PyPI:** Setting `url` configures the simple index Callisto reads and (unless `publish-url` is also set) the endpoint `uv publish` uploads to.
 
 ---
 
@@ -73,7 +73,7 @@ Give the `execute` job `permissions: id-token: write` and set `NPM_CONFIG_PROVEN
 
 ### Tokenless trusted publishing
 
-npm and PyPI support publishing without stored tokens via GitHub Actions OIDC. Callisto preserves the `execute` job's OIDC environment variables and skips token configuration whenever `NPM_TOKEN` or `PYPI_TOKEN` is unset or empty, letting `npm` and `twine` authenticate via OIDC.
+npm and PyPI support publishing without stored tokens via GitHub Actions OIDC. Callisto preserves the `execute` job's OIDC environment variables and skips token configuration whenever `NPM_TOKEN` or `PYPI_TOKEN` is unset or empty, letting `npm` and `uv publish` authenticate via OIDC.
 
 Hosted OIDC publishing is not yet verified against live registries; rehearse on a throwaway package before relying on it.
 
@@ -90,7 +90,7 @@ Hosted OIDC publishing is not yet verified against live registries; rehearse on 
      - run: npm install --global npm@^11.5.1
      ```
 
-   - PyPI trusted publishing requires a compatible `twine`. Generated workflows install `twine==7.0.0` in `execute`; manual workflows must provide their own.
+   - PyPI uploads run `uv publish`. Generated workflows install uv 0.12.19 in `execute` with a SHA-pinned `astral-sh/setup-uv`; manual workflows must provide their own.
 3. **Private scoped npm limit:** Without `NPM_TOKEN`, confirmation runs unauthenticated and may receive `404` on a restricted scoped package after publishing.
 4. **Private dependency reads stay separate:** OIDC covers publishing only. Jobs that install private dependencies still need read credentials in the install job, never in `execute`.
 
@@ -111,25 +111,26 @@ Cargo reads `CARGO_REGISTRY_TOKEN` directly; no `.cargo/credentials` file is nee
 
 ## Python (PyPI)
 
-Generated workflows map `PYPI_TOKEN` to `TWINE_USERNAME=__token__` and `TWINE_PASSWORD` automatically. If you run `twine` directly in a manual workflow, set both explicitly (`twine` does not recognize `TWINE_API_TOKEN`):
+Callisto uploads with `uv publish`, so a release machine needs `uv` on `PATH`. It hands the upload only `UV_PUBLISH_TOKEN`, or `UV_PUBLISH_USERNAME` and `UV_PUBLISH_PASSWORD`, plus the job's OIDC variables for trusted publishing. It reads no `TWINE_*` variables. Generated workflows and callisto-action map `PYPI_TOKEN` to `UV_PUBLISH_TOKEN` automatically. In a manual workflow or a local release, set it yourself:
 
 ```yaml
 env:
-  TWINE_USERNAME: __token__
-  TWINE_PASSWORD: ${{ secrets.PYPI_TOKEN }}
+  UV_PUBLISH_TOKEN: ${{ secrets.PYPI_TOKEN }}
 ```
+
+The upload names each missing file and runs with `--no-config`, so a project's `[tool.uv]` settings cannot redirect it. It never skips a file the server already holds: a server that refuses the duplicate fails the release, and a rerun adopts a file only once the index shows the bytes Callisto built.
 
 ### Current Python support limits
 
-Callisto supports static PEP 621 or Poetry versions with `python -m build` and `twine`:
+Callisto supports static PEP 621 or Poetry versions with `python -m build` and `uv publish`:
 
 - Co-located Cargo/Maturin projects fail discovery (`E007`), including Cargo-owned dynamic Python versions.
 - Builds run in a temporary copy of the committed tree (with `.gitattributes` filters such as Git LFS applied), so `build/`, `*.egg-info`, and `dist/` never dirty the checkout. Builds cannot read untracked files, ignored files, or Git history (such as `setuptools-scm`).
 - Builds set `SOURCE_DATE_EPOCH` to the release commit time, producing reproducible wheels for hatchling, poetry-core, uv_build, pdm-backend, and setuptools (sdists from setuptools and pdm-backend still vary).
 - Generated workflows build Python distributions in a credential-free job (`build-python` or `package`) and seal their SHA-256 digests in the artifact manifest. If a manifest is present without sealing a planned Python publish, execution stops (`E306`) before building. If PyPI already holds a file under a sealed filename with different bytes, execution stops (`E307`). Local `callisto release` builds in a temporary directory with credentials withheld and matches previously uploaded files by name and (when served) digest.
 - PyPI accepts new files for a release only for 14 days after the first upload; after that, cut a new version ([PyPI policy](https://blog.pypi.org/posts/2026-07-22-releases-now-reject-new-files-after-14-days/)).
-- A package tagged by an older Callisto version with only some files uploaded is treated as released on rerun; upload missing files manually with `twine`.
-- A configured `url` is the simple index Callisto reads and, unless `publish-url` is set, the upload endpoint for Twine. Private indexes requiring read authentication or HTML-only simple responses are not yet supported.
+- A package tagged by an older Callisto version with only some files uploaded is treated as released on rerun; upload missing files manually with `uv publish`.
+- A configured `url` is the simple index Callisto reads and, unless `publish-url` is set, the upload endpoint for `uv publish`. Private indexes requiring read authentication or HTML-only simple responses are not yet supported.
 - Dependencies in `[dependency-groups]`, Poetry groups, and legacy dev-dependency tables are not followed or rewritten on release.
 - Snapshot versions (`0.0.0.dev0+<tag>.<sha>`) are refused by `callisto release` (`E169`).
 
