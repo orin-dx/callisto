@@ -1,0 +1,115 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MB4BWHSSPZ4YX3E9BSX5YYJZ",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-30T20:57:38.994786Z",
+  "branch": "worktree-agent-ade377232870f94c9",
+  "checkpoints_count": 8,
+  "save_step_count": 1,
+  "files_touched": [
+    "crates/callisto-graph/src/apply.rs",
+    "crates/callisto-graph/src/commands/init.rs"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "0c29ac4e76a9",
+  "previous_checkpoint_id": "01MB47JE5NKVB228DM50R4S143",
+  "checkpoint_transcript_start": 12860,
+  "transcript_lines_at_start": 12860,
+  "compact_transcript_start": 845,
+  "token_usage": {
+    "input_tokens": 88,
+    "cache_creation_tokens": 93828,
+    "cache_read_tokens": 10140740,
+    "output_tokens": 31414,
+    "api_call_count": 44,
+    "subagent_tokens": {
+      "input_tokens": 36,
+      "cache_creation_tokens": 163578,
+      "cache_read_tokens": 529505,
+      "output_tokens": 15477,
+      "api_call_count": 17
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 1368,
+    "cache_creation_tokens": 3135078,
+    "cache_read_tokens": 153903021,
+    "output_tokens": 428072,
+    "api_call_count": 684,
+    "subagent_tokens": {
+      "input_tokens": 1896,
+      "cache_creation_tokens": 2999072,
+      "cache_read_tokens": 98176596,
+      "output_tokens": 502757,
+      "api_call_count": 943
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 491,
+    "layers": {
+      "betterleaks": 7,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 34,
+      "credentialed_uri": 0,
+      "entropy": 450,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 74
+  },
+  "summary": {
+    "intent": "Land the Callisto CI cache fix and three adapter refactor slices as PRs, then decide open design questions (credential handling in shell vs Rust, flaky tests, Go constraints, support for non-GitHub CI providers) and prepare ADR 14 without committing code for unrequested platforms.",
+    "outcome": "Opened PRs #755-#758 (signed, passing pre-push/doc-check/test individually and merged together with #753/#754) and linked them to trails 658 and 617. The user accepted the recommendations on the flaky-test look and the Go positions. Credential decisions were verified against registry docs and tool source (via Playwright for the JS-rendered pages), and the ADR 14 withholding rule was refined to `*_ID_TOKEN` and `CIRCLE_OIDC_TOKEN*`. The R5 OIDC scratch run is still queued.",
+    "learnings": {
+      "repo": [
+        "Credential handling is env-var based (ADR 4), so static tokens already work on any CI provider. Only OIDC identity-token sourcing is GitHub-specific.",
+        "Credential withholding in `apply_to_command` (#754 branch) strips only names on explicit lists plus patterns like `npm_config_*`. On GitLab, `PYPI_ID_TOKEN`/`NPM_ID_TOKEN` reach build backends and lockfile refreshes today. Log redaction still masks them because the names end in `_TOKEN`.",
+        "GitLab identity-token variable names follow the audience (`<AUD>_ID_TOKEN`, from ambient-id 0.0.11), so withholding must be a name pattern, not a list. This covers `CRATES_IO_ID_TOKEN` too.",
+        "crates.io trusted publishing always swaps the identity token for a short-lived publish token in a workflow step before cargo runs, so Callisto only ever sees `CARGO_REGISTRY_TOKEN`.",
+        "CircleCI's default `CIRCLE_OIDC_TOKEN*` has the org ID as audience and is unusable for npm/PyPI; a registry token needs `circleci run oidc get --claims`.",
+        "On Buildkite and CircleCI, uv runs a command for its own token, so what to withhold there is the agent's access to that command rather than a variable.",
+        "`init --workflow` generates GitHub workflows only.",
+        "The macOS cache only fills after a push to main, so #758's benefit is unproven until it merges.",
+        "Go requires `<subdir>/vX.Y.Z` tags and needs dependencies tagged before dependents. The recommendation is that the Go adapter owns its tag format (a narrow change to ADR 11) and keeps one release commit by computing the `go.sum` hash locally, which is unproven and needs a spike.",
+        "The repo's `AGENTS.md` declares `Packs: rust-house`, which must be loaded via `/wisp-packs:load rust-house` before code changes."
+      ],
+      "code": [],
+      "workflow": [
+        "zsh arrays are 1-indexed, so a 0-based loop compared against an empty name.",
+        "zsh reads `$c:r` in a git refspec as a path modifier, so variables in refspecs must be quoted.",
+        "`just test` was flaky three times on different git-heavy tests flagged as leaky by nextest and passed on rerun. The hypothesis, not yet confirmed, is that `git gc --auto` leaves a background child process behind.",
+        "Plain page fetches fail on JS-rendered docs such as crates.io; Playwright rendered them, and its snapshot files must be cleaned out of the worktree afterward.",
+        "The Stop hook requires a 'Not verified:' line when uncommitted changes exist.",
+        "The wisp plugins replaced courier, scribe, ranger and others. `wisp:explore` and `wisp:ship` reference muse and courier, which are no longer loaded and may fail."
+      ]
+    },
+    "friction": [
+      "The R5 OIDC scratch run stayed queued for over 40 minutes behind CI for the four new PRs.",
+      "`just test` flaked three times, costing reruns; on CI each flake reruns the 22-minute macOS job.",
+      "The first pairwise merge check was wrong because of zsh array indexing, and the first branch push failed from zsh refspec modifier mangling.",
+      "The first fetch of crates.io's trusted-publishing page came back empty because the page needs JavaScript, and CircleCI's old docs URL returned 404.",
+      "An uncommitted `.claude/settings.json` change appeared that the assistant did not make, probably from the plugin install or reload.",
+      "The earlier credential table had errors (Buildkite and CircleCI handling in uv and npm) that had to be corrected after verification."
+    ],
+    "open_items": [
+      "Merge #753 and #754 once the macOS job is green, then #755-#758. #758 is best first so main pushes fill the macOS cache.",
+      "Wait for the R5 run, report what `uv publish` and `npm publish` did with the OIDC token, then delete `scratch/r5-oidc-probe`. Cancel and re-push it if it stays queued.",
+      "Draft ADR 14 as Proposed: adapter methods for wait time, packing and auth choice; a role argument on child processes; the Go and NuGet constraints; withholding of `*_ID_TOKEN` and `CIRCLE_OIDC_TOKEN*`; and a revisit trigger when a second CI provider is requested.",
+      "Build slice 4 (wait-time and auth-choice methods) and slice 5 (role argument on `CommandRunner`) after #754 merges.",
+      "Do a time-boxed reproduction of the leaky-test flake and, if `git gc --auto` is confirmed, set `gc.auto=0` in the tests' isolated git config.",
+      "Run a Go spike with the real `go` tool to check that `go mod tidy` accepts a locally computed hash and that the Go proxy serves matching content.",
+      "Do R6 (public-surface list per slice), R8 (shared adapter conformance test plan) and correct the architecture evaluation page for the three dropped decisions.",
+      "Update the memory note that routes work through courier and ranger, and load the `rust-house` pack before the next code change.",
+      "Unverified: PyPI's GitLab setup, whether Buildkite is accepted by any registry, which npm version added CircleCI OIDC, and any end-to-end GitLab or CircleCI pipeline.",
+      "Inspect the uncommitted `.claude/settings.json` change and decide whether to keep it, and check whether wisp's explore and ship modes work without muse and courier."
+    ]
+  }
+}
