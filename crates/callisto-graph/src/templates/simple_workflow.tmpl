@@ -88,7 +88,7 @@ jobs:
     steps:
       # The action's own setup would install the checkout's project-selected toolchains beside the credentials.
       - uses: orin-dx/callisto/.github/actions/setup-callisto@__COMMIT__ # v__VERSION__
-      __TWINE_STEP__
+      __UV_PUBLISH_STEP__
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: "${{ needs.package.outputs.source }}", fetch-depth: 0} # zizmor: ignore[artipacked] tag push needs persisted credentials
       # Downloads land under $RUNNER_TEMP: `release execute` requires a clean worktree.

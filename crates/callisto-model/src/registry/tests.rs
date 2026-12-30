@@ -158,7 +158,7 @@ fn conservatively_redacts_a_bare_at_sign_after_a_path_segment_too() {
 fn known_credential_env_values_matches_fixed_and_dynamic_names() {
     let snapshot = vec![
         ("NPM_TOKEN".to_string(), "npm-secret".to_string()),
-        ("TWINE_PASSWORD".to_string(), "twine-secret".to_string()),
+        ("UV_PUBLISH_PASSWORD".to_string(), "uv-secret".to_string()),
         ("CARGO_REGISTRY_TOKEN".to_string(), "cargo-secret".to_string()),
         (
             "CARGO_REGISTRIES_MY_REGISTRY_TOKEN".to_string(),
@@ -170,7 +170,7 @@ fn known_credential_env_values_matches_fixed_and_dynamic_names() {
     let values = known_credential_env_values(snapshot.into_iter());
     assert_eq!(values.len(), 4);
     assert!(values.contains(&"npm-secret".to_string()));
-    assert!(values.contains(&"twine-secret".to_string()));
+    assert!(values.contains(&"uv-secret".to_string()));
     assert!(values.contains(&"cargo-secret".to_string()));
     assert!(values.contains(&"dynamic-secret".to_string()));
 }
@@ -203,7 +203,7 @@ fn known_credential_env_values_matches_every_secret_the_publish_flow_reads() {
 #[test]
 fn known_credential_env_values_ignores_non_secret_credential_variables() {
     let snapshot = vec![
-        ("TWINE_USERNAME".to_string(), "__token__".to_string()),
+        ("UV_PUBLISH_USERNAME".to_string(), "publisher".to_string()),
         ("NPM_CONFIG_USERCONFIG".to_string(), "/tmp/npmrc".to_string()),
         ("CALLISTO_PUBLISH_NPM_CONFIG".to_string(), "/tmp/npmrc".to_string()),
     ];
@@ -288,6 +288,7 @@ fn cargo_registry_token_env_maps_default_and_named_registries() {
 #[test]
 fn every_credential_in_policy_is_redacted_or_known_not_to_be_secret() {
     const NOT_SECRET: &[&str] = &[
+        "UV_PUBLISH_USERNAME",
         "TWINE_USERNAME",
         "CALLISTO_PUBLISH_NPM_CONFIG",
         "NPM_CONFIG_USERCONFIG",
@@ -312,21 +313,21 @@ fn every_release_credential_reaches_only_the_tools_that_use_it() {
         ("NPM_CONFIG_USERCONFIG", &["npm", "pnpm", "yarn", "bun"]),
         ("NPM_TOKEN", &["npm", "pnpm", "yarn", "bun"]),
         ("NODE_AUTH_TOKEN", &["npm", "pnpm", "yarn", "bun"]),
-        (
-            "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
-            &["npm", "pnpm", "yarn", "bun", "twine"],
-        ),
-        ("ACTIONS_ID_TOKEN_REQUEST_URL", &["npm", "pnpm", "yarn", "bun", "twine"]),
+        ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", &["npm", "pnpm", "yarn", "bun"]),
+        ("ACTIONS_ID_TOKEN_REQUEST_URL", &["npm", "pnpm", "yarn", "bun"]),
         ("CARGO_REGISTRY_TOKEN", &["cargo"]),
         ("GH_TOKEN", &["gh"]),
         ("GITHUB_TOKEN", &["gh"]),
         ("PYPI_TOKEN", &[]),
         ("CALLISTO_PUBLISH_NPM_CONFIG", &[]),
+        ("UV_PUBLISH_TOKEN", &[]),
+        ("UV_PUBLISH_USERNAME", &[]),
+        ("UV_PUBLISH_PASSWORD", &[]),
         ("TWINE_USERNAME", &[]),
         ("TWINE_PASSWORD", &[]),
     ];
     let tools = [
-        "npm", "pnpm", "yarn", "bun", "cargo", "gh", "git", "curl", "uv", "twine", "python3", "env", "sh",
+        "npm", "pnpm", "yarn", "bun", "cargo", "gh", "git", "curl", "uv", "python3", "env", "sh",
     ];
     assert_eq!(
         owners.len(),

@@ -676,7 +676,7 @@ fn render_workflow_is_a_cargo_only_package_then_execute_workflow() {
         "PYPI_TOKEN",
         "pack-npm",
         "build-python",
-        "twine",
+        "setup-uv",
         "recovery",
         "coordinator",
         "release_source_sha",
@@ -1037,8 +1037,8 @@ fn matrix_workflow_builds_python_without_credentials_and_seals_the_files_in_exec
         .find(r#"callisto release execute "${args[@]}""#)
         .expect("release execute");
     assert!(download < manifest && manifest < run, "{execute}");
-    let twine = execute.find("pip install --quiet twine==").expect("twine install");
-    assert!(twine < run && !execute[..twine].contains("secrets."), "{execute}");
+    let uv = execute.find("astral-sh/setup-uv@").expect("uv setup");
+    assert!(uv < run && !execute[..uv].contains("secrets."), "{execute}");
 }
 
 // The package job builds and seals the Python files with no credentials; only the execute job installs the upload tool.
@@ -1046,13 +1046,19 @@ fn matrix_workflow_builds_python_without_credentials_and_seals_the_files_in_exec
 fn simple_workflow_builds_python_in_the_package_job_and_uploads_from_execute() {
     let mut facts = cargo_only_facts();
     let without = render_workflow_0_8_0(&facts, "main");
-    assert!(!without.contains("twine") && !without.contains("build=="), "{without}");
+    assert!(
+        !without.contains("setup-uv") && !without.contains("build=="),
+        "{without}"
+    );
 
     facts.ecosystems = BTreeSet::from([Ecosystem::Cargo, Ecosystem::Pypi]);
     let with = render_workflow_0_8_0(&facts, "main");
     let package = job(&with, "package");
     assert!(package.contains("pip install --quiet build=="), "{package}");
-    assert!(!package.contains("twine") && !package.contains("secrets."), "{package}");
+    assert!(
+        !package.contains("setup-uv") && !package.contains("secrets."),
+        "{package}"
+    );
     let build = package.find("callisto release build-python").expect("build-python");
     let seal = package.find("--seal-python").expect("seal");
     let upload = package.find("name: release-handoff").expect("handoff upload");
@@ -1062,7 +1068,7 @@ fn simple_workflow_builds_python_in_the_package_job_and_uploads_from_execute() {
         execute.contains("permissions: {contents: write, id-token: write}"),
         "{execute}"
     );
-    let install = execute.find("pip install --quiet twine==").expect("twine install");
+    let install = execute.find("astral-sh/setup-uv@").expect("uv setup");
     let checkout = execute.find("actions/checkout@").expect("execute checkout");
     let action = execute.find("callisto-action@").expect("release action");
     assert!(!execute.contains("build=="), "{execute}");
@@ -1805,7 +1811,7 @@ fn run_matrix_execute(run: &str, tokens: &[(&str, &str)]) -> String {
     let stub = bin.join("callisto");
     std::fs::write(
         &stub,
-        "#!/bin/sh\necho \"twine_user=${TWINE_USERNAME:-}\"\necho \"twine_pass=${TWINE_PASSWORD:-}\"\n\
+        "#!/bin/sh\necho \"uv_token=${UV_PUBLISH_TOKEN:-}\"\necho \"pypi_token=${PYPI_TOKEN:-}\"\n\
          echo \"npm_config=${CALLISTO_PUBLISH_NPM_CONFIG:-}\"\n\
          if [ -n \"${CALLISTO_PUBLISH_NPM_CONFIG:-}\" ]; then cat \"$CALLISTO_PUBLISH_NPM_CONFIG\"; fi\n",
     )
@@ -1842,8 +1848,7 @@ fn matrix_execute_maps_the_npm_and_pypi_tokens_for_the_native_tools() {
         assert!(env.iter().any(|key| key == name), "{name} missing from {env:?}");
     }
     let out = run_matrix_execute(&run, &[("NPM_TOKEN", "npm-secret"), ("PYPI_TOKEN", "pypi-secret")]);
-    assert!(out.contains("twine_user=__token__"), "{out}");
-    assert!(out.contains("twine_pass=pypi-secret"), "{out}");
+    assert!(out.contains("uv_token=pypi-secret\npypi_token=\n"), "{out}");
     assert!(out.contains("//registry.npmjs.org/:_authToken=${NPM_TOKEN}"), "{out}");
     assert!(
         !out.contains("npm-secret"),
@@ -1855,7 +1860,7 @@ fn matrix_execute_maps_the_npm_and_pypi_tokens_for_the_native_tools() {
 fn matrix_execute_without_tokens_leaves_trusted_publishing_to_the_native_tools() {
     let (run, _) = matrix_execute_step(&npm_and_pypi_facts());
     let out = run_matrix_execute(&run, &[("NPM_TOKEN", ""), ("PYPI_TOKEN", "")]);
-    assert!(out.contains("twine_user=\n") && out.contains("twine_pass=\n"), "{out}");
+    assert!(out.contains("uv_token=\n"), "{out}");
     assert!(out.contains("npm_config=\n"), "{out}");
 }
 

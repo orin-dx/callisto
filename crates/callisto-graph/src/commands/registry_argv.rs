@@ -484,16 +484,17 @@ pub fn pypi_build_argv(source_dir: &Path, outdir: &Path, source_date_epoch: u64)
     })
 }
 
-/// `twine upload` of exactly `files`, never a glob or `--skip-existing`, which skips by name without comparing bytes.
+/// `uv publish` of exactly `files`, never a glob or `--check-url`; `--no-config` keeps a project's `[tool.uv]` from
+/// changing the destination.
 pub fn pypi_upload_argv(workspace_root: &Path, package_dir: &Path, index: Option<&str>, files: &[PathBuf]) -> Argv {
-    let mut args = vec!["upload".to_string()];
+    let mut args = vec!["publish".to_string(), "--no-config".to_string()];
     if let Some(index) = index {
-        args.push("--repository-url".to_string());
+        args.push("--publish-url".to_string());
         args.push(index.to_string());
     }
     args.extend(files.iter().map(|file| file.to_string_lossy().into_owned()));
     Argv {
-        program: "twine".to_string(),
+        program: "uv".to_string(),
         args,
         cwd: workspace_root.join(package_dir),
     }
@@ -634,39 +635,26 @@ pub(crate) fn classify_npm_publish_output(output: &CommandOutput) -> Result<Publ
     )))
 }
 
-/// Classifies combined `twine upload` output into a [`PublishOutcome`] or
-/// [`RegistryError`].
+/// Classifies combined `uv publish` output into a [`PublishOutcome`] or [`RegistryError`].
 ///
-/// Priority order (highest wins):
-/// 1. A successful run printing `"already exist"` (twine's `--skip-existing` message) without `"uploading"` ->
-///    [`PublishOutcome::AlreadyPublished`]. Callisto passes no `--skip-existing`, so a conflict is a failing run and
-///    falls through to `RegistryError::Other` below, which is the intended fail-closed outcome.
-/// 2. Zero exit code with no skip-only mention -> [`PublishOutcome::Published`].
-/// 3. Rate-limit signal (`429`, `too many requests`, `rate limit`) ->
-///    [`RegistryError::RateLimited`] with a parsed or default 60-second
-///    retry-after duration.
-/// 4. Auth-failure signal (`401`, `403`, `authentication`, etc.) ->
-///    [`RegistryError::AuthFailed`].
-/// 5. Anything else -> [`RegistryError::Other`].
-pub(crate) fn classify_twine_output(output: &CommandOutput) -> Result<PublishOutcome, RegistryError> {
-    let combined = combined_lower(output);
-
-    let has_skip = combined.contains("already exist");
-    let has_upload = combined.contains("uploading");
-    if has_skip && !has_upload && output.success() {
-        return Ok(PublishOutcome::AlreadyPublished);
-    }
+/// Without `--check-url` uv never skips a file: one the server refuses as already there (pypiserver's `409 Conflict`)
+/// fails the run and is never [`PublishOutcome::AlreadyPublished`]; confirmation checks the index's bytes either way.
+pub(crate) fn classify_uv_publish_output(output: &CommandOutput) -> Result<PublishOutcome, RegistryError> {
     if output.success() {
         return Ok(PublishOutcome::Published);
     }
+    let combined = combined_lower(output);
     if let Some(err) = detect_rate_limit(&combined) {
         return Err(err);
     }
     if let Some(err) = detect_auth_failure(&combined, output) {
         return Err(err);
     }
+    if combined.contains("missing credentials") {
+        return Err(RegistryError::AuthFailed(output.failure_summary()));
+    }
     Err(RegistryError::Other(format!(
-        "twine upload failed: {}",
+        "uv publish failed: {}",
         output.failure_summary()
     )))
 }
