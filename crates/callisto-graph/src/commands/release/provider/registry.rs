@@ -181,7 +181,7 @@ fn visibility_window<A: RegistryEcosystem + ?Sized>(adapter: &A, operation: &Reg
     operation
         .registry
         .confirm_timeout
-        .unwrap_or_else(|| policy::default_visibility_window(adapter.ecosystem()))
+        .unwrap_or_else(|| adapter.visibility_window())
 }
 
 /// The same observation, but an absence is treated as index-propagation lag
@@ -207,7 +207,16 @@ fn confirmed_registry_observation<A: RegistryEcosystem + ?Sized>(
 /// branches on [`Ecosystem`]: adding a registry means adding an adapter here,
 /// not another match in preflight, dispatch, or confirmation.
 pub(crate) trait RegistryEcosystem {
-    fn ecosystem(&self) -> Ecosystem;
+    /// How long a version this run just published may take to appear on the read path the observation uses, when the
+    /// registry configures no `confirm-timeout`.
+    fn visibility_window(&self) -> Duration;
+
+    /// The publish child's environment: the credentials in `env` the publish client reads, resolved into one choice.
+    fn publisher_environment(
+        &self,
+        operation: &RegistryPublishOperation,
+        env: &dyn CredentialEnv,
+    ) -> Vec<(String, String)>;
 
     /// Whether a publish here is complete once the version is visible, so the run can issue the next publish while
     /// this one propagates. Not true where completion is more than visibility: PyPI compares a whole file set.
@@ -296,6 +305,28 @@ fn run_argv(
         .run_with_timeout(&argv.program, &args, &argv.cwd, timeout)?)
 }
 
+/// Runs a publish client with the adapter's credentials set on that child alone.
+fn run_publish_argv<A: RegistryEcosystem + ?Sized>(
+    adapter: &A,
+    context: &ProviderContext<'_>,
+    operation: &RegistryPublishOperation,
+    argv: &registry_argv::Argv,
+) -> Result<CommandOutput, GraphError> {
+    let values = adapter.publisher_environment(operation, &ProcessEnv);
+    let env: Vec<(&str, &str)> = values
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .collect();
+    let args: Vec<&str> = argv.args.iter().map(String::as_str).collect();
+    Ok(context.runner().run_with_timeout_publisher(
+        &argv.program,
+        &args,
+        &argv.cwd,
+        publish_timeout(operation),
+        &env,
+    )?)
+}
+
 fn run_build_argv(context: &ProviderContext<'_>, argv: &registry_argv::Argv) -> Result<CommandOutput, GraphError> {
     let args: Vec<&str> = argv.args.iter().map(String::as_str).collect();
     Ok(context.runner().run_with_timeout_env_filtered(
@@ -378,6 +409,27 @@ pub(crate) fn pack_npm_into(
 /// An environment variable's value, or `None` when unset or empty: an empty credential must not reach a tool.
 fn env_value(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|value| !value.is_empty())
+}
+
+/// The variables a publisher's credentials are resolved from: the process environment, or a test's.
+pub(crate) trait CredentialEnv {
+    /// One variable's value, `None` when unset, not Unicode or empty.
+    fn var(&self, name: &str) -> Option<String>;
+
+    /// Every variable, for a name the publish client matches case-insensitively.
+    fn vars(&self) -> Vec<(std::ffi::OsString, std::ffi::OsString)>;
+}
+
+struct ProcessEnv;
+
+impl CredentialEnv for ProcessEnv {
+    fn var(&self, name: &str) -> Option<String> {
+        env_value(name)
+    }
+
+    fn vars(&self) -> Vec<(std::ffi::OsString, std::ffi::OsString)> {
+        std::env::vars_os().collect()
+    }
 }
 
 mod cargo;

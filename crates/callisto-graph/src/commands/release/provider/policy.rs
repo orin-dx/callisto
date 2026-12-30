@@ -59,18 +59,6 @@ pub(crate) fn observation_backoff(attempt: u32) -> Duration {
     Duration::from_secs(2u64.saturating_pow(attempt + 1)).min(OBSERVATION_BACKOFF_CAP)
 }
 
-/// How long a version this run just published may take to appear on its registry's read path.
-///
-/// Sized to the cache lifetime of the read the observation uses, plus a minute of slack: npm serves a package's
-/// document with `max-age=300` (a missing package's 404 too), so a read that primed the cache just before the publish
-/// can answer stale for up to five minutes. `cargo publish` waits for the index itself.
-pub(crate) fn default_visibility_window(ecosystem: callisto_model::Ecosystem) -> Duration {
-    match ecosystem {
-        callisto_model::Ecosystem::Npm | callisto_model::Ecosystem::Pypi => Duration::from_secs(360),
-        callisto_model::Ecosystem::Cargo => Duration::from_secs(120),
-    }
-}
-
 /// The waits between looks at a version that is not yet visible: 15s, 45s, 2m, then 3m steps.
 ///
 /// A look is the first thing done after the publishes are issued, so a registry that purges its cache shows the

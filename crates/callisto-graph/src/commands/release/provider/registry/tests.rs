@@ -1237,54 +1237,111 @@ fn the_confirmation_and_repository_lookups_pass_the_publish_config_to_npm_view()
     }
 }
 
+/// A fixed environment for resolving a publisher's credentials.
+struct FakeEnv(&'static [(&'static str, &'static str)]);
+
+impl CredentialEnv for FakeEnv {
+    fn var(&self, name: &str) -> Option<String> {
+        self.0
+            .iter()
+            .find(|(key, _)| *key == name)
+            .map(|(_, value)| (*value).to_owned())
+            .filter(|value| !value.is_empty())
+    }
+
+    fn vars(&self) -> Vec<(std::ffi::OsString, std::ffi::OsString)> {
+        self.0
+            .iter()
+            .map(|(key, value)| ((*key).into(), (*value).into()))
+            .collect()
+    }
+}
+
+/// The environment `ecosystem`'s publish child gets for a publish to `registry` under `vars`.
+fn publisher_env(
+    ecosystem: Ecosystem,
+    registry: &str,
+    vars: &'static [(&'static str, &'static str)],
+) -> Vec<(String, String)> {
+    adapter_for(ecosystem).publisher_environment(&operation(registry, "demo", "1.0.0"), &FakeEnv(vars))
+}
+
+fn owned(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+    pairs
+        .iter()
+        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+        .collect()
+}
+
 #[test]
-fn publisher_environment_maps_only_the_selected_native_tool() {
-    let npm = npm_publisher_environment(Some("npm-secret"), Some("/tmp/npmrc"));
+fn npm_publisher_environment_maps_only_the_token_and_the_publish_config() {
+    let vars = &[
+        ("NPM_TOKEN", "npm-secret"),
+        ("CALLISTO_PUBLISH_NPM_CONFIG", "/tmp/npmrc"),
+        ("UV_PUBLISH_TOKEN", "pypi-secret"),
+        ("CARGO_REGISTRY_TOKEN", "crates-io-secret"),
+    ];
     assert_eq!(
-        npm,
-        [("NPM_TOKEN", "npm-secret"), ("NPM_CONFIG_USERCONFIG", "/tmp/npmrc")]
+        publisher_env(Ecosystem::Npm, "npm", vars),
+        owned(&[("NPM_TOKEN", "npm-secret"), ("NPM_CONFIG_USERCONFIG", "/tmp/npmrc")])
     );
-    assert!(npm_publisher_environment(None, None).is_empty());
+    assert_eq!(
+        publisher_env(Ecosystem::Npm, "npm", &[("CALLISTO_PUBLISH_NPM_CONFIG", "/tmp/npmrc")]),
+        owned(&[("NPM_CONFIG_USERCONFIG", "/tmp/npmrc")])
+    );
+    assert!(publisher_env(Ecosystem::Npm, "npm", &[("NPM_TOKEN", "")]).is_empty());
 }
 
 /// `uv publish` gets its token or username and password, and the OIDC request for trusted publishing; nothing else.
 #[test]
 fn pypi_publisher_environment_hands_uv_its_credentials_and_oidc_only() {
-    let env = |pairs: &'static [(&'static str, &'static str)]| {
-        move |name: &str| {
-            pairs
-                .iter()
-                .find(|(key, _)| *key == name)
-                .map(|(_, value)| (*value).to_string())
-        }
-    };
-    let all = pypi_publisher_environment(env(&[
-        ("UV_PUBLISH_TOKEN", "pypi-secret"),
-        ("UV_PUBLISH_USERNAME", "user"),
-        ("UV_PUBLISH_PASSWORD", "pass"),
-        ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "oidc"),
-        ("ACTIONS_ID_TOKEN_REQUEST_URL", "https://oidc.example"),
-        ("TWINE_PASSWORD", "legacy"),
-        ("NPM_TOKEN", "npm-secret"),
-    ]));
-    let names: Vec<&str> = all.iter().map(|(name, _)| *name).collect();
-    assert_eq!(
-        names,
-        [
-            "UV_PUBLISH_TOKEN",
-            "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
-            "ACTIONS_ID_TOKEN_REQUEST_URL"
+    let all = publisher_env(
+        Ecosystem::Pypi,
+        "pypi",
+        &[
+            ("UV_PUBLISH_TOKEN", "pypi-secret"),
+            ("UV_PUBLISH_USERNAME", "user"),
+            ("UV_PUBLISH_PASSWORD", "pass"),
+            ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "oidc"),
+            ("ACTIONS_ID_TOKEN_REQUEST_URL", "https://oidc.example"),
+            ("TWINE_PASSWORD", "legacy"),
+            ("NPM_TOKEN", "npm-secret"),
         ],
+    );
+    assert_eq!(
+        all,
+        owned(&[
+            ("UV_PUBLISH_TOKEN", "pypi-secret"),
+            ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "oidc"),
+            ("ACTIONS_ID_TOKEN_REQUEST_URL", "https://oidc.example"),
+        ]),
         "a token wins over a username and password, which uv refuses beside it"
     );
-    let basic = pypi_publisher_environment(env(&[
-        ("UV_PUBLISH_TOKEN", ""),
-        ("UV_PUBLISH_USERNAME", "user"),
-        ("UV_PUBLISH_PASSWORD", "pass"),
-    ]));
-    let names: Vec<&str> = basic.iter().map(|(name, _)| *name).collect();
-    assert_eq!(names, ["UV_PUBLISH_USERNAME", "UV_PUBLISH_PASSWORD"]);
-    assert!(pypi_publisher_environment(env(&[("UV_PUBLISH_TOKEN", "")])).is_empty());
+    let basic = publisher_env(
+        Ecosystem::Pypi,
+        "pypi",
+        &[
+            ("UV_PUBLISH_TOKEN", ""),
+            ("UV_PUBLISH_USERNAME", "user"),
+            ("UV_PUBLISH_PASSWORD", "pass"),
+        ],
+    );
+    assert_eq!(
+        basic,
+        owned(&[("UV_PUBLISH_USERNAME", "user"), ("UV_PUBLISH_PASSWORD", "pass")])
+    );
+    assert_eq!(
+        publisher_env(Ecosystem::Pypi, "pypi", &[("UV_PUBLISH_PASSWORD", "pass")]),
+        owned(&[("UV_PUBLISH_PASSWORD", "pass")])
+    );
+    assert!(publisher_env(Ecosystem::Pypi, "pypi", &[("UV_PUBLISH_TOKEN", "")]).is_empty());
+}
+
+#[test]
+fn the_default_window_covers_npms_five_minute_cache() {
+    assert!(adapter_for(Ecosystem::Npm).visibility_window() > Duration::from_secs(300));
+    assert!(adapter_for(Ecosystem::Pypi).visibility_window() > Duration::from_secs(300));
+    assert!(adapter_for(Ecosystem::Cargo).visibility_window() >= Duration::from_secs(60));
 }
 
 /// The staged name of `name`'s tarball at 1.0.0.
@@ -1804,31 +1861,28 @@ fn every_credential_withheld_from_a_build_is_redacted_or_known_not_to_be_secret(
 }
 
 #[test]
-fn cargo_publisher_token_selects_only_the_target_registry_case_insensitively() {
-    let vars = || {
-        [
-            ("CARGO_REGISTRY_TOKEN", "crates-io-secret"),
-            ("CARGO_REGISTRIES_MY_REG_TOKEN", "my-reg-secret"),
-            ("cargo_registries_lower_reg_token", "lower-secret"),
-            ("CARGO_REGISTRIES_EMPTY_TOKEN", ""),
-        ]
-        .into_iter()
-        .map(|(k, v)| (std::ffi::OsString::from(k), std::ffi::OsString::from(v)))
-    };
+fn cargo_publisher_environment_selects_only_the_target_registry_case_insensitively() {
+    const VARS: &[(&str, &str)] = &[
+        ("CARGO_REGISTRY_TOKEN", "crates-io-secret"),
+        ("CARGO_REGISTRIES_MY_REG_TOKEN", "my-reg-secret"),
+        ("cargo_registries_lower_reg_token", "lower-secret"),
+        ("CARGO_REGISTRIES_EMPTY_TOKEN", ""),
+        ("NPM_TOKEN", "npm-secret"),
+    ];
     assert_eq!(
-        cargo_publisher_token(None, vars()),
-        Some(("CARGO_REGISTRY_TOKEN".to_owned(), "crates-io-secret".to_owned()))
+        publisher_env(Ecosystem::Cargo, RegistryKey::CRATES_IO, VARS),
+        owned(&[("CARGO_REGISTRY_TOKEN", "crates-io-secret")])
     );
     assert_eq!(
-        cargo_publisher_token(Some("my-reg"), vars()),
-        Some(("CARGO_REGISTRIES_MY_REG_TOKEN".to_owned(), "my-reg-secret".to_owned()))
+        publisher_env(Ecosystem::Cargo, "my-reg", VARS),
+        owned(&[("CARGO_REGISTRIES_MY_REG_TOKEN", "my-reg-secret")])
     );
     assert_eq!(
-        cargo_publisher_token(Some("lower-reg"), vars()),
-        Some(("CARGO_REGISTRIES_LOWER_REG_TOKEN".to_owned(), "lower-secret".to_owned()))
+        publisher_env(Ecosystem::Cargo, "lower-reg", VARS),
+        owned(&[("CARGO_REGISTRIES_LOWER_REG_TOKEN", "lower-secret")])
     );
-    assert_eq!(cargo_publisher_token(Some("empty"), vars()), None);
-    assert_eq!(cargo_publisher_token(Some("other-reg"), vars()), None);
+    assert!(publisher_env(Ecosystem::Cargo, "empty", VARS).is_empty());
+    assert!(publisher_env(Ecosystem::Cargo, "other-reg", VARS).is_empty());
 }
 
 #[test]
