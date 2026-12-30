@@ -13,6 +13,7 @@
 - [11. Directory-keyed packages and promotion-aware history](0011-directory-keyed-package-identity.md) — the directory key survives display promotion; new default tags use the promoted display id and historical bare records use an ownership fallback; guardrail: do not derive paths or persisted keys from the display id without a new ADR.
 - [12. Canonical distribution references and explicit release ownership](0012-canonical-distribution-release-ownership.md) — accepted v1 model. Separates native distribution identities, version authority and shared effects while preserving deliberate historical migration.
 - [13. An interrupted `version` run resumes from its recorded inputs](0013-interrupted-version-runs-resume-from-a-checkpoint-ref.md) — accepted. `version` records its inputs at `refs/worktree/callisto/checkpoint/version` before writing; guardrail: do not restore written files in process or persist the plan without a new ADR.
+- [14. Per-ecosystem behaviour lives behind the existing seams](0014-per-ecosystem-behaviour-behind-existing-seams.md) — proposed. Registry adapters own visibility windows and a typed publisher auth choice, children run for a role, CI identity tokens are publish-role credentials; guardrail: do not add a cross-crate adapter trait or `_` arms on ecosystem enums without a new ADR.
 
 ## Rules
 
