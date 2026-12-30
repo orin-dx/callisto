@@ -9,22 +9,21 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use crate::apply::PYPI_REFRESH;
 use crate::error::GraphError;
 use crate::locate::{declares_npm_workspace, declares_python_workspace};
 
 /// Files that mark a directory as the root of a project even though no workspace is declared in it.
 pub(crate) use callisto_manifests::cargo::CARGO_LOCKFILE;
 pub(crate) use callisto_manifests::npm::{NPM_LOCKFILES, NPM_WORKSPACE_MARKERS, PNPM_WORKSPACE_MANIFEST};
-/// Python lockfiles Callisto refreshes after writing versions.
-pub(crate) const PYPI_REFRESH_LOCKFILES: [&str; 3] = ["uv.lock", "poetry.lock", "pdm.lock"];
-pub(crate) const PYPI_LOCKFILES: [&str; PYPI_REFRESH_LOCKFILES.len() + 1] = {
-    let mut lockfiles = [""; PYPI_REFRESH_LOCKFILES.len() + 1];
+pub(crate) const PYPI_LOCKFILES: [&str; PYPI_REFRESH.len() + 1] = {
+    let mut lockfiles = [""; PYPI_REFRESH.len() + 1];
     let mut i = 0;
-    while i < PYPI_REFRESH_LOCKFILES.len() {
-        lockfiles[i] = PYPI_REFRESH_LOCKFILES[i];
+    while i < PYPI_REFRESH.len() {
+        lockfiles[i] = PYPI_REFRESH[i].0;
         i += 1;
     }
-    lockfiles[PYPI_REFRESH_LOCKFILES.len()] = "Pipfile.lock";
+    lockfiles[PYPI_REFRESH.len()] = "Pipfile.lock";
     lockfiles
 };
 

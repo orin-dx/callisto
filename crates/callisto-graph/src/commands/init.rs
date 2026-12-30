@@ -134,6 +134,17 @@ pub enum PythonLockfileManager {
     Pdm,
 }
 
+impl PythonLockfileManager {
+    /// The executable that refreshes the lockfile.
+    pub(crate) fn program(self) -> &'static str {
+        match self {
+            Self::Uv => "uv",
+            Self::Poetry => "poetry",
+            Self::Pdm => "pdm",
+        }
+    }
+}
+
 /// One npm workspace, found the way `release pack-npm` and the lockfile refresh find it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NpmWorkspace {
@@ -511,16 +522,8 @@ fn detect_facts<L: ProjectLocator, R: CommandRunner>(
     }
     let mut python_lockfile_managers = BTreeSet::new();
     for dir in pypi_dirs {
-        for (lockfile, manager) in [
-            ("uv.lock", PythonLockfileManager::Uv),
-            ("poetry.lock", PythonLockfileManager::Poetry),
-            ("pdm.lock", PythonLockfileManager::Pdm),
-        ] {
-            let path = root.join(&dir).join(lockfile);
-            if callisto_model::strict_fs::exists(&path).map_err(io_err(&path))? {
-                python_lockfile_managers.insert(manager);
-                break;
-            }
+        if let Some((_, manager, _)) = crate::apply::pypi_lockfile_refresh(&root, &dir)? {
+            python_lockfile_managers.insert(manager);
         }
     }
 

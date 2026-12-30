@@ -11,6 +11,7 @@ use callisto_model::{
 
 use crate::cascade::DepWriteTarget;
 use crate::cascade::SpecRewrite;
+use crate::commands::init::PythonLockfileManager;
 use crate::commands::registry_argv::NpmPackageManager;
 use crate::error::GraphError;
 use crate::plan::{OptionalDepUpdate, PlatformWrite, VersionPlan, VersionWriteTarget};
@@ -762,7 +763,7 @@ fn refresh_lockfiles<R: CommandRunner>(
     runner: &R,
     root: &Path,
     cargo_workspaces: &BTreeSet<PathBuf>,
-    pypi_refreshes: &[(PathBuf, Refresh)],
+    pypi_refreshes: &[(PathBuf, PypiRefresh)],
     lockfile_dirs: &LockfileDirs,
 ) -> Result<Vec<LockfileRefreshResult>, GraphError> {
     let mut refresh_results: Vec<LockfileRefreshResult> = Vec::new();
@@ -778,8 +779,8 @@ fn refresh_lockfiles<R: CommandRunner>(
         )?);
     }
 
-    for (dir, (file, program, args)) in pypi_refreshes {
-        refresh_results.push(refresh_in(runner, root, dir, file, program, args)?);
+    for (dir, (file, manager, args)) in pypi_refreshes {
+        refresh_results.push(refresh_in(runner, root, dir, file, manager.program(), args)?);
     }
 
     for dir in &lockfile_dirs.npm {
@@ -791,14 +792,14 @@ fn refresh_lockfiles<R: CommandRunner>(
     Ok(refresh_results)
 }
 
-type Refresh = (&'static str, &'static str, &'static [&'static str]);
+type PypiRefresh = (&'static str, PythonLockfileManager, &'static [&'static str]);
 
 /// For Python exactly one lockfile is refreshed per directory, in this order.
-const PYPI_REFRESH: [Refresh; 3] = [
-    ("uv.lock", "uv", &["lock"]),
+pub(crate) const PYPI_REFRESH: [PypiRefresh; 3] = [
+    ("uv.lock", PythonLockfileManager::Uv, &["lock"]),
     // Keeps locked choices from Poetry 2 on; Poetry 1 would update them, hence `REQUIRED_POETRY`.
-    ("poetry.lock", "poetry", &["lock"]),
-    ("pdm.lock", "pdm", &["lock", "--update-reuse"]),
+    ("poetry.lock", PythonLockfileManager::Poetry, &["lock"]),
+    ("pdm.lock", PythonLockfileManager::Pdm, &["lock", "--update-reuse"]),
 ];
 
 const REQUIRED_POETRY: &str = ">=2";
@@ -813,17 +814,18 @@ fn pypi_lockfile_refreshes<R: CommandRunner>(
     runner: &R,
     root: &Path,
     lockfile_dirs: &LockfileDirs,
-) -> Result<Vec<(PathBuf, Refresh)>, GraphError> {
+) -> Result<Vec<(PathBuf, PypiRefresh)>, GraphError> {
     let mut found = Vec::new();
     for dir in &lockfile_dirs.pypi {
-        for refresh in PYPI_REFRESH {
-            if path_exists(root, &dir.join(refresh.0))? {
-                found.push((dir.clone(), refresh));
-                break;
-            }
+        if let Some(refresh) = pypi_lockfile_refresh(root, dir)? {
+            found.push((dir.clone(), refresh));
         }
     }
-    if let Some((dir, (_, program, _))) = found.iter().find(|(_, (_, program, _))| *program == "poetry") {
+    if let Some((dir, (_, manager, _))) = found
+        .iter()
+        .find(|(_, (_, manager, _))| *manager == PythonLockfileManager::Poetry)
+    {
+        let program = manager.program();
         let output = runner.run(program, &["--version"], &root.join(dir))?;
         if !output.success() {
             return Err(GraphError::Command(CommandError::Failed {
@@ -834,6 +836,16 @@ fn pypi_lockfile_refreshes<R: CommandRunner>(
         callisto_model::check_version(program, &output.stdout, REQUIRED_POETRY)?;
     }
     Ok(found)
+}
+
+/// The Python lockfile refresh `callisto version` runs in the workspace `dir` (relative to `root`), if any.
+pub(crate) fn pypi_lockfile_refresh(root: &Path, dir: &Path) -> Result<Option<PypiRefresh>, GraphError> {
+    for refresh in PYPI_REFRESH {
+        if path_exists(root, &dir.join(refresh.0))? {
+            return Ok(Some(refresh));
+        }
+    }
+    Ok(None)
 }
 
 type NpmRefresh = (&'static str, NpmPackageManager, &'static [&'static str]);
@@ -924,7 +936,8 @@ fn lockfile_dirs(
                 dirs.pypi
                     .insert(owners.python_workspace_dir(root, package_dir_of(manifest))?);
             }
-            _ => {}
+            // Each Cargo workspace keeps its lockfile beside its root manifest; `touched_cargo_workspaces` finds those.
+            Some(Ecosystem::Cargo) | None => {}
         }
     }
     // A plan that names an ecosystem but writes none of its manifests refreshes the workspace root's lockfile.
