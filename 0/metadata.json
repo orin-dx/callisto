@@ -3,7 +3,7 @@
   "checkpoint_id": "01MB2FZ24D3J8P2YW6TTVMHD59",
   "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
   "strategy": "manual-commit",
-  "created_at": "2026-12-30T03:33:24.274394Z",
+  "created_at": "2026-12-30T03:37:21.849798Z",
   "branch": "worktree-wp-uv-publish",
   "checkpoints_count": 1,
   "save_step_count": 1,
@@ -51,22 +51,22 @@
   "model": "claude-opus-5-5",
   "turn_id": "ca89e7522474",
   "previous_checkpoint_id": "01MB2EGB8R0T48HJNY3Y0SDBJB",
-  "checkpoint_transcript_start": 9879,
-  "transcript_lines_at_start": 9879,
-  "compact_transcript_start": 669,
+  "checkpoint_transcript_start": 10248,
+  "transcript_lines_at_start": 10248,
+  "compact_transcript_start": 682,
   "token_usage": {
-    "input_tokens": 24,
-    "cache_creation_tokens": 94787,
-    "cache_read_tokens": 3759663,
-    "output_tokens": 4259,
-    "api_call_count": 12
+    "input_tokens": 12,
+    "cache_creation_tokens": 4259,
+    "cache_read_tokens": 682219,
+    "output_tokens": 1996,
+    "api_call_count": 6
   },
   "session_token_usage": {
-    "input_tokens": 1042,
-    "cache_creation_tokens": 2055222,
-    "cache_read_tokens": 120008551,
-    "output_tokens": 267022,
-    "api_call_count": 521,
+    "input_tokens": 1054,
+    "cache_creation_tokens": 2059481,
+    "cache_read_tokens": 120690770,
+    "output_tokens": 269018,
+    "api_call_count": 527,
     "subagent_tokens": {
       "input_tokens": 1298,
       "cache_creation_tokens": 1706487,
@@ -77,14 +77,14 @@
     "subagent_tokens_complete": true
   },
   "redaction": {
-    "replacements": 318,
+    "replacements": 319,
     "layers": {
       "betterleaks": 4,
       "connection_string": 0,
       "credential_key": 0,
       "credential_value": 0,
       "credentialed_uri": 0,
-      "entropy": 314,
+      "entropy": 315,
       "key_context": 0,
       "provider_token": 0,
       "shell_stdin": 0
@@ -94,61 +94,34 @@
     "turn_count": 49
   },
   "summary": {
-    "intent": "Continue picking up Gemini's Callisto release-tool work after quota exhaustion: get merged PRs, release 0.24.0 and Titon rename fixes done, then focus on Wave 2 items (stdout schemaVersion normalization, replacing twine with SHA-pinned `uv publish`). In the latest segment, the twine-to-uv-publish change in worktree wp-uv-publish was being finished by updating tests for new credential names.",
-    "outcome": "0.24.0 shipped and verified, with PRs #747–#752 merged or opened and Titon rename fixes pushed across org repos. The uv-publish work updated runner and registry credential tests, removed or deduplicated the CLI copies of the model tests, then amended and ran `just ci` and `just test-real-tools`; results were not shown in the transcript.",
+    "intent": "Switch Callisto's PyPI publishing to use the uv tool (ecosystem tools publish and own auth), updating code, templates, docs, ADR, and tests, and get `just ci` passing.",
+    "outcome": "The uv change passes `just test-real-tools`. A third copy of a credential/redaction test in the graph registry tests still failed `just ci`; TWINE_USERNAME was added to that test, graph registry tests were rerun, and the commit was amended and `just ci` rerun (final result not shown in the transcript).",
     "learnings": {
       "repo": [
-        "Callisto's PRs are opened by Entire from trails, not `gh`. Commits must be signed and verified via `gh api .../commits/<sha> --jq .commit.verification.reason` == valid.",
-        "Gate every change by exit code (`just pre-push`, `doc-check`, `test`, `ci` with 90% coverage, `audit`, `test-real-tools`), and gate merged batches of parallel PRs together.",
-        "`emit_report` overwrites any flattened inner `schemaVersion` with `Report::schema_version()`, so release stdout versions differ per report (intent 7, receipt version, artifact 1, pending 1).",
-        "`callisto schema --type release-receipt` describes the receipt file, not the stdout envelope (no `command` or `dryRun`).",
-        "Credential-handling tests exist in both callisto-cli runner tests and callisto-model registry tests for the same `CredentialPolicy`, so they duplicate each other and both need updating when credential names change.",
-        "Moon/Titon rename: v2 schemas live at titon.dev/schemas/v2/<name>.json, and CI running moon needs `MOON_PLUGINS_USE_URL_DIST=true` and `PROTO_PLUGINS_USE_URL_DIST=true`."
+        "Credential/redaction tests are duplicated in multiple places (registry_argv tests, callisto-model registry tests, callisto-graph registry tests), so changing which env vars are handled requires updating every copy.",
+        "`just test-real-tools` exercises real registry tools and is separate from the broader `just ci` gate; passing one does not imply the other passes.",
+        "Generated workflow templates (matrix_workflow.tmpl, simple_workflow.tmpl) have pinned byte snapshots under crates/callisto-graph/src/commands/init/snapshots, which must be updated alongside template changes.",
+        "The change touches release spec JSON (docs/specs/cli.json, release.json), ADR 0004, and the callisto-action shell scripts and contract tests, so publish behavior changes span code, docs, specs, and the GitHub Action."
       ],
       "code": [
         {
-          "path": "crates/callisto-cli/src/output.rs",
-          "finding": "`emit_report` inserts schemaVersion from `val.schema_version()` plus command and dryRun, overriding flattened inner versions."
-        },
-        {
-          "path": "crates/callisto-cli/src/commands/release.rs",
-          "line": 465,
-          "finding": "`ReleasePendingReport { pending: releases }` is built here; `pending` is untyped `Vec<serde_json::Value>`."
-        },
-        {
-          "path": "crates/callisto-cli/src/commands/schema.rs",
-          "finding": "`SchemaReportType::ReleaseReceipt => schema_for!(ReleaseReceiptV1)` doesn't match real stdout."
-        },
-        {
-          "path": "crates/callisto-graph/src/commands/release/pending.rs",
-          "line": 29,
-          "finding": "`PendingRelease` struct (source, packages, missing) is the typed source that could back the pending schema."
+          "path": "crates/callisto-graph/src/commands/release/provider/registry/tests.rs",
+          "finding": "Third copy of the credential redaction test; needed TWINE_USERNAME added to pass `just ci` after the uv change."
         }
       ],
       "workflow": [
-        "Signed-tag config requires `git tag -m` for tags.",
-        "Verify claims across all repos before saying nothing needs changing; a grep of one repo missed real breakage.",
-        "Verify URLs (e.g. versioned schema paths) before briefing sub-agents.",
-        "Sandbox blocks gpg, network, gh and entire, so they need `dangerouslyDisableSandbox`; the rtk hook sometimes requires reissuing the exact rewritten command.",
-        "When tests are duplicated across crates, compare them and delete the redundant copy rather than updating both."
+        "After a targeted test target passes, still run the full CI gate (`just ci`) since duplicated tests may fail elsewhere.",
+        "Use grep or search for sibling copies of a test fixture when changing env-var handling, to avoid fixing failures one at a time.",
+        "Amending the commit and rerunning `just ci` confirms the fix on the final commit state."
       ]
     },
     "friction": [
-      "CI repeatedly failed on pushes made without local checks, and the user called this out.",
-      "Gemini's quota exhaustion forced a handoff and a context-heavy catch-up.",
-      "I wrongly reported firkin's PR number (#19 vs #20) and wrongly claimed no moonrepo changes were needed.",
-      "Agents were briefed with unversioned titon.dev schemas, which are v1.",
-      "The auto-mode classifier and rtk hook forced reissuing commands, and the worktree guard limited git to the current worktree.",
-      "lumen #6 and #7 blocked each other until the commits were cherry-picked together.",
-      "A Bash append to MEMORY.md was denied, so Edit was used instead."
+      "A third copy of the credential redaction test was only discovered after `just ci` failed, requiring an extra fix and rerun cycle.",
+      "Test duplication made the fix incomplete after the first two copies were updated."
     ],
     "open_items": [
-      "Wave 2(a): normalize release stdout `schemaVersion`, make `callisto schema` describe real stdout, type `pending`, and add a jsonschema test with a breaking changeset (not started; no edits).",
-      "Wave 2(b): `uv publish` replacing twine is in progress; confirm `just ci` and `just test-real-tools` results, then push and link a trail.",
-      "Wave 2(c)-(e): move `build_artifact_manifest`, move `release_harness` and `NoopRunner` into callisto-fixtures, and add a lockfile-refresh timeout and an ignore_walk manifest walk.",
-      "Hardening: leading-`-` checks in `resolve_commit`/`symbolic_ref`/`remote_head_ref`, the `fixed_group_target` pass-through, and the duplicate Python version lookup.",
-      "Timed onboarding rehearsal (<10 min) for the v1 goal is unmeasured.",
-      "Deprioritized Titon follow-ups: tag actions v1.2 after #7 merges and repin michi and firkin #15; firkin should delete `check-packaging.mjs` and switch to `# v0.24.0` pins; lumen chrono→jiff migration."
+      "Consider consolidating the three duplicated credential/redaction tests into a shared helper to avoid repeated drift.",
+      "Final `just ci` result after amend is not shown in the transcript and should be verified."
     ]
   }
 }
