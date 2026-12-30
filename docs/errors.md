@@ -217,7 +217,7 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 
 | Code | Meaning |
 | --- | --- |
-| E020 | Required external program (`git`, `cargo`, `npm`, `twine`, `gh`, etc.) was not found on `PATH` |
+| E020 | Required external program (`git`, `cargo`, `npm`, `uv`, `gh`, etc.) was not found on `PATH` |
 | E021 | External program version is older than Callisto requires |
 | E022 | Executing external program is not supported on this surface |
 | E023 | External program exited non-zero |

@@ -120,8 +120,8 @@ Keyed by registry name (letters, digits, `-`, and `_`, not starting with `-`). T
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `registries.<name>.kind` | `"cargo"` \| `"npm"` \| `"pypi"` | required for custom registries; inferred for `crates-io`, `npm`, `pypi` | Registry ecosystem (`E321` if missing on a custom registry; `E334` if mismatched on a predeclared one) |
-| `registries.<name>.url` | string | none | Registry HTTPS endpoint. For `npm`, used for publish and confirmation (and to approve `publishConfig.registry`). For `pypi`, the simple index URL and default Twine upload URL. Rejected on `cargo` registries (`E336`), which read URLs from `.cargo/config.toml` |
-| `registries.<name>.publish-url` | string | `url` | `pypi` only: Twine upload URL when different from the simple index (`E335` on non-PyPI registries) |
+| `registries.<name>.url` | string | none | Registry HTTPS endpoint. For `npm`, used for publish and confirmation (and to approve `publishConfig.registry`). For `pypi`, the simple index URL and default `uv publish` upload URL. Rejected on `cargo` registries (`E336`), which read URLs from `.cargo/config.toml` |
+| `registries.<name>.publish-url` | string | `url` | `pypi` only: `uv publish` upload URL when different from the simple index (`E335` on non-PyPI registries) |
 | `registries.<name>.publish-timeout` | string | `15m` | Maximum time a single publish command may run before timing out (`E025`). Format: whole number + `s`, `m`, or `h`, from `1s` to `1h` (`E337`) |
 | `registries.<name>.confirm-timeout` | string | `6m` (`npm`, `pypi`), `2m` (`cargo`) | How long Callisto waits for a published version to appear on the registry before failing (`E157`). Same format and range as `publish-timeout`. Keep the CI job's `timeout-minutes` higher |
 

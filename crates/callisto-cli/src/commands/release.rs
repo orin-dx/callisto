@@ -443,26 +443,9 @@ fn pending(args: ReleasePendingArgs, global: &GlobalArgs) -> Result<ExitCode, Cl
     )?;
     match global.format {
         OutputFormat::Json => {
-            let releases: Vec<_> = found
-                .iter()
-                .map(|release| {
-                    serde_json::json!({
-                        "source": release.source.as_str(),
-                        "packages": release
-                            .packages
-                            .iter()
-                            .map(|(package, version)| serde_json::json!({
-                                "package": package.to_string(),
-                                "version": version.render(),
-                            }))
-                            .collect::<Vec<_>>(),
-                        "missing": release.missing,
-                    })
-                })
-                .collect();
             emit_report(
                 &mut crate::output::stdout(),
-                &callisto_model::ReleasePendingReport { pending: releases },
+                &callisto_model::ReleasePendingReport { pending: found },
                 global.dry_run,
             )?;
         }
@@ -473,7 +456,7 @@ fn pending(args: ReleasePendingArgs, global: &GlobalArgs) -> Result<ExitCode, Cl
                 let packages: Vec<String> = release
                     .packages
                     .iter()
-                    .map(|(package, version)| format!("{package} {}", version.render()))
+                    .map(|entry| format!("{} {}", entry.package, entry.version.render()))
                     .collect();
                 emit_line(&format!(
                     "  {}  {}  (missing: {})",

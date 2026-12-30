@@ -1244,21 +1244,47 @@ fn publisher_environment_maps_only_the_selected_native_tool() {
         npm,
         [("NPM_TOKEN", "npm-secret"), ("NPM_CONFIG_USERCONFIG", "/tmp/npmrc")]
     );
-    assert_eq!(
-        pypi_publisher_environment(Some("__token__"), Some("pypi-secret")),
-        [("TWINE_USERNAME", "__token__"), ("TWINE_PASSWORD", "pypi-secret")]
-    );
     assert!(npm_publisher_environment(None, None).is_empty());
-    assert!(pypi_publisher_environment(None, None).is_empty());
 }
 
+/// `uv publish` gets its token or username and password, and the OIDC request for trusted publishing; nothing else.
 #[test]
-fn pypi_publisher_environment_drops_empty_credentials() {
-    assert!(pypi_publisher_environment(Some(""), Some("")).is_empty());
+fn pypi_publisher_environment_hands_uv_its_credentials_and_oidc_only() {
+    let env = |pairs: &'static [(&'static str, &'static str)]| {
+        move |name: &str| {
+            pairs
+                .iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| (*value).to_string())
+        }
+    };
+    let all = pypi_publisher_environment(env(&[
+        ("UV_PUBLISH_TOKEN", "pypi-secret"),
+        ("UV_PUBLISH_USERNAME", "user"),
+        ("UV_PUBLISH_PASSWORD", "pass"),
+        ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "oidc"),
+        ("ACTIONS_ID_TOKEN_REQUEST_URL", "https://oidc.example"),
+        ("TWINE_PASSWORD", "legacy"),
+        ("NPM_TOKEN", "npm-secret"),
+    ]));
+    let names: Vec<&str> = all.iter().map(|(name, _)| *name).collect();
     assert_eq!(
-        pypi_publisher_environment(Some(""), Some("pypi-secret")),
-        [("TWINE_PASSWORD", "pypi-secret")]
+        names,
+        [
+            "UV_PUBLISH_TOKEN",
+            "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
+            "ACTIONS_ID_TOKEN_REQUEST_URL"
+        ],
+        "a token wins over a username and password, which uv refuses beside it"
     );
+    let basic = pypi_publisher_environment(env(&[
+        ("UV_PUBLISH_TOKEN", ""),
+        ("UV_PUBLISH_USERNAME", "user"),
+        ("UV_PUBLISH_PASSWORD", "pass"),
+    ]));
+    let names: Vec<&str> = basic.iter().map(|(name, _)| *name).collect();
+    assert_eq!(names, ["UV_PUBLISH_USERNAME", "UV_PUBLISH_PASSWORD"]);
+    assert!(pypi_publisher_environment(env(&[("UV_PUBLISH_TOKEN", "")])).is_empty());
 }
 
 /// The staged name of `name`'s tarball at 1.0.0.
@@ -1763,6 +1789,7 @@ fn observing_and_publishing_a_nested_npm_package_all_run_in_the_workspace_that_o
 #[test]
 fn every_credential_withheld_from_a_build_is_redacted_or_known_not_to_be_secret() {
     const NOT_SECRET: &[&str] = &[
+        "UV_PUBLISH_USERNAME",
         "TWINE_USERNAME",
         "NPM_CONFIG_USERCONFIG",
         "CALLISTO_PUBLISH_NPM_CONFIG",

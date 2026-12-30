@@ -144,6 +144,8 @@ callisto --format json release pending      # machine-readable JSON
 callisto release pending --from <sha>       # skip an older release that cannot finish
 ```
 
+`callisto schema --type release-pending` prints the JSON Schema of the JSON output.
+
 ### A stale Release PR
 
 Callisto rebuilds the Release PR on every push to the default branch. Wait for the latest Release workflow run to finish before merging; if `main` moves while a rebuild is running, Callisto marks the PR a draft for the next run.
