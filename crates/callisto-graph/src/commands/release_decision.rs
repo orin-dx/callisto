@@ -554,15 +554,11 @@ fn require_manifests_match_decision<R: CommandRunner, D: DependencyResolver>(
     // Each Cargo manifest may inherit its version from a workspace manifest above it, so those are fetched too.
     let mut query_path_list: Vec<String> = manifest_queries.iter().map(|(path, _)| path.clone()).collect();
     let mut seen_query_paths: std::collections::HashSet<String> = query_path_list.iter().cloned().collect();
-    for (path, _) in manifest_queries
-        .iter()
-        .filter(|(_, ecosystem)| *ecosystem == Ecosystem::Cargo)
-    {
-        for candidate in callisto_manifests::workspace_manifest_candidates(&workspace.root, std::path::Path::new(path))?
-        {
-            let candidate = normalized_git_path(&candidate)?;
-            if seen_query_paths.insert(candidate.clone()) {
-                query_path_list.push(candidate);
+    for (path, ecosystem) in &manifest_queries {
+        for file in callisto_manifests::version_files(&workspace.root, *ecosystem, std::path::Path::new(path))? {
+            let file = normalized_git_path(&file)?;
+            if seen_query_paths.insert(file.clone()) {
+                query_path_list.push(file);
             }
         }
     }

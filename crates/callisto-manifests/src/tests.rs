@@ -123,3 +123,27 @@ mod identity_tests {
         assert!(result.is_err());
     }
 }
+
+#[test]
+fn version_files_add_workspace_candidates_only_for_cargo() {
+    let dir = tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("p")).unwrap();
+    fs::write(
+        dir.path().join("p/Cargo.toml"),
+        "[package]\nname = \"p\"\nversion.workspace = true\n",
+    )
+    .unwrap();
+    assert_eq!(
+        version_files(dir.path(), Ecosystem::Cargo, Path::new("p/Cargo.toml")).unwrap(),
+        [PathBuf::from("p/Cargo.toml"), PathBuf::from("Cargo.toml")]
+    );
+    for (ecosystem, manifest) in [
+        (Ecosystem::Npm, "p/package.json"),
+        (Ecosystem::Pypi, "p/pyproject.toml"),
+    ] {
+        assert_eq!(
+            version_files(dir.path(), ecosystem, Path::new(manifest)).unwrap(),
+            [PathBuf::from(manifest)]
+        );
+    }
+}

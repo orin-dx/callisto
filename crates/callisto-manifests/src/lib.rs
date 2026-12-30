@@ -2,7 +2,7 @@
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used))]
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use callisto_model::{
@@ -464,6 +464,38 @@ pub fn open(decl: &ManifestDecl, ctx: &OpenContext<'_>) -> Result<Box<dyn Manife
         ManifestFormat::PackageJson => Ok(Box::new(PackageJson::open(decl, ctx)?)),
         ManifestFormat::PyprojectToml => Ok(Box::new(PyprojectToml::open(decl, ctx)?)),
     }
+}
+
+/// Opens a manifest matching `decl.format` from `content` instead of reading `decl.path`.
+pub fn from_source(
+    decl: &ManifestDecl,
+    content: &str,
+    ctx: &OpenContext<'_>,
+) -> Result<Box<dyn Manifest>, ManifestError> {
+    match decl.format {
+        ManifestFormat::CargoToml => Ok(Box::new(CargoToml::from_source(decl, content, ctx)?)),
+        ManifestFormat::PackageJson => Ok(Box::new(PackageJson::from_source(decl, content, ctx)?)),
+        ManifestFormat::PyprojectToml => Ok(Box::new(PyprojectToml::from_source(decl, content, ctx)?)),
+    }
+}
+
+/// Every file that can hold the version of the `ecosystem` package whose manifest is at `manifest`: the manifest
+/// itself first, then, for Cargo, each workspace manifest it could inherit from (see [`workspace_manifest_candidates`]).
+///
+/// # Errors
+///
+/// A Cargo package's own manifest cannot be read or parsed.
+pub fn version_files(
+    workspace_root: &Path,
+    ecosystem: Ecosystem,
+    manifest: &Path,
+) -> Result<Vec<PathBuf>, ManifestError> {
+    let mut files = vec![manifest.to_path_buf()];
+    match ecosystem {
+        Ecosystem::Cargo => files.extend(workspace_manifest_candidates(workspace_root, manifest)?),
+        Ecosystem::Npm | Ecosystem::Pypi => {}
+    }
+    Ok(files)
 }
 
 /// Dispatches spec round-trip rewriting to the appropriate ecosystem handler.
