@@ -1,0 +1,18 @@
+{
+  "tool_use_id": "toolu_01TtyPjV3cAxemDosM2G9SAS",
+  "agent_id": "ad65af402e88695fe",
+  "subagent_type": "general-purpose",
+  "task_description": "Replace twine with uv publish",
+  "files": [
+    ".changeset/silent-foxes-soar.md"
+  ],
+  "token_usage": {
+    "input_tokens": 196,
+    "cache_creation_tokens": 228830,
+    "cache_read_tokens": 15939144,
+    "output_tokens": 65275,
+    "api_call_count": 98
+  },
+  "started_at": "2026-12-29T19:08:43.60846-08:00",
+  "completed_at": "2026-12-29T19:29:13.982934-08:00"
+}

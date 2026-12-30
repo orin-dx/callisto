@@ -1,0 +1,147 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MB2FZ24D3J8P2YW6TTVMHD59",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-30T03:30:24.091696Z",
+  "branch": "worktree-wp-uv-publish",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    ".changeset/silent-foxes-soar.md",
+    ".github/actions/callisto-action/scripts/run-release.sh",
+    ".github/actions/callisto-action/tests/test_release_contract.sh",
+    "README.md",
+    "SECURITY.md",
+    "crates/callisto-cli/src/runner/tests.rs",
+    "crates/callisto-cli/tests/common/local_registries.rs",
+    "crates/callisto-cli/tests/common/release_harness.rs",
+    "crates/callisto-cli/tests/durable_release_e2e_tests.rs",
+    "crates/callisto-cli/tests/release_real_registry_e2e_tests.rs",
+    "crates/callisto-cli/tests/release_verify_real.rs",
+    "crates/callisto-graph/src/commands/init.rs",
+    "crates/callisto-graph/src/commands/init/snapshots/callisto_graph__commands__init__tests__rendered_matrix_workflow_bytes_are_pinned.snap",
+    "crates/callisto-graph/src/commands/init/snapshots/callisto_graph__commands__init__tests__rendered_simple_workflow_bytes_are_pinned.snap",
+    "crates/callisto-graph/src/commands/init/tests.rs",
+    "crates/callisto-graph/src/commands/registry_argv.rs",
+    "crates/callisto-graph/src/commands/registry_argv/tests.rs",
+    "crates/callisto-graph/src/commands/release/provider/policy.rs",
+    "crates/callisto-graph/src/commands/release/provider/registry/pypi.rs",
+    "crates/callisto-graph/src/commands/release/provider/registry/pypi_file_set_tests.rs",
+    "crates/callisto-graph/src/commands/release/provider/registry/tests.rs",
+    "crates/callisto-graph/src/registry_endpoint/tests.rs",
+    "crates/callisto-graph/src/templates/matrix_workflow.tmpl",
+    "crates/callisto-graph/src/templates/simple_workflow.tmpl",
+    "crates/callisto-model/src/exec.rs",
+    "crates/callisto-model/src/registry.rs",
+    "crates/callisto-model/src/registry/tests.rs",
+    "docs/adr/0004-ecosystem-tools-publish-and-own-auth.md",
+    "docs/adr/README.md",
+    "docs/architecture/release.md",
+    "docs/config.md",
+    "docs/errors.md",
+    "docs/how-callisto-works.md",
+    "docs/projects/OIDC-TRUSTED-PUBLISHING.md",
+    "docs/publishing.md",
+    "docs/specs/cli.json",
+    "docs/specs/release.json",
+    "justfile"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "ca89e7522474",
+  "previous_checkpoint_id": "01MB2EGB8R0T48HJNY3Y0SDBJB",
+  "checkpoint_transcript_start": 9493,
+  "transcript_lines_at_start": 9493,
+  "compact_transcript_start": 650,
+  "token_usage": {
+    "input_tokens": 32,
+    "cache_creation_tokens": 27103,
+    "cache_read_tokens": 5527928,
+    "output_tokens": 9650,
+    "api_call_count": 16,
+    "subagent_tokens": {
+      "input_tokens": 196,
+      "cache_creation_tokens": 228830,
+      "cache_read_tokens": 15939144,
+      "output_tokens": 65275,
+      "api_call_count": 98
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 1018,
+    "cache_creation_tokens": 1960435,
+    "cache_read_tokens": 116248888,
+    "output_tokens": 262763,
+    "api_call_count": 509,
+    "subagent_tokens": {
+      "input_tokens": 1298,
+      "cache_creation_tokens": 1706487,
+      "cache_read_tokens": 66850658,
+      "output_tokens": 303573,
+      "api_call_count": 646
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 317,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 313,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 49
+  },
+  "summary": {
+    "intent": "Replace twine with `uv publish` for PyPI publishing in Callisto, with three owner-approved conditions verified by real-tool tests against a local pypiserver: re-upload fails closed, token auth works, and basic auth works.",
+    "outcome": "A subagent implemented the swap in the wp-uv-publish worktree and `just test-real-tools` passed. The assistant then fixed a credential leak (leftover TWINE_PASSWORD reaching build backends), compile-checked the Linux-only test file, and committed and started `just ci`. The final push to trail #617 had not happened yet.",
+    "learnings": {
+      "repo": [
+        "Callisto's PyPI upload runs `uv publish --no-config [--publish-url ...] <exact files>`, with no glob and no `--check-url`. `--no-config` stops a project's `[tool.uv] publish-url` from silently redirecting the upload.",
+        "uv writes only to stderr. `classify_uv_publish_output` maps 409 Conflict to Other (fails closed, E163), 403 Forbidden or 'Missing credentials' to AuthFailed, and connection refused to Other. The AlreadyPublished path is gone because uv never skips files without `--check-url`.",
+        "The byte-matching confirmation, not the publish outcome, decides adoption of an already-uploaded file. `run_publish_client` still discards the outcome.",
+        "The uv child receives only UV_PUBLISH_TOKEN, UV_PUBLISH_USERNAME, UV_PUBLISH_PASSWORD and the ACTIONS_ID_TOKEN_REQUEST_* variables, each only when set and non-empty. OIDC variables are passed explicitly and not added to the `uv` allowlist, because `uv lock` runs during `callisto version`.",
+        "The action and generated workflows map `PYPI_TOKEN` to `UV_PUBLISH_TOKEN`. Both templates use `astral-sh/setup-uv` pinned to a SHA (v10.4.2) with `version: 0.12.19` and `enable-cache: false`.",
+        "Dropping twine's env stripping means a leftover TWINE_PASSWORD would be inherited by build steps (which run arbitrary backend code). The assistant addressed this in `crates/callisto-model/src/registry.rs`.",
+        "Real-tool tests use pypiserver over TLS with an htpasswd file (`passlib==1.7.4` in `install-real-tools`). uv's TLS library rejects a CA certificate as the server cert, so the test cert must be `CA:FALSE` with `serverAuth`, trusted via `SSL_CERT_FILE`.",
+        "`release_real_registry_e2e_tests.rs` is Linux-only. The assistant compile-checked it on macOS by temporarily lifting the cfg gate and then restoring it.",
+        "ADR 4 was updated in place rather than superseded, since its decision (tools publish with their own auth) is unchanged and only the tool name changed."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-cli/tests/release_verify_real.rs",
+          "finding": "Holds the three owner-condition tests: `a_python_file_already_on_the_upload_server_fails_the_release_closed`, `a_python_release_uploads_with_an_api_token`, and `a_python_release_uploads_with_a_username_and_password`."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/registry_argv/tests.rs",
+          "finding": "Contains fixtures of real captured uv 0.12.19 output against pypiserver 2.4.0, used to test `classify_uv_publish_output`."
+        }
+      ],
+      "workflow": null
+    },
+    "friction": [
+      "The Linux-only e2e test file could not be compiled or run on macOS without a temporary cfg hack.",
+      "uv's TLS library rejects CA certs as server certs, so the test certificate had to be regenerated.",
+      "Removing twine env handling silently widened credential exposure to build steps, which only surfaced on review.",
+      "The worktree had to be exited and re-entered during setup."
+    ],
+    "open_items": [
+      "Trusted publishing via uv on real GitHub Actions is not verified.",
+      "uv reads file arguments as globs, so paths containing `[`, `*` or `?` would fail to upload.",
+      "Did not check whether uv 0.12.19 is the newest release.",
+      "`just ci` was started, but its result is not in the transcript.",
+      "Push as a single push to trail #617 and open a PR still pending, after the diff review and the passing `just test-real-tools` check.",
+      "PR #753 (release JSON change) is still waiting on CI and review.",
+      "The changeset is marked Breaking (callisto-cli minor), and a leftover TWINE_PASSWORD is no longer stripped from the build environment, so users need migration notice."
+    ]
+  }
+}
