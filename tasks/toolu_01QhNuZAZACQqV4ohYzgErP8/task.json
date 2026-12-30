@@ -1,0 +1,18 @@
+{
+  "tool_use_id": "toolu_01QhNuZAZACQqV4ohYzgErP8",
+  "agent_id": "acd5764d46d4f2443",
+  "subagent_type": "general-purpose",
+  "task_description": "Release stdout schemaVersion and schemas",
+  "files": [
+    ".changeset/noble-lions-bound.md"
+  ],
+  "token_usage": {
+    "input_tokens": 128,
+    "cache_creation_tokens": 140673,
+    "cache_read_tokens": 6962130,
+    "output_tokens": 33911,
+    "api_call_count": 63
+  },
+  "started_at": "2026-12-29T18:52:22.088124-08:00",
+  "completed_at": "2026-12-29T19:04:07.068189-08:00"
+}

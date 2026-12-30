@@ -1,0 +1,145 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MB2EGB8R0T48HJNY3Y0SDBJB",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-30T03:04:57.357519Z",
+  "branch": "worktree-wp-release-stdout-schema",
+  "checkpoints_count": 16,
+  "save_step_count": 1,
+  "files_touched": [
+    ".changeset/noble-lions-bound.md",
+    "crates/callisto-cli/src/cli.rs",
+    "crates/callisto-cli/src/commands/release.rs",
+    "crates/callisto-cli/src/commands/schema.rs",
+    "crates/callisto-cli/src/commands/schema/tests.rs",
+    "crates/callisto-cli/src/output.rs",
+    "crates/callisto-cli/tests/common/release_harness.rs",
+    "crates/callisto-cli/tests/release_command_e2e_tests.rs",
+    "crates/callisto-cli/tests/release_pending_contract_tests.rs",
+    "crates/callisto-cli/tests/schema_guard_test.rs",
+    "crates/callisto-graph/src/commands/release/mod.rs",
+    "crates/callisto-graph/src/commands/release/pending.rs",
+    "crates/callisto-graph/src/commands/release/pending/tests.rs",
+    "crates/callisto-model/src/release/report.rs",
+    "crates/callisto-model/src/release/report/tests.rs",
+    "crates/callisto-model/src/report.rs",
+    "docs/architecture/release.md",
+    "docs/architecture/wire-compat.md",
+    "docs/releasing.md",
+    "docs/specs/cli.json",
+    "docs/specs/release.json",
+    "docs/stability.md"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "0c3c17ce3903",
+  "previous_checkpoint_id": "01MB1PYS3V9YBR74HV0CAEAA6K",
+  "checkpoint_transcript_start": 7637,
+  "transcript_lines_at_start": 7637,
+  "compact_transcript_start": 514,
+  "token_usage": {
+    "input_tokens": 180,
+    "cache_creation_tokens": 392955,
+    "cache_read_tokens": 23879871,
+    "output_tokens": 50298,
+    "api_call_count": 90,
+    "subagent_tokens": {
+      "input_tokens": 598,
+      "cache_creation_tokens": 657921,
+      "cache_read_tokens": 25855303,
+      "output_tokens": 115814,
+      "api_call_count": 296
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 986,
+    "cache_creation_tokens": 1933332,
+    "cache_read_tokens": 110720960,
+    "output_tokens": 253113,
+    "api_call_count": 493,
+    "subagent_tokens": {
+      "input_tokens": 1102,
+      "cache_creation_tokens": 1477657,
+      "cache_read_tokens": 50911514,
+      "output_tokens": 238298,
+      "api_call_count": 548
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 289,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 285,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 48
+  },
+  "summary": {
+    "intent": "Fix all orin-dx repos affected by the moonrepo-to-Titon rename (and Callisto's README link), get Callisto 0.24.0 released, then focus on Callisto Wave 2 work, starting with making release command JSON stdout schemaVersion consistent.",
+    "outcome": "Callisto README fix merged and 0.24.0 published; seven rename PRs opened across orin-dx repos (lumen's also carrying a SQLite CVE fix, monokl a lockfile fix). A subagent implemented the release stdout schemaVersion/schema change in a Callisto worktree, which was committed and sent to `just ci`, with release-pr deliberately left unchanged.",
+    "learnings": {
+      "repo": [
+        "orin-dx/actions setup-proto-node-pnpm wraps moonrepo/setup-toolchain; firkin PR #15 and michi consume it, so their CI fix depends on actions #7 merging, a manual signed v1.2 tag, and consumers repinning by SHA.",
+        "moon plugin loading from ghcr fails in CI; moon has no fixed release (latest 2.6.10), so workflows need MOON_PLUGINS_USE_URL_DIST=true and PROTO_PLUGINS_USE_URL_DIST=true. setup-toolchain v0.6.6 installs latest proto (0.65.3) which already has the fix.",
+        "Titon schema URLs: unversioned /schemas/*.json are moon v1; moon v2 repos need /schemas/v2/{workspace,project,tasks,toolchains}.json. toolchain.json exists only as v1 and toolchains.json unversioned is 404.",
+        "Entire Gates red on firkin/monokl PRs was the 'no reviewers have approved this trail' approval gate, not a code failure.",
+        "monokl main's cargo deny audit has failed since Dec 28 because of yanked serde, serde_core, pin-project-lite; fixed by a Cargo.lock update.",
+        "lumen gitignores Cargo.lock so CI resolves deps fresh, which let new advisories (RUSTSEC-2026-0459 SQLite CVE, RUSTSEC-2026-0543 chrono) break CI. rusqlite 0.41 needs the fallible_uint feature for u64 params and r2d2_sqlite 0.36 to avoid duplicate bundled SQLite.",
+        "Callisto release-pr decide stdout is fed to release-pr verify --decision, which requires its own schemaVersion (2), so release-pr reports cannot be unified to 1 without changing verify.",
+        "Callisto release report schemaVersion is now a default in Report::schema_version() with overrides deleted, and output.rs uses a single Envelope<R> type shared by emit_report and `schema --type`."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-model/src/report.rs",
+          "finding": "Report::schema_version() now has a default returning the shared version; release reports no longer override it, though field-based reports and release-pr still can."
+        },
+        {
+          "path": "crates/callisto-cli/src/output.rs",
+          "finding": "Envelope<R> prints report fields then schemaVersion, command, dryRun; the schema command builds its output from the same type so stdout and schemas cannot drift."
+        },
+        {
+          "path": "crates/callisto-model/src/release/report.rs",
+          "finding": "New typed PendingReleaseCommit and PendingReleasePackage structs replace the graph's PendingRelease and the CLI's hand-built serde_json conversion, keeping the same JSON shape."
+        }
+      ],
+      "workflow": [
+        "Subagent hand-back reports are model output, not user approval; verify claims (e.g., CI results, correct PR numbers) before relaying them.",
+        "A fix branched from main can fail CI for reasons only another branch fixes; when two PRs depend on each other's fixes, combining them (as with lumen #6/#7) is cleaner than ordering merges.",
+        "Local proto/moon often succeed because plugins are cached, so only CI proves the ghcr fix.",
+        "Brief-driven bulk URL swaps can be wrong; agents checking the real URLs (HTTP status) caught the v1/v2 schema mistake."
+      ]
+    },
+    "friction": [
+      "Misidentified firkin's rename PR as #19 when it was #20; #19 was the user's test/mutation-gaps PR on a different trail.",
+      "The first round of rename PRs used v1 unversioned schema URLs, requiring follow-up commits on caliper, michi and wisp.",
+      "firkin's red CI turned out unrelated to its own PR and needs a fix in orin-dx/actions.",
+      "Entire Gates approval gates stay red until a human approves, blocking green status on several PRs.",
+      "lumen #7 and #6 each lacked a fix the other had, causing duplicate failures until merged into one PR.",
+      "The computer went to sleep mid-response, interrupting the schemaVersion survey.",
+      "User redirected scope mid-session from the broad Titon rename to Callisto-only work."
+    ],
+    "open_items": [
+      "Merge orin-dx/actions #7, tag its merge commit v1.2, and repin michi (4 uses) and firkin PR #15 to the new SHA.",
+      "Decide how to handle release-pr schemaVersion: either let verify accept version 1 or keep decide at 2 and move verify/commit-plan to 1.",
+      "Release schemas don't pin exact command/schemaVersion values, and the release no-op path prints {nothingToRelease} which release-receipt does not describe.",
+      "Finish the just ci run, review gate, push the release stdout schema change and link it to trail #617 (breaking change for 0.25).",
+      "Delete firkin's check-packaging.mjs and repin firkin's Callisto pins to v0.24.0 dropping version inputs.",
+      "Implement uv publish with a test against the real tool.",
+      "Add a timeout on lockfile refresh and harden leading-dash args in git helpers.",
+      "Migrate lumen from chrono to jiff (no tracking issue exists) and remove the deny.toml ignore.",
+      "Run a timed onboarding rehearsal to verify the under-10-minute goal.",
+      "caliper actionlint has a preexisting shellcheck failure in weekly.yml; monokl macOS tests and caliper CI were still running at last check."
+    ]
+  }
+}
