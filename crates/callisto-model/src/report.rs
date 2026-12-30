@@ -14,7 +14,12 @@ pub const PACKAGE_REPORT_SCHEMA_VERSION: u32 = 3;
 /// Trait for all structured JSON report payloads.
 pub trait Report: Serialize + Send + Sync + 'static {
     const COMMAND: &'static str;
-    fn schema_version(&self) -> u32;
+
+    /// The stdout envelope's `schemaVersion`; never the version of a file the command writes.
+    fn schema_version(&self) -> u32 {
+        SCHEMA_VERSION
+    }
+
     fn diagnostics(&self) -> &[Diagnostic];
 }
 

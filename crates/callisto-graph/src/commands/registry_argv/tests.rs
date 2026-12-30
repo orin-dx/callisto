@@ -22,7 +22,7 @@ fn a_failed_publish_reports_what_the_tool_printed_to_stdout() {
     for message in [
         failure_message(classify_npm_publish_output(&out)),
         failure_message(classify_cargo_output(&out)),
-        failure_message(classify_twine_output(&out)),
+        failure_message(classify_uv_publish_output(&out)),
     ] {
         assert!(message.contains("ERR_PNPM_BAD_THING"), "{message}");
         assert!(message.contains("second line"), "{message}");
@@ -486,7 +486,7 @@ fn pypi_build_argv_builds_both_distributions_into_the_given_directory() {
     assert_eq!(build.cwd, Path::new("/tmp/src"));
 }
 
-/// Only the named files are uploaded, with no glob and no `--skip-existing` for any target.
+/// Only the named files are uploaded, with no glob and no `--check-url` for any target.
 #[test]
 fn pypi_upload_argv_names_each_file_and_never_skips_existing() {
     let files = [
@@ -499,9 +499,10 @@ fn pypi_upload_argv_names_each_file_and_never_skips_existing() {
         Some("http://127.0.0.1:4873/"),
     ] {
         let upload = pypi_upload_argv(Path::new("/workspace"), Path::new("packages/my-pkg"), index, &files);
-        assert_eq!(upload.program, "twine");
+        assert_eq!(upload.program, "uv");
+        assert_eq!(upload.args[..2], ["publish", "--no-config"]);
         assert!(
-            !upload.args.contains(&"--skip-existing".to_string()),
+            !upload.args.iter().any(|arg| arg.starts_with("--check-url")),
             "{:?}",
             upload.args
         );
@@ -525,8 +526,9 @@ fn pypi_upload_argv_targets_a_private_index() {
     assert_eq!(
         upload.args,
         vec![
-            "upload",
-            "--repository-url",
+            "publish",
+            "--no-config",
+            "--publish-url",
             "https://pypi.example.com/legacy/",
             "/tmp/out/a.whl"
         ]
@@ -694,61 +696,121 @@ fn classify_npm_publish_output_auth_failure() {
     ));
 }
 
+// Captured from uv 0.12.19 `uv publish` against pypiserver 2.4.0 with htpasswd auth. uv prints only to stderr.
+
+const UV_PUBLISHED: &str = "Publishing 2 files to http://127.0.0.1:18631/
+Hashing capture_probe-0.1.0-py3-none-any.whl (1.1KiB)
+Uploading capture_probe-0.1.0-py3-none-any.whl (1.1KiB)
+Hashing capture_probe-0.1.0.tar.gz (798B)
+Uploading capture_probe-0.1.0.tar.gz (798B)
+";
+
+const UV_FILE_EXISTS: &str = "Publishing 1 file to http://127.0.0.1:18631/
+Hashing capture_probe-0.1.0-py3-none-any.whl (1.1KiB)
+Uploading capture_probe-0.1.0-py3-none-any.whl (1.1KiB)
+error: Failed to publish `dist/capture_probe-0.1.0-py3-none-any.whl` to `http://127.0.0.1:18631/`
+  cause: Server returned status code 409 Conflict. Server says:
+             <!DOCTYPE HTML PUBLIC \"-//IETF//DTD HTML 2.0//EN\">
+             <html>
+                 <head>
+                     <title>Error: 409 Conflict</title>
+                     <style type=\"text/css\">
+                       html {background-color: #eee; font-family: sans;}
+                       body {background-color: #fff; border: 1px solid #ddd;
+                             padding: 15px; margin: 15px;}
+                       pre {background-color: #eee; border: 1px solid #ddd; padding: 5px;}
+                     </style>
+                 </head>
+                 <body>
+                     <h1>Error: 409 Conflict</h1>
+                     <p>Sorry, the requested URL <tt>&#039;http://127.0.0.1:18631/&#039;</tt>
+                        caused an error:</p>
+                     <pre>Package &#039;capture_probe-0.1.0-py3-none-any.whl&#039; already exists!
+           You may start server with `--overwrite` option.</pre>
+                 </body>
+             </html>
+";
+
+const UV_AUTH_REFUSED: &str = "Publishing 1 file to http://127.0.0.1:18631/
+Hashing capture_probe-0.1.0-py3-none-any.whl (1.2KiB)
+Uploading capture_probe-0.1.0-py3-none-any.whl (1.2KiB)
+error: Failed to publish `dist2/capture_probe-0.1.0-py3-none-any.whl` to `http://127.0.0.1:18631/`
+  cause: Server returned status code 403 Forbidden. Server says:
+             <!DOCTYPE HTML PUBLIC \"-//IETF//DTD HTML 2.0//EN\">
+             <html>
+                 <head>
+                     <title>Error: 403 Forbidden</title>
+                     <style type=\"text/css\">
+                       html {background-color: #eee; font-family: sans;}
+                       body {background-color: #fff; border: 1px solid #ddd;
+                             padding: 15px; margin: 15px;}
+                       pre {background-color: #eee; border: 1px solid #ddd; padding: 5px;}
+                     </style>
+                 </head>
+                 <body>
+                     <h1>Error: 403 Forbidden</h1>
+                     <p>Sorry, the requested URL <tt>&#039;http://127.0.0.1:18631/&#039;</tt>
+                        caused an error:</p>
+                     <pre>None</pre>
+                 </body>
+             </html>
+";
+
+const UV_NO_CREDENTIALS: &str = "Publishing 1 file to http://127.0.0.1:18631/
+Hashing capture_probe-0.1.0-py3-none-any.whl (1.2KiB)
+Uploading capture_probe-0.1.0-py3-none-any.whl (1.2KiB)
+error: Failed to publish `dist2/capture_probe-0.1.0-py3-none-any.whl` to `http://127.0.0.1:18631/`
+  cause: Failed to send POST request
+  cause: Missing credentials for http://127.0.0.1:18631/
+";
+
+const UV_SERVER_DOWN: &str = "Publishing 1 file to http://127.0.0.1:18631/
+Hashing capture_probe-0.1.0-py3-none-any.whl (1.2KiB)
+Uploading capture_probe-0.1.0-py3-none-any.whl (1.2KiB)
+error: Failed to publish `dist2/capture_probe-0.1.0-py3-none-any.whl` to `http://127.0.0.1:18631/`
+  cause: Failed to send POST request
+  cause: error sending request for url (http://127.0.0.1:18631/)
+  cause: client error (Connect)
+  cause: tcp connect error
+  cause: Connection refused (os error 61)
+";
+
 #[test]
-fn classify_twine_output_all_skipped_is_already_published() {
-    let out = output(0, "Skipping my_pkg-1.0.0a0-py3-none-any.whl (already exists)", "");
+fn classify_uv_publish_output_success_is_published() {
     assert!(matches!(
-        classify_twine_output(&out),
-        Ok(PublishOutcome::AlreadyPublished)
+        classify_uv_publish_output(&output(0, "", UV_PUBLISHED)),
+        Ok(PublishOutcome::Published)
     ));
 }
 
+/// A file already on the index fails the run, whatever its bytes: never a skip or an adoption.
 #[test]
-fn classify_twine_output_mixed_skip_and_upload_is_published() {
-    let out = output(
-        0,
-        "Skipping my_pkg-1.0.0a0-py3-none-any.whl (already exists)\nUploading my_pkg-1.0.0-py3-none-any.whl",
-        "",
-    );
-    assert!(matches!(classify_twine_output(&out), Ok(PublishOutcome::Published)));
-}
-
-#[test]
-fn classify_twine_output_failure_is_other() {
-    let out = output(1, "", "some unrecognized failure");
-    assert!(matches!(classify_twine_output(&out), Err(RegistryError::Other(_))));
-}
-
-/// Twine prints its progress and errors to stdout, so a failure names the files that went up first.
-#[test]
-fn classify_twine_output_failure_reports_the_progress_on_stdout() {
-    let out = output(
-        1,
-        "Uploading my_pkg-1.0.0-py3-none-any.whl\nUploading my_pkg-1.0.0.tar.gz\nHTTPError: 503 Service Unavailable\n",
-        "",
-    );
-    let Err(RegistryError::Other(message)) = classify_twine_output(&out) else {
-        panic!("a failed upload is an error");
+fn classify_uv_publish_output_existing_file_fails_closed() {
+    let Err(RegistryError::Other(message)) = classify_uv_publish_output(&output(2, "", UV_FILE_EXISTS)) else {
+        panic!("a conflicting upload is an unclassified failure");
     };
-    assert!(message.contains("Uploading my_pkg-1.0.0-py3-none-any.whl"), "{message}");
-    assert!(message.contains("503"), "{message}");
+    assert!(message.contains("409 Conflict"), "{message}");
 }
 
-/// A failing run that mentions "already exists" is never reported as published.
 #[test]
-fn classify_twine_output_a_failing_run_is_never_already_published() {
-    let out = output(1, "", "HTTPError: 400 File already exists");
-    assert!(matches!(classify_twine_output(&out), Err(RegistryError::Other(_))));
+fn classify_uv_publish_output_refused_or_missing_credentials_is_an_auth_failure() {
+    for stderr in [UV_AUTH_REFUSED, UV_NO_CREDENTIALS] {
+        assert!(
+            matches!(
+                classify_uv_publish_output(&output(2, "", stderr)),
+                Err(RegistryError::AuthFailed(_))
+            ),
+            "{stderr}"
+        );
+    }
 }
 
-/// Without `--skip-existing` (private index, or a race against the
-/// preflight observation), a real conflict is a typed error, not a
-/// guessed `AlreadyPublished` -- captured verbatim from a real
-/// `pypiserver` 409 response, which carries no "already exist" text.
 #[test]
-fn classify_twine_output_private_index_conflict_without_skip_existing_is_a_typed_error() {
-    let out = output(1, "", "HTTPError: 409 Conflict from http://127.0.0.1:18081/\nConflict");
-    assert!(matches!(classify_twine_output(&out), Err(RegistryError::Other(_))));
+fn classify_uv_publish_output_unreachable_server_is_other() {
+    let Err(RegistryError::Other(message)) = classify_uv_publish_output(&output(2, "", UV_SERVER_DOWN)) else {
+        panic!("an unreachable server is an unclassified failure");
+    };
+    assert!(message.contains("Connection refused"), "{message}");
 }
 
 #[test]

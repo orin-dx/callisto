@@ -38,7 +38,7 @@ With the default cascade policy, the plan is:
 The dependency requirement triggers the `service` bump; sharing a repo does not. Callisto does not infer arbitrary cross-language dependencies. Explicit version groups couple packages that should move together.
 
 - `callisto version` updates affected manifests, lockfiles, and changelogs for review and commit.
-- Releases publish through native tools (`cargo publish`, `npm publish <tarball> --ignore-scripts`, `twine upload`) and coordinate Git tags, GitHub releases, and binary assets. For npm, `prepack` and `prepare` run when packing without registry credentials; publish-time hooks (`prepublishOnly`, `publish`, `postpublish`) do not run.
+- Releases publish through native tools (`cargo publish`, `npm publish <tarball> --ignore-scripts`, `uv publish`) and coordinate Git tags, GitHub releases, and binary assets. For npm, `prepack` and `prepare` run when packing without registry credentials; publish-time hooks (`prepublishOnly`, `publish`, `postpublish`) do not run.
 
 ```mermaid
 %%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 56}, 'themeVariables': {'fontFamily': 'Inter, ui-sans-serif, system-ui, sans-serif', 'fontSize': '14px', 'lineColor': '#94a3b8', 'edgeLabelBackground': '#ffffff'}}}%%
@@ -168,7 +168,7 @@ A first crates.io release requires `description` and `license` (or `license-file
 - Python versions must be static PEP 621 or Poetry. Co-located Cargo and Maturin fail discovery (E007), and Maturin gets no generated workflow ([publishing](docs/publishing.md#current-python-support-limits)).
 - Generated workflows target GitHub Actions and build Cargo binaries and napi-rs addons; other binary products need a manual builder workflow ([releasing](docs/releasing.md#generated-workflows)).
 - Multi-registry releases are not atomic.
-- Tokenless trusted publishing (OIDC) is delegated to native `npm` and `twine` and is not yet verified against live registries ([publishing](docs/publishing.md#tokenless-trusted-publishing)).
+- Tokenless trusted publishing (OIDC) is delegated to native `npm` and `uv publish` and is not yet verified against live registries ([publishing](docs/publishing.md#tokenless-trusted-publishing)).
 - `callisto release` requires the workspace at the Git repository root; `status` and `version` also work in a subdirectory.
 - Windows is not supported ([stability](docs/stability.md)).
 

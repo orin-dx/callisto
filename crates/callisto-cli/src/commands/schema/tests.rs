@@ -23,6 +23,7 @@ fn handle_succeeds_for_every_registered_type() {
         SchemaReportType::PreState,
         SchemaReportType::Matrix,
         SchemaReportType::ReleaseReceipt,
+        SchemaReportType::ReleasePending,
     ] {
         let result = handle(
             SchemaArgs {

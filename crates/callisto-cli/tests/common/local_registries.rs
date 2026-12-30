@@ -134,6 +134,11 @@ impl Tls {
                 "/CN=localhost",
                 "-addext",
                 "subjectAltName=IP:127.0.0.1,DNS:localhost",
+                // uv's rustls refuses a CA certificate as the server's own.
+                "-addext",
+                "basicConstraints=critical,CA:FALSE",
+                "-addext",
+                "extendedKeyUsage=serverAuth",
                 "-keyout",
             ])
             .arg(&tls.key)
@@ -149,13 +154,13 @@ impl Tls {
         tls
     }
 
-    /// The variables that make npm, curl, and twine's `requests` trust this certificate.
+    /// The variables that make npm, curl and uv trust this certificate.
     pub fn trust_env(&self) -> Vec<(&'static str, String)> {
         let cert = self.cert.display().to_string();
         vec![
             ("NODE_EXTRA_CA_CERTS", cert.clone()),
             ("CURL_CA_BUNDLE", cert.clone()),
-            ("REQUESTS_CA_BUNDLE", cert),
+            ("SSL_CERT_FILE", cert),
         ]
     }
 }
@@ -205,19 +210,32 @@ pub fn start_verdaccio_with(external: &Path, name: &str, port: u16, tls: Option<
 }
 
 /// Starts a real local `pypiserver` on an ephemeral loopback port with
-/// authentication fully disabled and `--disable-fallback`, so a lookup for an
-/// unknown project 404s instead of proxying to real PyPI. `packages_dir` is the
-/// served package store; with `tls` gunicorn terminates TLS.
+/// `--disable-fallback`, so a lookup for an unknown project 404s instead of
+/// proxying to real PyPI. `packages_dir` is the served package store; with
+/// `tls` gunicorn terminates TLS. With `htpasswd` an upload must authenticate
+/// against that file; without it authentication is fully disabled.
 ///
 /// gunicorn rather than pypiserver's default backend: `wsgiref` resolves the
 /// bind address via `socket.getfqdn()`, a reverse DNS lookup that measured
 /// 12-35s on macOS, against under a second for gunicorn.
-pub fn start_pypiserver(external: &Path, name: &str, port: u16, packages_dir: &Path, tls: Option<&Tls>) -> ServerGuard {
+pub fn start_pypiserver(
+    external: &Path,
+    name: &str,
+    port: u16,
+    packages_dir: &Path,
+    tls: Option<&Tls>,
+    htpasswd: Option<&Path>,
+) -> ServerGuard {
     fs::create_dir_all(packages_dir).unwrap();
     let log_dir = external.join(format!("pypiserver-{name}"));
     fs::create_dir_all(&log_dir).unwrap();
+    let (authenticate, passwords) = match htpasswd {
+        Some(file) => ("update".to_owned(), file.display().to_string()),
+        None => (".".to_owned(), ".".to_owned()),
+    };
     let mut command;
     if let Some(tls) = tls {
+        let authenticate = if htpasswd.is_some() { "['update']" } else { "[]" };
         command = Command::new("gunicorn");
         command
             .args(["--certfile"])
@@ -226,7 +244,8 @@ pub fn start_pypiserver(external: &Path, name: &str, port: u16, packages_dir: &P
             .arg(&tls.key)
             .args(["-b", &format!("127.0.0.1:{port}")])
             .arg(format!(
-                "pypiserver:app(roots=['{}'], authenticate=[], password_file='.', disable_fallback=True)",
+                "pypiserver:app(roots=['{}'], authenticate={authenticate}, password_file='{passwords}', \
+                 disable_fallback=True)",
                 packages_dir.display()
             ));
     } else {
@@ -240,9 +259,9 @@ pub fn start_pypiserver(external: &Path, name: &str, port: u16, packages_dir: &P
             "--port",
             &port.to_string(),
             "--authenticate",
-            ".",
+            &authenticate,
             "--passwords",
-            ".",
+            &passwords,
             "--disable-fallback",
             packages_dir.to_str().unwrap(),
         ]);
@@ -252,6 +271,22 @@ pub fn start_pypiserver(external: &Path, name: &str, port: u16, packages_dir: &P
     let mut guard = ServerGuard { child, log_path };
     wait_for_port(&mut guard, port, Duration::from_secs(20));
     guard
+}
+
+/// Writes an Apache htpasswd file for pypiserver holding each `(user, password)`, hashed with `openssl passwd -apr1`.
+pub fn write_htpasswd(dir: &Path, users: &[(&str, &str)]) -> PathBuf {
+    let mut lines = String::new();
+    for (user, password) in users {
+        let output = Command::new("openssl")
+            .args(["passwd", "-apr1", password])
+            .output()
+            .expect("openssl must be runnable");
+        assert!(output.status.success(), "openssl passwd failed");
+        lines.push_str(&format!("{user}:{}", String::from_utf8_lossy(&output.stdout)));
+    }
+    let path = dir.join("htpasswd");
+    fs::write(&path, lines).unwrap();
+    path
 }
 
 /// The PEP 691 JSON simple index over a directory of distributions: what callisto's PyPI observation reads and

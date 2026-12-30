@@ -110,8 +110,9 @@ impl Release {
                     "NODE_AUTH_TOKEN",
                     "NPM_CONFIG_TOKEN",
                     "PYPI_TOKEN",
-                    "TWINE_USERNAME",
-                    "TWINE_PASSWORD",
+                    "UV_PUBLISH_TOKEN",
+                    "UV_PUBLISH_USERNAME",
+                    "UV_PUBLISH_PASSWORD",
                 ] {
                     command.env_remove(credential);
                 }
@@ -334,8 +335,12 @@ fn a_remote_tag_on_another_commit_stops_the_release_with_a_conflict() {
 
 // ---------------------------------------------------------------------- pypi
 
-/// A released Python package whose index (a JSON simple index) and upload endpoint (pypiserver) serve two directories
-/// over TLS.
+/// The upload endpoint's account: a username and password, and `__token__` for an API token.
+const PYPI_USER: (&str, &str) = ("callisto-verify", "callisto-verify-password");
+const PYPI_TOKEN: &str = "pypi-callisto-verify-token";
+
+/// A released Python package whose index (a JSON simple index) and upload endpoint (pypiserver, which authenticates
+/// every upload) serve two directories over TLS. The release uploads with the username and password.
 struct PypiRelease {
     release: Release,
     index_port: u16,
@@ -361,8 +366,8 @@ impl PypiRelease {
         let wheels = std::env::var("REAL_TOOLS_WHEELS").expect("`just test-real-tools` provides REAL_TOOLS_WHEELS");
         release
             .rig
-            .set("TWINE_USERNAME", "callisto-verify")
-            .set("TWINE_PASSWORD", "callisto-verify")
+            .set("UV_PUBLISH_USERNAME", PYPI_USER.0)
+            .set("UV_PUBLISH_PASSWORD", PYPI_USER.1)
             // The isolated build installs its backend from this directory, never from the real index.
             .set("PIP_NO_INDEX", "1")
             .set("PIP_FIND_LINKS", &wheels)
@@ -386,9 +391,17 @@ impl PypiRelease {
     fn servers(&self) -> (ServerGuard, ServerGuard) {
         let external = self.release.external.path();
         let tls = Some(&self.release.tls);
+        let htpasswd = write_htpasswd(external, &[PYPI_USER, ("__token__", PYPI_TOKEN)]);
         (
             start_json_simple_index(external, "index", self.index_port, &self.index_dir(), &self.release.tls),
-            start_pypiserver(external, "upload", self.upload_port, &self.upload_dir(), tls),
+            start_pypiserver(
+                external,
+                "upload",
+                self.upload_port,
+                &self.upload_dir(),
+                tls,
+                Some(&htpasswd),
+            ),
         )
     }
 }
@@ -588,6 +601,91 @@ fn a_python_release_with_a_missing_wheel_uploads_only_the_wheel() {
         sdist_before,
         "the sdist the index already held must not be uploaded again"
     );
+}
+
+/// `uv publish` authenticates with the username and password; a wrong password is refused and uploads nothing.
+#[test]
+#[ignore = "needs local registries; run via `just test-real-tools`"]
+fn a_python_release_uploads_with_a_username_and_password() {
+    let mut pypi = PypiRelease::new("30s");
+    let _servers = pypi.servers();
+    pypi.release.rig.set("UV_PUBLISH_PASSWORD", "wrong-password");
+    let refused = pypi.release.execute();
+    pypi.release.assert_failed_with(&refused, "E163");
+    assert!(stderr_of(&refused).contains("403 Forbidden"), "{}", stderr_of(&refused));
+    assert!(
+        files_in(&pypi.upload_dir()).is_empty(),
+        "a refused upload stores nothing"
+    );
+
+    pypi.release.rig.set("UV_PUBLISH_PASSWORD", PYPI_USER.1);
+    let mirror = mirror_both_files(&pypi);
+    let output = pypi.release.execute();
+    mirror.join().unwrap();
+    pypi.release.assert_completed(&output);
+    assert_eq!(files_in(&pypi.upload_dir()).len(), 2);
+}
+
+/// `uv publish` authenticates with an API token alone, as the action's `PYPI_TOKEN` input supplies it.
+#[test]
+#[ignore = "needs local registries; run via `just test-real-tools`"]
+fn a_python_release_uploads_with_an_api_token() {
+    let mut pypi = PypiRelease::new("30s");
+    let _servers = pypi.servers();
+    pypi.release
+        .rig
+        .set("UV_PUBLISH_USERNAME", "")
+        .set("UV_PUBLISH_PASSWORD", "")
+        .set("UV_PUBLISH_TOKEN", PYPI_TOKEN);
+    let mirror = mirror_both_files(&pypi);
+    let output = pypi.release.execute();
+    mirror.join().unwrap();
+    pypi.release.assert_completed(&output);
+    assert_eq!(files_in(&pypi.upload_dir()).len(), 2);
+}
+
+/// A file already on the upload server that the index does not show is offered again, and the server's conflict fails
+/// the release: never skipped, never adopted without the index showing the bytes Callisto sealed.
+#[test]
+#[ignore = "needs local registries; run via `just test-real-tools`"]
+fn a_python_file_already_on_the_upload_server_fails_the_release_closed() {
+    let pypi = PypiRelease::new("5s");
+    let release = &pypi.release;
+    let _servers = pypi.servers();
+
+    let first = release.execute();
+    release.assert_failed_with(&first, "E157");
+    let uploaded: Vec<(String, Vec<u8>)> = files_in(&pypi.upload_dir())
+        .into_iter()
+        .map(|name| {
+            let bytes = fs::read(pypi.upload_dir().join(&name)).unwrap();
+            (name, bytes)
+        })
+        .collect();
+    assert_eq!(uploaded.len(), 2, "both files were uploaded");
+
+    let second = release.execute();
+    release.assert_failed_with(&second, "E163");
+    assert!(stderr_of(&second).contains("409 Conflict"), "{}", stderr_of(&second));
+    for (name, bytes) in &uploaded {
+        assert_eq!(
+            &fs::read(pypi.upload_dir().join(name)).unwrap(),
+            bytes,
+            "{name} changed"
+        );
+    }
+}
+
+/// Copies both uploaded files to the index once the upload server holds them.
+fn mirror_both_files(pypi: &PypiRelease) -> std::thread::JoinHandle<()> {
+    let (upload, index) = (pypi.upload_dir(), pypi.index_dir());
+    std::thread::spawn(move || {
+        after(
+            || files_in(&upload).len() == 2,
+            Duration::ZERO,
+            || copy_missing(&upload, &index),
+        )
+    })
 }
 
 // --------------------------------------------------------------------- cargo

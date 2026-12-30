@@ -23,7 +23,7 @@
 //! note below).
 //!
 //! PyPI drives `registry_argv::pypi_build_argv` and `pypi_upload_argv` directly (the exact
-//! production build and upload argv, including `--repository-url` for a
+//! production build and upload argv, including `--publish-url` for a
 //! private index) rather than through `callisto release execute`: that CLI
 //! path routes a registry through `PreparedRegistryBinding`, whose
 //! `canonical_registry_url` rejects non-https with no loopback exception --
@@ -31,9 +31,7 @@
 //! registry binding can never target a local `http://127.0.0.1` test index.
 //! Calling those directly stays on the same side of that line
 //! as the npm test above: real registry, real package-manager config
-//! (`--repository-url`, not `.pypirc`), zero callisto-side registry binding.
-//! The upload argv never carries `--skip-existing`, which twine 5 and newer refuses to run
-//! at all against a non-warehouse repository URL (`UnsupportedConfiguration`).
+//! (`--publish-url`, not uv's own configuration), zero callisto-side registry binding.
 //!
 //! Cargo drives `registry_argv::cargo_publish_argv` directly against a real
 //! local `cargo-http-registry`, for a third, different reason than PyPI's:
@@ -355,7 +353,7 @@ fn run_argv(argv: &Argv, extra_env: &[(&str, &str)]) -> std::process::Output {
 }
 
 /// A real pypiserver registry, `registry_argv`'s exact production build and
-/// upload argv (including `--repository-url`,
+/// upload argv (including `--publish-url`,
 /// callisto's own package-manager-config routing, not a registry binding),
 /// and an assertion against the registry's own simple index afterward -- not
 /// just the upload's exit code.
@@ -369,8 +367,8 @@ fn pypi_publish_against_a_real_pypiserver_registry_is_retrievable_afterward() {
         skip_missing("pypi: neither `python3` nor `python` is on PATH");
         return;
     };
-    if !python_module_importable(interpreter, "build") || find_on_path("twine").is_none() {
-        skip_missing("pypi: the `build` module or `twine` is not installed");
+    if !python_module_importable(interpreter, "build") || find_on_path("uv").is_none() {
+        skip_missing("pypi: the `build` module or `uv` is not installed");
         return;
     }
 
@@ -381,7 +379,7 @@ fn pypi_publish_against_a_real_pypiserver_registry_is_retrievable_afterward() {
     let external = tempfile::tempdir().unwrap();
     let port = free_loopback_port();
     let packages_dir = external.path().join("pypiserver-packages");
-    let _pypiserver_guard = start_pypiserver(external.path(), "pypi", port, &packages_dir, None);
+    let _pypiserver_guard = start_pypiserver(external.path(), "pypi", port, &packages_dir, None, None);
     let index = format!("http://127.0.0.1:{port}");
 
     let outdir = tempfile::tempdir().unwrap();
@@ -415,26 +413,29 @@ fn pypi_publish_against_a_real_pypiserver_registry_is_retrievable_afterward() {
     assert_eq!(files.len(), 2, "the build must produce a wheel and an sdist: {files:?}");
     let upload = pypi_upload_argv(root, Path::new(""), Some(index.as_str()), &files);
     assert!(
-        upload.args.contains(&"--repository-url".to_string()) && upload.args.contains(&index),
-        "twine must be routed via --repository-url, not a callisto registry binding: {:?}",
+        upload.args.contains(&"--publish-url".to_string()) && upload.args.contains(&index),
+        "uv must be routed via --publish-url, not a callisto registry binding: {:?}",
         upload.args
     );
 
-    // pypiserver's `-a . -P .` disables authentication, but twine still refuses to run with no credentials
-    // configured; this is the package manager's own config, like npm's dummy `_authToken` above.
+    // pypiserver's `-a . -P .` disables authentication; these are the package manager's own dummy credentials, like
+    // npm's dummy `_authToken` above.
     let uploaded = run_argv(
         &upload,
-        &[("TWINE_USERNAME", "callisto-e2e"), ("TWINE_PASSWORD", "callisto-e2e")],
+        &[
+            ("UV_PUBLISH_USERNAME", "callisto-e2e"),
+            ("UV_PUBLISH_PASSWORD", "callisto-e2e"),
+        ],
     );
     assert!(
         uploaded.status.success(),
-        "twine upload failed: {}",
+        "uv publish failed: {}",
         String::from_utf8_lossy(&uploaded.stderr)
     );
 
     // Independent verification against the registry itself: the published
     // version must be visible in pypiserver's own PEP 691 JSON simple index,
-    // not just inferred from twine's exit code.
+    // not just inferred from uv's exit code.
     let simple_index = curl_get(&format!("http://127.0.0.1:{port}/simple/{PYPI_PACKAGE}/"));
     assert!(
         simple_index.contains(&format!("{PYPI_PACKAGE}-{PYPI_VERSION}"))

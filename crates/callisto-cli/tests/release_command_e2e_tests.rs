@@ -122,6 +122,7 @@ fn release_on_a_branch_publishes_tags_and_releases_then_has_nothing_left() {
     assert!(git(root, &["tag", "--list", "core-crate@0.2.0"]).contains("core-crate@0.2.0"));
     assert_eq!(git(root, &["symbolic-ref", "--short", "HEAD"]), "main");
 
+    assert_stdout_matches_schema(&run.stdout, "release-receipt");
     let receipt: serde_json::Value = serde_json::from_slice(&run.stdout).unwrap();
     assert_eq!(receipt["intentDigest"], planned["digest"], "dry-run plan is what ran");
     assert_eq!(
