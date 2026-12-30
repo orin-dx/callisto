@@ -7,27 +7,34 @@ pub(super) fn run_pypi_upload_argv(
     argv: &registry_argv::Argv,
     timeout: Duration,
 ) -> Result<CommandOutput, GraphError> {
-    let username = env_value("TWINE_USERNAME");
-    let password = env_value("TWINE_PASSWORD");
-    let env = pypi_publisher_environment(username.as_deref(), password.as_deref());
+    let values = pypi_publisher_environment(env_value);
+    let env: Vec<(&str, &str)> = values.iter().map(|(name, value)| (*name, value.as_str())).collect();
     let args: Vec<&str> = argv.args.iter().map(String::as_str).collect();
     Ok(context
         .runner()
         .run_with_timeout_publisher(&argv.program, &args, &argv.cwd, timeout, &env)?)
 }
 
-pub(super) fn pypi_publisher_environment<'a>(
-    username: Option<&'a str>,
-    password: Option<&'a str>,
-) -> Vec<(&'static str, &'a str)> {
-    let mut env = Vec::new();
-    if let Some(username) = username.filter(|value| !value.is_empty()) {
-        env.push(("TWINE_USERNAME", username));
-    }
-    if let Some(password) = password.filter(|value| !value.is_empty()) {
-        env.push(("TWINE_PASSWORD", password));
-    }
-    env
+/// What `uv publish` reads: a token, or a username and password, else the job's OIDC request for trusted publishing.
+const UV_PUBLISH_ENV: &[&str] = &[
+    "UV_PUBLISH_TOKEN",
+    "UV_PUBLISH_USERNAME",
+    "UV_PUBLISH_PASSWORD",
+    "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
+    "ACTIONS_ID_TOKEN_REQUEST_URL",
+];
+
+/// The `uv publish` child's credentials, each read with `read`; an unset or empty one is left out.
+///
+/// uv refuses a token beside a username or password, so a token wins, as it did when it overwrote twine's pair.
+pub(super) fn pypi_publisher_environment(read: impl Fn(&str) -> Option<String>) -> Vec<(&'static str, String)> {
+    let read = |name: &str| read(name).filter(|value| !value.is_empty());
+    let has_token = read("UV_PUBLISH_TOKEN").is_some();
+    UV_PUBLISH_ENV
+        .iter()
+        .filter(|name| !(has_token && matches!(**name, "UV_PUBLISH_USERNAME" | "UV_PUBLISH_PASSWORD")))
+        .filter_map(|name| read(name).map(|value| (*name, value)))
+        .collect()
 }
 
 pub(super) struct PypiRegistry;
@@ -448,7 +455,7 @@ impl RegistryEcosystem for PypiRegistry {
     }
 
     fn classify(&self, output: &CommandOutput) -> Result<PublishOutcome, RegistryError> {
-        registry_argv::classify_twine_output(output)
+        registry_argv::classify_uv_publish_output(output)
     }
 
     /// Waits for every file to be on the index; a sealed or uploaded file must carry the bytes it was sealed or sent with.

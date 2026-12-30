@@ -12,19 +12,38 @@ pub(crate) fn write_document<W: io::Write, S: Serialize + ?Sized>(w: &mut W, val
     writeln!(w, "{text}")
 }
 
-/// Serializes any `Report` value to the one JSON success envelope every
-/// command shares: `{schemaVersion, command, dryRun, ...payload,
-/// diagnostics}`. `command` comes from `R::COMMAND`, `schemaVersion` from
-/// the payload's own `Report::schema_version()` (re-inserted at the top
-/// level rather than left flattened, so it appears exactly once). Callers
-/// pass their `Report` to this function instead of hand-building a JSON envelope.
-pub fn emit_report<W: io::Write, R: callisto_model::Report>(w: &mut W, val: &R, dry_run: bool) -> io::Result<()> {
-    let mut value = serde_json::to_value(val)?;
-    if let serde_json::Value::Object(map) = &mut value {
-        map.insert("schemaVersion".to_string(), serde_json::json!(val.schema_version()));
-        map.insert("command".to_string(), serde_json::json!(R::COMMAND));
-        map.insert("dryRun".to_string(), serde_json::json!(dry_run));
+/// What a command prints on stdout with `--format json`: the report's fields plus `schemaVersion`, `command` and
+/// `dryRun`.
+// The shared keys come last so they replace any the report flattened in; `schema --type` derives from this type.
+#[derive(Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(transform = dedup_required)]
+pub(crate) struct Envelope<R> {
+    #[serde(flatten)]
+    pub report: R,
+    pub schema_version: u32,
+    pub command: &'static str,
+    pub dry_run: bool,
+}
+
+// A report with its own `schemaVersion` would list it twice in `required`, which JSON Schema forbids.
+fn dedup_required(schema: &mut schemars::Schema) {
+    if let Some(serde_json::Value::Array(required)) = schema.get_mut("required") {
+        let mut seen = std::collections::HashSet::new();
+        required.retain(|key| seen.insert(key.to_string()));
     }
+}
+
+/// Serializes any `Report` value to the `Envelope` every command shares. `command` comes from `R::COMMAND`,
+/// `schemaVersion` from `Report::schema_version()`. Callers pass their `Report` here instead of building JSON.
+pub fn emit_report<W: io::Write, R: callisto_model::Report>(w: &mut W, val: &R, dry_run: bool) -> io::Result<()> {
+    // Through a map, so a key the report flattened in appears once, holding the envelope's value.
+    let value = serde_json::to_value(Envelope {
+        report: val,
+        schema_version: val.schema_version(),
+        command: R::COMMAND,
+        dry_run,
+    })?;
     let text = serde_json::to_string_pretty(&value)?;
     writeln!(w, "{text}")
 }

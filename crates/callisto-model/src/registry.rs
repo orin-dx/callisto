@@ -17,7 +17,7 @@ pub enum RegistryError {
 
 /// What a publish client's output means when it did not fail.
 ///
-/// `cargo publish`, `npm publish` and `twine upload` report "this version is already on the index" as their own
+/// `cargo publish` and `npm publish` report "this version is already on the index" as their own
 /// outcome, so the publish itself says whether the version was newly uploaded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PublishOutcome {
@@ -35,7 +35,7 @@ pub enum PublishOutcome {
 ///
 /// Callers use this on raw subprocess stderr before it's embedded in a
 /// [`RegistryError`] and, downstream, a JSON report or CI log — registry
-/// CLIs (`cargo publish`, `npm publish`, `twine upload`) can echo a
+/// CLIs (`cargo publish`, `npm publish`, `uv publish`) can echo a
 /// credential verbatim in their own error diagnostics on auth failure.
 ///
 /// Pure and injectable (`secrets` rather than reading the environment
@@ -238,7 +238,7 @@ const SECRET_NAME_SUFFIXES: &[&str] = &["_TOKEN", "_SECRET", "_PASSWORD"];
 const MIN_SECRET_VALUE_LEN: usize = 8;
 
 /// The environment variables whose values are secrets. A username and the paths of generated config files
-/// (`TWINE_USERNAME`, `NPM_CONFIG_USERCONFIG`, `CALLISTO_PUBLISH_NPM_CONFIG`) are credentials to keep out of
+/// (`UV_PUBLISH_USERNAME`, `NPM_CONFIG_USERCONFIG`, `CALLISTO_PUBLISH_NPM_CONFIG`) are credentials to keep out of
 /// unrelated children but are not secret values, so they are not listed.
 pub const SECRET_CREDENTIAL_ENV: &[&str] = &[
     "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
@@ -246,6 +246,8 @@ pub const SECRET_CREDENTIAL_ENV: &[&str] = &[
     "NPM_CONFIG_TOKEN",
     "NODE_AUTH_TOKEN",
     "PYPI_TOKEN",
+    "UV_PUBLISH_TOKEN",
+    "UV_PUBLISH_PASSWORD",
     "TWINE_PASSWORD",
     "CARGO_REGISTRY_TOKEN",
     "GITHUB_TOKEN",
@@ -259,7 +261,7 @@ impl CredentialPolicy {
     /// Every release credential environment variable handled across build isolation, publisher runs, and child
     /// processes.
     pub const RELEASE_CREDENTIALS: &[&str] = &[
-        // The job's OIDC request: npm needs it for provenance and trusted publishing, twine for trusted publishing.
+        // The job's OIDC request: npm reads it for provenance and trusted publishing; `uv publish` gets it explicitly.
         "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
         "ACTIONS_ID_TOKEN_REQUEST_URL",
         "CARGO_REGISTRY_TOKEN",
@@ -271,6 +273,10 @@ impl CredentialPolicy {
         "NODE_AUTH_TOKEN",
         "PYPI_TOKEN",
         "CALLISTO_PUBLISH_NPM_CONFIG",
+        "UV_PUBLISH_TOKEN",
+        "UV_PUBLISH_USERNAME",
+        "UV_PUBLISH_PASSWORD",
+        // No tool reads these any more, but a CI still exporting them must not hand them to build backends.
         "TWINE_USERNAME",
         "TWINE_PASSWORD",
     ];
@@ -283,8 +289,9 @@ impl CredentialPolicy {
         "NPM_TOKEN",
         "PYPI_TOKEN",
         "CALLISTO_PUBLISH_NPM_CONFIG",
-        "TWINE_USERNAME",
-        "TWINE_PASSWORD",
+        "UV_PUBLISH_TOKEN",
+        "UV_PUBLISH_USERNAME",
+        "UV_PUBLISH_PASSWORD",
     ];
 
     /// Every release credential withheld from a build backend or pack step that executes project code.
@@ -312,7 +319,6 @@ impl CredentialPolicy {
                 "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
                 "ACTIONS_ID_TOKEN_REQUEST_URL",
             ],
-            "twine" => &["ACTIONS_ID_TOKEN_REQUEST_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_URL"],
             "cargo" => &["CARGO_REGISTRY_TOKEN"],
             // `gh` reads GH_TOKEN, and GITHUB_TOKEN when that is unset; it runs the attestation check and every forge
             // call, and refuses to run without a token.
@@ -380,7 +386,8 @@ impl CredentialPolicy {
     ///
     /// For Cargo and npm-family children, inherited dynamic or case-insensitive credentials are stripped when `remove`
     /// withholds that ecosystem's credentials *before* applying `set`, so a publisher receives only explicit overrides
-    /// while a credential-free build receives none. Non-owning tools never receive them, even if present in `set`.
+    /// while a credential-free build receives none. `set` is applied as given, so a publisher such as `uv publish`
+    /// gets credentials it does not own; only foreign Cargo and npm config credentials are stripped afterwards.
     pub fn apply_to_command(command: &mut Command, program: &str, remove: &[&str], set: &[(&str, &str)]) {
         let tool = Self::tool_name(program);
         if tool == "git" {

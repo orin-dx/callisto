@@ -112,7 +112,7 @@ Callisto is pre-v1. These tables describe shipped behavior.
 | --- | --- | --- |
 | Cargo | Crate versions, dependency declarations, `Cargo.lock` | `cargo publish` |
 | npm (npm, pnpm, yarn, bun) | Package versions, dependency ranges, native lockfiles | Packed by the workspace's manager; uploaded by `npm publish <tarball> --ignore-scripts` |
-| Python/PyPI | Static PEP 621 or Poetry versions | `python -m build` and `twine upload` |
+| Python/PyPI | Static PEP 621 or Poetry versions | `python -m build` and `uv publish` |
 
 | Layout | Current boundary |
 | --- | --- |

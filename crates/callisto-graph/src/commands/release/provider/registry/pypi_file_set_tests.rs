@@ -1,4 +1,4 @@
-//! The Python release flow against a fake index, build and twine: a release is complete only when every file the
+//! The Python release flow against a fake index, build and `uv publish`: a release is complete only when every file the
 //! build declares is on the index, and a rerun uploads only what is missing.
 
 use std::path::{Path, PathBuf};
@@ -171,7 +171,7 @@ impl PypiRunner {
                 }
                 ok("")
             }
-            "twine" => {
+            "uv" => {
                 let files: Vec<String> = args
                     .iter()
                     .skip(1)
@@ -189,7 +189,9 @@ impl PypiRunner {
                         return Ok(CommandOutput {
                             exit_code: Some(1),
                             stdout: String::new(),
-                            stderr: "HTTPError: 503 Service Unavailable".to_string(),
+                            stderr:
+                                "error: Failed to publish\n  cause: Server returned status code 503 Service Unavailable"
+                                    .to_string(),
                         });
                     }
                     let bytes = std::fs::read_to_string(file).unwrap();
@@ -388,10 +390,10 @@ fn a_split_route_reads_the_index_and_uploads_to_the_upload_endpoint() {
     for read in &reads {
         assert!(read.ends_with("https://index.example.test/simple/my-pkg/"), "{read}");
     }
-    let uploads = runner.calls("twine");
+    let uploads = runner.calls("uv");
     assert_eq!(uploads.len(), 1, "{uploads:?}");
     assert!(
-        uploads[0].starts_with("twine upload --repository-url https://upload.example.test/legacy/ "),
+        uploads[0].starts_with("uv publish --no-config --publish-url https://upload.example.test/legacy/ "),
         "{}",
         uploads[0]
     );
@@ -404,7 +406,9 @@ fn a_single_configured_endpoint_serves_both_reads_and_uploads() {
     let operation = on_routes(Some("https://index.example.test/simple"), None);
     assert!(release_on(&run, &runner, &operation).is_terminal_success());
     assert!(runner.calls("curl")[0].ends_with("https://index.example.test/simple/my-pkg/"));
-    assert!(runner.calls("twine")[0].starts_with("twine upload --repository-url https://index.example.test/simple "));
+    assert!(
+        runner.calls("uv")[0].starts_with("uv publish --no-config --publish-url https://index.example.test/simple ")
+    );
 }
 
 #[test]
@@ -414,7 +418,9 @@ fn an_upload_route_alone_leaves_reads_on_the_public_index() {
     let operation = on_routes(None, Some("https://upload.example.test/legacy/"));
     assert!(release_on(&run, &runner, &operation).is_terminal_success());
     assert!(runner.calls("curl")[0].ends_with("https://pypi.org/simple/my-pkg/"));
-    assert!(runner.calls("twine")[0].starts_with("twine upload --repository-url https://upload.example.test/legacy/ "));
+    assert!(
+        runner.calls("uv")[0].starts_with("uv publish --no-config --publish-url https://upload.example.test/legacy/ ")
+    );
 }
 
 /// A confirm that rebuilt would compare an upload with fresh bytes, so a run without the cache fails loudly.
@@ -468,7 +474,7 @@ fn an_index_with_every_file_is_already_satisfied_and_uploads_nothing() {
         preflight(&run, &runner).unwrap(),
         ReleasePreflight::AlreadySatisfied { .. }
     ));
-    assert_eq!(runner.count("twine"), 0);
+    assert_eq!(runner.count("uv"), 0);
 }
 
 /// A rebuild need not match an earlier attempt, so a file already on the index is trusted by name.
@@ -638,7 +644,7 @@ fn a_build_that_produces_no_sdist_is_an_error_before_any_upload() {
         matches!(error, GraphError::BuildOutputIncomplete { missing: "sdist", .. }),
         "{error:?}"
     );
-    assert_eq!(runner.count("twine"), 0);
+    assert_eq!(runner.count("uv"), 0);
 }
 
 /// A build job's output directory and the manifest sealing it.
@@ -727,10 +733,7 @@ fn a_complete_sealed_release_is_satisfied_without_a_build_or_an_upload() {
         preflight_with(&run, &runner, Some(&artifacts)).unwrap(),
         ReleasePreflight::AlreadySatisfied { .. }
     ));
-    assert_eq!(
-        runner.count("twine") + runner.count("python3") + runner.count("python"),
-        0
-    );
+    assert_eq!(runner.count("uv") + runner.count("python3") + runner.count("python"), 0);
 }
 
 /// A rebuild may legitimately differ, but a sealed set may not: the index holding other bytes under a sealed name
@@ -745,7 +748,7 @@ fn an_index_file_with_other_bytes_than_the_sealed_file_is_an_error_before_any_up
     assert!(matches!(error, GraphError::PypiFileDiffers { .. }), "{error:?}");
     let error = publish_and_confirm_with(&run, &runner, Some(&artifacts)).unwrap_err();
     assert!(matches!(error, GraphError::PypiFileDiffers { .. }), "{error:?}");
-    assert_eq!(runner.count("twine"), 0);
+    assert_eq!(runner.count("uv"), 0);
 }
 
 /// A manifest that seals nothing for this release means the build job did not run: building here would run the build
@@ -771,10 +774,7 @@ fn a_manifest_that_seals_no_python_files_is_refused_without_building() {
         ),
         "{error:?}"
     );
-    assert_eq!(
-        runner.count("python3") + runner.count("python") + runner.count("twine"),
-        0
-    );
+    assert_eq!(runner.count("python3") + runner.count("python") + runner.count("uv"), 0);
 }
 
 /// The CI executor follows a credential-free build job, so with no manifest at all it builds nothing itself.
@@ -797,10 +797,7 @@ fn the_ci_route_without_a_manifest_refuses_to_build_beside_the_credentials() {
         ),
         "{error:?}"
     );
-    assert_eq!(
-        runner.count("python3") + runner.count("python") + runner.count("twine"),
-        0
-    );
+    assert_eq!(runner.count("python3") + runner.count("python") + runner.count("uv"), 0);
 }
 
 #[test]
@@ -824,7 +821,7 @@ fn a_sealed_file_swapped_after_verification_is_not_uploaded() {
         let _swapped = swap.apply(&sealed.dir.path().join(WHEEL), b"wheel bytes");
         let error = publish_and_confirm_with(&run, &runner, Some(&artifacts)).unwrap_err();
         assert!(swap.is_refusal(&error), "{swap:?}: {error:?}");
-        assert_eq!(runner.count("twine"), 0, "{swap:?}");
+        assert_eq!(runner.count("uv"), 0, "{swap:?}");
     }
 }
 
@@ -851,5 +848,5 @@ fn a_sealed_file_that_is_not_a_distribution_of_the_release_is_an_error() {
     let runner = PypiRunner::new(&[]);
     let error = publish_and_confirm_with(&run, &runner, Some(&artifacts)).unwrap_err();
     assert!(matches!(error, GraphError::ReleaseInvariant { .. }), "{error:?}");
-    assert_eq!(runner.count("twine"), 0);
+    assert_eq!(runner.count("uv"), 0);
 }

@@ -232,6 +232,7 @@ fn the_github_cli_keeps_its_own_token_and_nothing_else() {
 #[test]
 fn every_credential_the_runner_handles_is_redacted_or_known_not_to_be_secret() {
     const NOT_SECRET: &[&str] = &[
+        "UV_PUBLISH_USERNAME",
         "TWINE_USERNAME",
         "CALLISTO_PUBLISH_NPM_CONFIG",
         "NPM_CONFIG_USERCONFIG",
@@ -257,21 +258,21 @@ fn every_release_credential_reaches_only_the_tools_that_use_it() {
         ("NPM_CONFIG_USERCONFIG", &["npm", "pnpm", "yarn", "bun"]),
         ("NPM_TOKEN", &["npm", "pnpm", "yarn", "bun"]),
         ("NODE_AUTH_TOKEN", &["npm", "pnpm", "yarn", "bun"]),
-        (
-            "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
-            &["npm", "pnpm", "yarn", "bun", "twine"],
-        ),
-        ("ACTIONS_ID_TOKEN_REQUEST_URL", &["npm", "pnpm", "yarn", "bun", "twine"]),
+        ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", &["npm", "pnpm", "yarn", "bun"]),
+        ("ACTIONS_ID_TOKEN_REQUEST_URL", &["npm", "pnpm", "yarn", "bun"]),
         ("CARGO_REGISTRY_TOKEN", &["cargo"]),
         ("GH_TOKEN", &["gh"]),
         ("GITHUB_TOKEN", &["gh"]),
         ("PYPI_TOKEN", &[]),
         ("CALLISTO_PUBLISH_NPM_CONFIG", &[]),
+        ("UV_PUBLISH_TOKEN", &[]),
+        ("UV_PUBLISH_USERNAME", &[]),
+        ("UV_PUBLISH_PASSWORD", &[]),
         ("TWINE_USERNAME", &[]),
         ("TWINE_PASSWORD", &[]),
     ];
     let tools = [
-        "npm", "pnpm", "yarn", "bun", "cargo", "gh", "git", "curl", "uv", "twine", "python3", "env", "sh",
+        "npm", "pnpm", "yarn", "bun", "cargo", "gh", "git", "curl", "uv", "python3", "env", "sh",
     ];
     assert_eq!(
         owners.len(),
@@ -1070,7 +1071,7 @@ fn publisher_live_echo_redacts_secrets_passed_only_in_child_env() {
                 &["-c", &format!("echo stdout={SECRET}; echo stderr={SECRET} >&2")],
                 Path::new("."),
                 Duration::from_secs(5),
-                &[("TWINE_PASSWORD", SECRET)],
+                &[("UV_PUBLISH_PASSWORD", SECRET)],
             )
             .expect("publisher run");
         assert!(out.stdout.contains(SECRET), "captured stdout stays raw");
@@ -1084,7 +1085,7 @@ fn publisher_live_echo_redacts_secrets_passed_only_in_child_env() {
         .arg("runner::tests::publisher_live_echo_redacts_secrets_passed_only_in_child_env")
         .arg("--nocapture")
         .env(CHILD_ENV, "1")
-        .env_remove("TWINE_PASSWORD")
+        .env_remove("UV_PUBLISH_PASSWORD")
         .output()
         .expect("re-exec test binary");
     assert!(output.status.success(), "child failed");

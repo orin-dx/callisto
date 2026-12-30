@@ -59,8 +59,5 @@ fn release_plan_report_flattens_intent_and_omits_empty_diagnostics() {
         value.get("diagnostics").is_none(),
         "empty diagnostics must be omitted: {value}"
     );
-    assert_eq!(
-        crate::report::Report::schema_version(&report),
-        u32::from(ReleaseIntentV1::SCHEMA_VERSION)
-    );
+    assert_eq!(crate::report::Report::schema_version(&report), crate::SCHEMA_VERSION);
 }

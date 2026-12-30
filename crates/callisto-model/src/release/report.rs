@@ -1,10 +1,13 @@
 use serde::{Deserialize, Serialize};
 
-use super::{ArtifactManifestV1, ReleaseIntentV1, ReleaseReceiptV1};
+use schemars::JsonSchema;
+
+use super::{ArtifactManifestV1, ReleaseIntentV1, ReleasePackageId, ReleaseReceiptV1};
+use crate::{CommitSha, Version};
 
 /// `callisto release --format json` report: flattens [`ReleaseReceiptV1`] so its own
 /// fields reach stdout unchanged, through the one envelope every command shares.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ReleaseReport {
     #[serde(flatten)]
@@ -13,10 +16,6 @@ pub struct ReleaseReport {
 
 impl crate::report::Report for ReleaseReport {
     const COMMAND: &'static str = "release";
-
-    fn schema_version(&self) -> u32 {
-        u32::from(ReleaseReceiptV1::SCHEMA_VERSION)
-    }
 
     fn diagnostics(&self) -> &[crate::Diagnostic] {
         &[]
@@ -33,10 +32,6 @@ pub struct ReleaseNothingReport {
 
 impl crate::report::Report for ReleaseNothingReport {
     const COMMAND: &'static str = "release";
-
-    fn schema_version(&self) -> u32 {
-        crate::report::SCHEMA_VERSION
-    }
 
     fn diagnostics(&self) -> &[crate::Diagnostic] {
         &[]
@@ -57,10 +52,6 @@ pub struct ReleaseDryRunReport {
 impl crate::report::Report for ReleaseDryRunReport {
     const COMMAND: &'static str = "release";
 
-    fn schema_version(&self) -> u32 {
-        u32::from(ReleaseIntentV1::SCHEMA_VERSION)
-    }
-
     fn diagnostics(&self) -> &[crate::Diagnostic] {
         &self.diagnostics
     }
@@ -77,10 +68,6 @@ pub struct ReleaseExecuteReport {
 
 impl crate::report::Report for ReleaseExecuteReport {
     const COMMAND: &'static str = "release execute";
-
-    fn schema_version(&self) -> u32 {
-        u32::from(ReleaseReceiptV1::SCHEMA_VERSION)
-    }
 
     fn diagnostics(&self) -> &[crate::Diagnostic] {
         &[]
@@ -100,10 +87,6 @@ pub struct ReleasePlanReport {
 impl crate::report::Report for ReleasePlanReport {
     const COMMAND: &'static str = "release plan";
 
-    fn schema_version(&self) -> u32 {
-        u32::from(ReleaseIntentV1::SCHEMA_VERSION)
-    }
-
     fn diagnostics(&self) -> &[crate::Diagnostic] {
         &self.diagnostics
     }
@@ -120,28 +103,39 @@ pub struct ReleaseArtifactManifestReport {
 impl crate::report::Report for ReleaseArtifactManifestReport {
     const COMMAND: &'static str = "release artifact-manifest";
 
-    fn schema_version(&self) -> u32 {
-        u32::from(ArtifactManifestV1::SCHEMA_VERSION)
-    }
-
     fn diagnostics(&self) -> &[crate::Diagnostic] {
         &[]
     }
 }
 
 /// `callisto release pending --format json` report: merged release commits whose release did not finish.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ReleasePendingReport {
-    pub pending: Vec<serde_json::Value>,
+    pub pending: Vec<PendingReleaseCommit>,
+}
+
+/// A merged release commit whose release did not finish.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingReleaseCommit {
+    /// The release commit: the source to release.
+    pub source: CommitSha,
+    pub packages: Vec<PendingReleasePackage>,
+    /// What the release should have produced and did not: tags, and GitHub releases that are missing or still drafts.
+    pub missing: Vec<String>,
+}
+
+/// A package and the version its release commit releases.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingReleasePackage {
+    pub package: ReleasePackageId,
+    pub version: Version,
 }
 
 impl crate::report::Report for ReleasePendingReport {
     const COMMAND: &'static str = "release pending";
-
-    fn schema_version(&self) -> u32 {
-        crate::SCHEMA_VERSION
-    }
 
     fn diagnostics(&self) -> &[crate::Diagnostic] {
         &[]
@@ -158,10 +152,6 @@ pub struct ReleaseBuildPythonReport {
 impl crate::report::Report for ReleaseBuildPythonReport {
     const COMMAND: &'static str = "release build-python";
 
-    fn schema_version(&self) -> u32 {
-        crate::SCHEMA_VERSION
-    }
-
     fn diagnostics(&self) -> &[crate::Diagnostic] {
         &[]
     }
@@ -177,10 +167,6 @@ pub struct ReleasePackageCargoReport {
 impl crate::report::Report for ReleasePackageCargoReport {
     const COMMAND: &'static str = "release package-cargo";
 
-    fn schema_version(&self) -> u32 {
-        crate::SCHEMA_VERSION
-    }
-
     fn diagnostics(&self) -> &[crate::Diagnostic] {
         &[]
     }
@@ -195,10 +181,6 @@ pub struct ReleasePackNpmReport {
 
 impl crate::report::Report for ReleasePackNpmReport {
     const COMMAND: &'static str = "release pack-npm";
-
-    fn schema_version(&self) -> u32 {
-        crate::SCHEMA_VERSION
-    }
 
     fn diagnostics(&self) -> &[crate::Diagnostic] {
         &[]

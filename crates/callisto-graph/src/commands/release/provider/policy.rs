@@ -14,7 +14,7 @@ use crate::GraphError;
 pub(crate) mod timeouts {
     use std::time::Duration;
 
-    /// `cargo publish`, `npm publish`, `python -m build`, `twine upload`.
+    /// `cargo publish`, `npm publish`, `python -m build`, `uv publish`.
     pub(crate) const PUBLISH: Duration = Duration::from_secs(900);
     /// The subprocess deadline around one registry query (`cargo info`, `npm view`, `curl` PyPI simple index).
     pub(crate) const REGISTRY_QUERY: Duration = Duration::from_secs(300);
@@ -67,7 +67,7 @@ pub(crate) fn observation_backoff(attempt: u32) -> Duration {
 pub(crate) fn default_visibility_window(ecosystem: callisto_model::Ecosystem) -> Duration {
     match ecosystem {
         callisto_model::Ecosystem::Npm | callisto_model::Ecosystem::Pypi => Duration::from_secs(360),
-        _ => Duration::from_secs(120),
+        callisto_model::Ecosystem::Cargo => Duration::from_secs(120),
     }
 }
 

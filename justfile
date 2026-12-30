@@ -89,7 +89,7 @@ features-boundary:
 
 # The local npm, PyPI and Cargo registries the real-registry suites run against, and the Changesets 2.x and 3.x CLIs
 # the compatibility differential runs against, installed under target/real-tools.
-# gunicorn: pypiserver's default backend does a slow getfqdn() bind. setuptools and wheel: the offline Python build.
+# gunicorn: pypiserver's default backend does a slow getfqdn() bind. passlib: its htpasswd auth. setuptools, wheel: offline build.
 install-real-tools:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -112,7 +112,7 @@ install-real-tools:
     PATH="$PWD/$tools/npm/node_modules/.bin:$PATH" changeset --version
     "$tools/changesets-2/node_modules/.bin/changeset" --version
     uv venv -q --seed --allow-existing --python 3.12 "$tools/venv"
-    python_pins="pypiserver==2.4.0 twine==6.2.0 build==1.4.4 poetry==2.2.1 legacy-cgi==2.6.3 gunicorn==26.2.0 setuptools==80.9.0 wheel==0.45.1"
+    python_pins="pypiserver==2.4.0 passlib==1.7.4 build==1.4.4 poetry==2.2.1 legacy-cgi==2.6.3 gunicorn==26.2.0 setuptools==80.9.0 wheel==0.45.1"
     "$tools/venv/bin/python" -m pip install -q $python_pins
     "$tools/venv/bin/python" -m pip download -q -d "$tools/wheels" setuptools==80.9.0 wheel==0.45.1
     cargo install --locked --root "$tools/cargo" cargo-http-registry@0.1.8
