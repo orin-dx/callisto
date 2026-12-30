@@ -1,6 +1,6 @@
 use super::*;
 
-/// `npm --registry`, `twine --repository-url` and a cargo registry token
+/// `npm --registry`, `uv publish --publish-url` and a cargo registry token
 /// are sent to whatever endpoint they are given, so no `http://` registry
 /// may be bound -- loopback included, since the exception only ever existed
 /// to let a test harness serve a registry over the wire.

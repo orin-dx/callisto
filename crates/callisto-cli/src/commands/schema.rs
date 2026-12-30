@@ -1,12 +1,14 @@
 use std::process::ExitCode;
 
 use callisto_model::format::{Changeset, PreState};
-use callisto_model::{InitReport, MatrixReport, ReleaseReceiptV1, SnapshotReport, StatusReport, VersionReport};
+use callisto_model::{
+    InitReport, MatrixReport, ReleasePendingReport, ReleaseReport, SnapshotReport, StatusReport, VersionReport,
+};
 use schemars::schema_for;
 
 use crate::cli::{GlobalArgs, SchemaArgs, SchemaReportType};
 use crate::error::CliError;
-use crate::output::write_stdout;
+use crate::output::{write_stdout, Envelope};
 
 pub fn handle(args: SchemaArgs, _global: &GlobalArgs) -> Result<ExitCode, CliError> {
     let schema = match args.target_type.unwrap_or_default() {
@@ -17,7 +19,8 @@ pub fn handle(args: SchemaArgs, _global: &GlobalArgs) -> Result<ExitCode, CliErr
         SchemaReportType::Changeset => schema_for!(Changeset),
         SchemaReportType::PreState => schema_for!(PreState),
         SchemaReportType::Matrix => schema_for!(MatrixReport),
-        SchemaReportType::ReleaseReceipt => schema_for!(ReleaseReceiptV1),
+        SchemaReportType::ReleaseReceipt => schema_for!(Envelope<ReleaseReport>),
+        SchemaReportType::ReleasePending => schema_for!(Envelope<ReleasePendingReport>),
     };
 
     // A `schemars::Schema` is a plain JSON tree of strings, numbers, and nested maps;

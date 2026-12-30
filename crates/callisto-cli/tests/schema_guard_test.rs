@@ -357,9 +357,10 @@ fn receipt() -> ReleaseReceiptV1 {
 
 #[test]
 fn receipt_schema_validates_durable_operations_evidence_and_digests() {
-    let payload = serde_json::to_value(receipt()).unwrap();
-    assert!(payload.get("command").is_none());
-    assert!(payload.get("dryRun").is_none());
+    let mut payload = serde_json::to_value(receipt()).unwrap();
+    payload["schemaVersion"] = json!(callisto_model::SCHEMA_VERSION);
+    payload["command"] = json!("release execute");
+    payload["dryRun"] = json!(false);
     assert_eq!(payload["outcomes"][0]["operation"]["package"], "cargo/widget-core");
     assert_eq!(payload["outcomes"][0]["operation"]["version"], "1.3.0");
     assert!(payload["intentDigest"].is_string());
@@ -382,16 +383,8 @@ fn receipt_schema_validates_durable_operations_evidence_and_digests() {
             ("/observations/0/observation/evidence/version", json!(130)),
             ("/observations/0/observation/evidence/checksum", json!(["digest"])),
             ("/observations/1/observation/evidence/peeledCommit", json!(false)),
+            ("/dryRun", json!("no")),
         ],
-    );
-    let mut stdout = payload;
-    stdout["command"] = json!("release execute");
-    stdout["dryRun"] = json!(false);
-    let schema = run_schema("release-receipt");
-    let validator = jsonschema::validator_for(&schema).unwrap();
-    assert!(
-        !validator.is_valid(&stdout),
-        "durable receipt schema must reject stdout metadata"
     );
 }
 
@@ -524,7 +517,15 @@ fn diagnostic_code_wire_names_are_stable() {
 fn durable_release_wire_shapes_match_their_schema_version() {
     let receipt = run_schema("release-receipt");
     let (req, props) = required_and_props(&receipt);
-    let expected = set(&["schemaVersion", "intentDigest", "envelope", "outcomes", "observations"]);
+    let expected = set(&[
+        "schemaVersion",
+        "command",
+        "dryRun",
+        "intentDigest",
+        "envelope",
+        "outcomes",
+        "observations",
+    ]);
     assert_eq!(req, expected);
     assert_eq!(props, expected);
 

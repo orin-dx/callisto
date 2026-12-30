@@ -9,7 +9,7 @@ Status: Accepted (implemented in #143)
 
 ## Decision
 
-Callisto decides what to publish and in what order, then runs the ecosystem tool as a subprocess through `CommandRunner`: `cargo`; `npm` (publishing a tarball packed by `npm`, `pnpm`, `yarn` or `bun`); `python -m build` then `twine`; `gh`. The tool uses whatever credentials it finds and reports its own auth errors. Before each effect callisto observes provider state itself (`cargo info`, `npm view`, `curl` against the PyPI simple index, `gh api`, `git ls-remote`) and retries only those read-only observations (`retry_observation`, `crates/callisto-graph/src/commands/release/provider/policy.rs`). Callisto links no HTTP client crate and runs no credential pre-flight.
+Callisto decides what to publish and in what order, then runs the ecosystem tool as a subprocess through `CommandRunner`: `cargo`; `npm` (publishing a tarball packed by `npm`, `pnpm`, `yarn` or `bun`); `python -m build` then `uv publish`; `gh`. The tool uses whatever credentials it finds and reports its own auth errors. Before each effect callisto observes provider state itself (`cargo info`, `npm view`, `curl` against the PyPI simple index, `gh api`, `git ls-remote`) and retries only those read-only observations (`retry_observation`, `crates/callisto-graph/src/commands/release/provider/policy.rs`). Callisto links no HTTP client crate and runs no credential pre-flight.
 
 ## Options considered
 
@@ -18,7 +18,7 @@ Callisto decides what to publish and in what order, then runs the ecosystem tool
 
 ## Consequences
 
-- Publishing uses each tool's native authentication. Observation must also reach the same destination: PyPI's curl read is not automatically authenticated by Twine's environment, and private-index route support needs an explicit boundary.
+- Publishing uses each tool's native authentication. Observation must also reach the same destination: PyPI's curl read is not automatically authenticated by uv's environment, and private-index route support needs an explicit boundary.
 - A missing credential surfaces mid-release as E163 (E164 for `gh`), carrying the tool's redacted stderr. Effects before it have landed; a rerun adopts them (ADR 3).
 - Callisto parses tool output to classify results (for example "already published"), so a tool's output change can break classification (`crates/callisto-graph/src/commands/registry_argv.rs`).
 - Every release machine needs the tools on `PATH`.
@@ -26,7 +26,7 @@ Callisto decides what to publish and in what order, then runs the ecosystem tool
 
 ## Enforcement
 
-- None automated. The fixed programs are in `crates/callisto-graph/src/commands/release/provider/policy.rs` (`programs`: git, gh, cargo, npm, curl); the pack programs (pnpm, yarn, bun), the Python build and upload programs (`python3` or `python`, twine) and the `npm publish` argv are built in `crates/callisto-graph/src/commands/registry_argv.rs`.
+- None automated. The fixed programs are in `crates/callisto-graph/src/commands/release/provider/policy.rs` (`programs`: git, gh, cargo, npm, curl); the pack programs (pnpm, yarn, bun), the Python build and upload programs (`python3` or `python`, uv) and the `npm publish` argv are built in `crates/callisto-graph/src/commands/registry_argv.rs`.
 - No HTTP client crate (`reqwest`, `ureq`, `octocrab`, `hyper`) appears in `Cargo.lock`; nothing checks this.
 
 ## Revisit when

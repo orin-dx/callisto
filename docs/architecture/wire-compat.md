@@ -31,6 +31,6 @@ Before 1.0, each Callisto build reads only the file versions it writes. A file w
 
 - The receipt's version does not track its nested types: the envelope and the operation role vocabulary changed while the receipt's version stayed the same.
 - No production code decodes a receipt or an envelope from bytes. Their decode gates and the receipt schema are exercised by tests only.
-- `callisto schema --type release-receipt` is the only published release schema, and its `schemaVersion` is an unconstrained integer. `callisto schema --type snapshot` is the `snapshot` command's report, not `ReleaseInputSnapshotV1`.
+- `callisto schema --type release-receipt` and `--type release-pending` are the only published release schemas; both describe stdout, not files, and their `schemaVersion` is an unconstrained integer. `callisto schema --type snapshot` is the `snapshot` command's report, not `ReleaseInputSnapshotV1`.
 - The digest transcript version is one constant shared by the decision, snapshot, intent and registry-binding digests.
 - The generated consumer workflow passes the intent and manifest between jobs without a checksum or comparison step, which this repository's own release workflow has.

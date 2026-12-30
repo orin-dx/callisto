@@ -332,13 +332,7 @@ jobs:
     permissions: __EXECUTE_PERMISSIONS__
     steps:
       - uses: orin-dx/callisto/.github/actions/setup-callisto@__COMMIT__ # v__VERSION__
-      - name: Install twine
-        if: needs.plan.outputs.has_python == 'true'
-        run: |
-          set -euo pipefail
-          python3 -m venv "$RUNNER_TEMP/publish-venv"
-          "$RUNNER_TEMP/publish-venv/bin/python" -m pip install --quiet __TWINE__
-          echo "$RUNNER_TEMP/publish-venv/bin" >> "$GITHUB_PATH"
+      __UV_PUBLISH_STEP__
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: "${{ needs.plan.outputs.source }}", fetch-depth: 0} # zizmor: ignore[artipacked] tag push needs persisted credentials
       # Downloads land under $RUNNER_TEMP: `release execute` requires a clean worktree.

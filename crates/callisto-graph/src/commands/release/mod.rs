@@ -86,7 +86,7 @@ pub use local::{
     ci_release_route, origin_tag_probe, plan_loaded_release, plan_workspace_release, plan_workspace_release_offline,
     CiReleaseRoute, LocalReleasePlan, LocalReleaseSource, OriginTagProbe,
 };
-pub use pending::{pending_releases, PendingRelease};
+pub use pending::pending_releases;
 pub(crate) use provider::policy::{programs, timeouts};
 pub use provider::{ReleasePreflight, ReleaseProviderSet};
 
