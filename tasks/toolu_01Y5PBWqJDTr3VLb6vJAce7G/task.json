@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01Y5PBWqJDTr3VLb6vJAce7G",
+  "agent_id": "a934ded4118d5983c",
+  "subagent_type": "general-purpose",
+  "task_description": "Map Callisto internal architecture",
+  "token_usage": {
+    "input_tokens": 92,
+    "cache_creation_tokens": 133972,
+    "cache_read_tokens": 4934017,
+    "output_tokens": 26049,
+    "api_call_count": 46
+  },
+  "started_at": "2026-12-29T20:40:16.811267-08:00",
+  "completed_at": "2026-12-29T20:45:46.318965-08:00"
+}

@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_016N1xyTyGDH7jDqsjTokooq",
+  "agent_id": "ab8fdbc086481b6a8",
+  "subagent_type": "general-purpose",
+  "task_description": "Research multi-ecosystem release tools",
+  "token_usage": {
+    "input_tokens": 34,
+    "cache_creation_tokens": 95182,
+    "cache_read_tokens": 1342946,
+    "output_tokens": 15038,
+    "api_call_count": 17
+  },
+  "started_at": "2026-12-29T20:40:16.809416-08:00",
+  "completed_at": "2026-12-29T20:44:38.567282-08:00"
+}

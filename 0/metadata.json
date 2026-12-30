@@ -1,0 +1,141 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MB3MWT68XBYAXFDB8VHH21RK",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-30T14:15:54.191023Z",
+  "branch": "worktree-wp-uv-publish",
+  "checkpoints_count": 16,
+  "save_step_count": 1,
+  "files_touched": [
+    ".changeset/silent-foxes-soar.md",
+    "crates/callisto-graph/src/commands/init.rs",
+    "crates/callisto-graph/src/commands/release/provider/policy.rs",
+    "crates/callisto-graph/src/commands/release/provider/registry/pypi.rs",
+    "crates/callisto-graph/src/commands/release/provider/registry/tests.rs",
+    "crates/callisto-model/src/registry.rs",
+    "docs/publishing.md"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "0f85b0629265",
+  "previous_checkpoint_id": "01MB2FZ24D3J8P2YW6TTVMHD59",
+  "checkpoint_transcript_start": 10344,
+  "transcript_lines_at_start": 10344,
+  "compact_transcript_start": 688,
+  "token_usage": {
+    "input_tokens": 146,
+    "cache_creation_tokens": 425562,
+    "cache_read_tokens": 15652562,
+    "output_tokens": 94208,
+    "api_call_count": 73,
+    "subagent_tokens": {
+      "input_tokens": 316,
+      "cache_creation_tokens": 691750,
+      "cache_read_tokens": 18730564,
+      "output_tokens": 96687,
+      "api_call_count": 158
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 1200,
+    "cache_creation_tokens": 2485043,
+    "cache_read_tokens": 136343332,
+    "output_tokens": 363226,
+    "api_call_count": 600,
+    "subagent_tokens": {
+      "input_tokens": 1614,
+      "cache_creation_tokens": 2398237,
+      "cache_read_tokens": 85581222,
+      "output_tokens": 400260,
+      "api_call_count": 804
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 406,
+    "layers": {
+      "betterleaks": 6,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 11,
+      "credentialed_uri": 0,
+      "entropy": 389,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 65
+  },
+  "summary": {
+    "intent": "Get Callisto PRs #753 (single release stdout schemaVersion) and #754 (uv publish replacing twine) reviewed and merged, then evaluate whether the architecture (per-ecosystem logic, credential modeling) should change to support more languages while staying simple and elegant.",
+    "outcome": "Reviewed #754 in full and found gaps; ran architecture research and iterated the recommendation down from a heavy 10-step roadmap to a scoped ADR 14 proposal (extend existing per-ecosystem traits, per-adapter credential declarations). Started R1-R4/R7 read-only research agents and made the #754 fixes (token-wins-over-username, visibility-window `_ =>` arm removal, uv pin, doc comment fix, TLS/.pypirc docs and changeset), committed and running gates.",
+    "learnings": {
+      "repo": [
+        "Credentials have no type or trait: CredentialPolicy is five hand-maintained &str lists plus a program-name match, and the same secret-to-tool mapping is written in run-release.sh, init.rs templates and Rust.",
+        "Five per-ecosystem traits already exist (Manifest, ProjectLocator, Versioning, DependencyResolver, RegistryEcosystem); lockfile refresh, pack/seal, workflow fragments and visibility windows still sit outside them.",
+        "docs/architecture/polyglot-v1.md forbids a public adapter framework or plugin protocol; Go and NuGet are model checks only, and the model expands only when a supported fixture shows a missing responsibility.",
+        "Six recorded Brain decisions (e.g. fact:b65973df) deliberately kept separate credential lists; revisiting requires demonstrated drift or a design that removes more complexity than it adds.",
+        "AGENTS.md rules: no cargo features, no `_ =>` arms on own enums, no hand-maintained lists, unit tests in tests.rs, new keys/codes are permanent, and prove foreign formats with the real tool.",
+        "release-pr verify requires decide's output at version 2, so release-pr stdout deliberately keeps its own schemaVersion.",
+        "The release PR job already follows GitHub guidance (permissions: {} at workflow level, write only in release PR and execute jobs, GH_TOKEN only on the action step); splitting it was considered and rejected.",
+        "In uv 0.12.19 the system-cert flag is UV_SYSTEM_CERTS (not UV_NATIVE_TLS); uv ignores REQUESTS_CA_BUNDLE and ~/.pypirc, and --no-config blocks uv config-file TLS settings.",
+        "TWINE_* credential entries were still listed after twine removal; the three copies of the credential redaction test live in model, cli/runner and graph registry tests."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-model/src/registry.rs",
+          "line": 258,
+          "finding": "CredentialPolicy is an empty struct holding hand-maintained name lists; ownership is by tool basename, so uv lock and uv publish can't be distinguished."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/release/provider/policy.rs",
+          "line": 70,
+          "finding": "default_visibility_window had a `_ =>` arm on Ecosystem that would silently give a new ecosystem Cargo's timeout; removed in the #754 fixes."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/release/provider/registry.rs",
+          "line": 209,
+          "finding": "RegistryEcosystem trait (observe_once, publish, classify, preflight, confirm, defers_confirmation) is the natural home for credential declarations and auth choice."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/init.rs",
+          "line": 1264,
+          "finding": "init.rs generates per-ecosystem workflow steps and hard-codes token names and tool version pins (PNPM_VERSION/BUN_VERSION/UV_PUBLISH_VERSION)."
+        }
+      ],
+      "workflow": [
+        "The user pushed back when I recommended decisions before reading recorded ADRs and memory; read prior decisions and code before proposing architecture changes.",
+        "Calibrate security recommendations against GitHub guidance and industry norms; I over-engineered (job split, refuse mode: release) and had to retract.",
+        "Verify tool flag and env var names against the installed tool version rather than memory.",
+        "Run read-only research subagents in parallel while making code fixes in the worktree to avoid collisions.",
+        "Subagent reports are model output, not user authority; spot-check high-severity claims against the code before acting on them."
+      ]
+    },
+    "friction": [
+      "Recommended three decisions before reading ADRs and recorded decisions; two did not survive and the user called it out.",
+      "Overbuilt the architecture evaluation (10-step roadmap, many speculative fixes) against the user's 'simple and elegant' brief, then swung too far the other way before settling.",
+      "Session could only write inside its worktree, so findings ledger rows in the shared checkout couldn't be recorded.",
+      "Some research fetches failed (changesets source 404, Nx guide 502, gh api TLS error).",
+      "Earlier claim about adding TWINE entries was wrong: main already had them and the agent had removed them, so the net change was none.",
+      "I misremembered uv's TLS env var name (UV_NATIVE_TLS vs UV_SYSTEM_CERTS)."
+    ],
+    "open_items": [
+      "Fix #753 changeset: move the release-receipt schema change into the Breaking: paragraph.",
+      "Finish verifying #754 fixes (pre-push, doc-check, ci were running at end) and push.",
+      "Await R1-R4 and R7 research agent results.",
+      "Draft ADR 14 (Proposed) covering adapter trait surfaces, credential declarations/auth choice, adapters-return-data principle, conformance suite, Go/NuGet check, rejected options.",
+      "Write a docs/projects plan with slice order (PyPI, npm, Cargo, lockfile refresh, pack/seal, workflow fragments, visibility windows, conformance suite).",
+      "Spike trusted publishing (OIDC) on real GitHub Actions for PyPI/uv, crates.io and npm; needs user OK to push a scratch branch.",
+      "Unverified: Linux-only real-registry test has not run; uv trusted publishing untested on real Actions.",
+      "Open decisions for user: supersede recorded credential-list decisions, accept ADR 14, whether adapters may override the shared tag template for Go, trusted publishing in v1 scope, timing relative to 0.25 release.",
+      "Next Wave 2 work: build_artifact_manifest move (2C), test harness into callisto-fixtures (2B), 1C follow-ups; merge the three duplicate credential tests later.",
+      "Possible later ideas: property-based fault injection on release simulator, differential fuzzing of version grammars, corpus testing on real monorepos, attestations for npm/PyPI files, check whether just ci runs tests twice.",
+      "Optionally scope GH_TOKEN to inner action steps and add docs/publishing.md guidance on tag rulesets, immutable releases and Actions-approval settings.",
+      "Correct or replace the architecture evaluation artifact page, which still lists rejected items as decisions."
+    ]
+  }
+}
