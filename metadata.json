@@ -1,0 +1,52 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB6V3GDXPFH71P0C3R900PAE",
+  "strategy": "manual-commit",
+  "branch": "wp-adopt-bytes",
+  "checkpoints_count": 8,
+  "files_touched": [
+    ".changeset/swift-badgers-pounce.md",
+    "Cargo.lock",
+    "crates/callisto-graph/Cargo.toml",
+    "crates/callisto-graph/src/commands/registry_argv.rs",
+    "crates/callisto-graph/src/commands/release/provider/registry.rs",
+    "crates/callisto-graph/src/commands/release/provider/registry/cargo.rs",
+    "crates/callisto-graph/src/commands/release/provider/registry/npm.rs",
+    "crates/callisto-graph/src/commands/release/provider/registry/pypi.rs",
+    "crates/callisto-graph/src/commands/release/provider/registry/tests.rs",
+    "docs/publishing.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 24,
+    "cache_creation_tokens": 36392,
+    "cache_read_tokens": 3477181,
+    "output_tokens": 14812,
+    "api_call_count": 12
+  },
+  "redaction": {
+    "replacements": 675,
+    "layers": {
+      "betterleaks": 47,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 587,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "31d4719d0978df5250dcec3571c34c0f9a157fe8"
+  ]
+}
