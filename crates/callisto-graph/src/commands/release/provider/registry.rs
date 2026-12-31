@@ -420,6 +420,29 @@ pub(crate) trait CredentialEnv {
     fn vars(&self) -> Vec<(std::ffi::OsString, std::ffi::OsString)>;
 }
 
+/// GitHub's request for the job's OIDC token, which only a publisher is handed: trusted publishing and provenance.
+pub(super) struct IdentityTokenRequest {
+    token: Option<String>,
+    url: Option<String>,
+}
+
+impl IdentityTokenRequest {
+    fn resolve(env: &dyn CredentialEnv) -> Self {
+        Self {
+            token: env.var("ACTIONS_ID_TOKEN_REQUEST_TOKEN"),
+            url: env.var("ACTIONS_ID_TOKEN_REQUEST_URL"),
+        }
+    }
+
+    fn into_env(self) -> impl Iterator<Item = (String, String)> {
+        let Self { token, url } = self;
+        let named = |name: &str, value: Option<String>| value.map(|value| (name.to_owned(), value));
+        named("ACTIONS_ID_TOKEN_REQUEST_TOKEN", token)
+            .into_iter()
+            .chain(named("ACTIONS_ID_TOKEN_REQUEST_URL", url))
+    }
+}
+
 struct ProcessEnv;
 
 impl CredentialEnv for ProcessEnv {

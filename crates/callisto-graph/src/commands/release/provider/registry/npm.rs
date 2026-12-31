@@ -10,11 +10,12 @@ fn publish_npm_config() -> Option<String> {
     env_value(PUBLISH_NPM_CONFIG_ENV)
 }
 
-/// What `npm publish` authenticates with. Both are optional and independent: the config may name the token, and
-/// without either npm reads the user's own npmrc.
+/// What `npm publish` authenticates with. All are optional and independent: the config may name the token, and
+/// without a token or config npm reads the user's own npmrc or uses trusted publishing.
 pub(super) struct NpmCredentials {
     token: Option<String>,
     userconfig: Option<String>,
+    identity: IdentityTokenRequest,
 }
 
 impl NpmCredentials {
@@ -22,14 +23,19 @@ impl NpmCredentials {
         Self {
             token: env.var("NPM_TOKEN"),
             userconfig: env.var(PUBLISH_NPM_CONFIG_ENV),
+            identity: IdentityTokenRequest::resolve(env),
         }
     }
 
     fn into_env(self) -> Vec<(String, String)> {
-        let Self { token, userconfig } = self;
+        let Self {
+            token,
+            userconfig,
+            identity,
+        } = self;
         let token = token.map(|token| ("NPM_TOKEN".to_owned(), token));
         let userconfig = userconfig.map(|config| ("NPM_CONFIG_USERCONFIG".to_owned(), config));
-        token.into_iter().chain(userconfig).collect()
+        token.into_iter().chain(userconfig).chain(identity.into_env()).collect()
     }
 }
 

@@ -261,7 +261,7 @@ impl CredentialPolicy {
     /// Every release credential environment variable handled across build isolation, publisher runs, and child
     /// processes.
     pub const RELEASE_CREDENTIALS: &[&str] = &[
-        // The job's OIDC request: npm reads it for provenance and trusted publishing; `uv publish` gets it explicitly.
+        // The job's OIDC request: no child inherits it; the npm and PyPI publishers are handed it explicitly.
         "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
         "ACTIONS_ID_TOKEN_REQUEST_URL",
         "CARGO_REGISTRY_TOKEN",
@@ -316,8 +316,6 @@ impl CredentialPolicy {
                 "NPM_CONFIG_USERCONFIG",
                 "NPM_TOKEN",
                 "NODE_AUTH_TOKEN",
-                "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
-                "ACTIONS_ID_TOKEN_REQUEST_URL",
             ],
             "cargo" => &["CARGO_REGISTRY_TOKEN"],
             // `gh` reads GH_TOKEN, and GITHUB_TOKEN when that is unset; it runs the attestation check and every forge

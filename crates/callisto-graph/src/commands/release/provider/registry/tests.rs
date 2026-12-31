@@ -1972,3 +1972,23 @@ fn cargo_publish_uses_publisher_runner_with_only_the_target_registry_token() {
         },
     );
 }
+
+/// No child inherits the OIDC request, so trusted publishing works only if the publisher is handed it.
+#[test]
+fn npm_publisher_environment_hands_npm_the_oidc_request() {
+    let env = publisher_env(
+        Ecosystem::Npm,
+        "npm",
+        &[
+            ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "oidc"),
+            ("ACTIONS_ID_TOKEN_REQUEST_URL", "https://oidc.example"),
+        ],
+    );
+    assert_eq!(
+        env,
+        owned(&[
+            ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "oidc"),
+            ("ACTIONS_ID_TOKEN_REQUEST_URL", "https://oidc.example"),
+        ])
+    );
+}
