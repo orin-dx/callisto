@@ -39,7 +39,7 @@ impl Clone for ByPackageCache {
 struct ByPackage {
     native: HashMap<PackageId, Vec<NativeName>>,
     platform: HashMap<PackageId, Vec<String>>,
-    ecosystems: [bool; 3],
+    ecosystems: [bool; Ecosystem::CANONICAL.len()],
 }
 
 impl IdentityIndex {
