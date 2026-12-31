@@ -18,6 +18,8 @@ pub(crate) mod timeouts {
     pub(crate) const PUBLISH: Duration = Duration::from_secs(900);
     /// The subprocess deadline around one registry query (`cargo info`, `npm view`, `curl` PyPI simple index).
     pub(crate) const REGISTRY_QUERY: Duration = Duration::from_secs(300);
+    /// One lockfile refresh (`cargo update`, `npm install`, `uv lock` and their siblings) during `version`.
+    pub(crate) const LOCKFILE_REFRESH: Duration = Duration::from_secs(900);
     /// `gh attestation verify`.
     pub(crate) const ATTESTATION_VERIFY: Duration = Duration::from_secs(120);
     /// `gh api`.

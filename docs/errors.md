@@ -222,7 +222,7 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 | E022 | Executing external program is not supported on this surface |
 | E023 | External program exited non-zero |
 | E024 | Failed to start external program |
-| E025 | External program timed out (publish commands default to `15m`; configure `publish-timeout` under `[registries]`) |
+| E025 | External program timed out (publish commands default to `15m`; configure `publish-timeout` under `[registries]`. A lockfile refresh is stopped after `15m`) |
 | E026 | Git commit walk failed |
 | E051 | Git command failed |
 | E052 | Git reference or tag was not found |
