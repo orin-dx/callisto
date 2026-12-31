@@ -3178,3 +3178,43 @@ fn preview_version_plan_omits_unchanged_files_and_handles_delete_pre_json() {
     assert_eq!(diffs[0].original, pre_json);
     assert_eq!(diffs[0].proposed, "");
 }
+
+/// A hung package manager must not hang `version`, so a refresh only ever runs with a deadline.
+#[test]
+fn lockfile_refresh_runs_with_a_deadline() {
+    struct DeadlineOnly;
+    impl CommandRunner for DeadlineOnly {
+        fn run(&self, program: &str, _: &[&str], _: &Path) -> Result<CommandOutput, CommandError> {
+            Err(CommandError::NotFound {
+                program: format!("{program} without a deadline"),
+            })
+        }
+
+        fn run_with_stdin(
+            &self,
+            program: &str,
+            args: &[&str],
+            cwd: &Path,
+            _: &[u8],
+        ) -> Result<CommandOutput, CommandError> {
+            self.run(program, args, cwd)
+        }
+
+        fn run_with_timeout(
+            &self,
+            _: &str,
+            _: &[&str],
+            _: &Path,
+            _: std::time::Duration,
+        ) -> Result<CommandOutput, CommandError> {
+            Ok(CommandOutput {
+                exit_code: Some(0),
+                stdout: String::new(),
+                stderr: String::new(),
+            })
+        }
+    }
+
+    let result = run_lockfile_refresh(&DeadlineOnly, Path::new("."), "Cargo.lock", "cargo", &["update"]);
+    assert!(result.is_ok(), "{result:?}");
+}

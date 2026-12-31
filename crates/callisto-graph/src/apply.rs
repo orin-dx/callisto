@@ -13,6 +13,7 @@ use crate::cascade::DepWriteTarget;
 use crate::cascade::SpecRewrite;
 use crate::commands::init::PythonLockfileManager;
 use crate::commands::registry_argv::NpmPackageManager;
+use crate::commands::release::timeouts;
 use crate::error::GraphError;
 use crate::plan::{OptionalDepUpdate, PlatformWrite, VersionPlan, VersionWriteTarget};
 use crate::workspace_owner::{WorkspaceOwnerCache, NPM_LOCKFILES, PYPI_LOCKFILES};
@@ -832,7 +833,7 @@ fn pypi_lockfile_refreshes<R: CommandRunner>(
         .find(|(_, (_, manager, _))| *manager == PythonLockfileManager::Poetry)
     {
         let program = manager.program();
-        let output = runner.run(program, &["--version"], &root.join(dir))?;
+        let output = runner.run_with_timeout(program, &["--version"], &root.join(dir), timeouts::LOCKFILE_REFRESH)?;
         if !output.success() {
             return Err(GraphError::Command(CommandError::Failed {
                 program: program.to_string(),
@@ -980,7 +981,7 @@ fn run_lockfile_refresh<R: CommandRunner>(
     args: &[&str],
 ) -> Result<LockfileRefreshResult, GraphError> {
     let refresh_command = format!("{program} {}", args.join(" "));
-    let out = runner.run(program, args, root)?;
+    let out = runner.run_with_timeout(program, args, root, timeouts::LOCKFILE_REFRESH)?;
     if !out.success() {
         return Err(GraphError::LockfileRefreshFailed {
             filename: PathBuf::from(filename),
