@@ -1,5 +1,19 @@
 # callisto-graph
 
+## 0.25.0
+
+_2026-12-31 · [compare](https://github.com/orin-dx/callisto/compare/callisto-graph@0.24.0...callisto-graph@0.25.0)_
+
+### Minor Changes
+
+- Released together with the `workspace` fixed group.
+
+### Patch Changes
+
+- Dependency updates
+  - `callisto-manifests` → `0.25.0`
+  - `callisto-model` → `0.25.0`
+
 ## 0.24.0
 
 _2026-12-29 · [compare](https://github.com/orin-dx/callisto/compare/callisto-graph@0.23.0...callisto-graph@0.24.0)_
