@@ -651,7 +651,9 @@ fn is_version_lockfile(file_name: &str) -> bool {
     file_name == crate::workspace_owner::CARGO_LOCKFILE
         || file_name == "npm-shrinkwrap.json"
         || crate::workspace_owner::NPM_LOCKFILES.contains(&file_name)
-        || crate::workspace_owner::PYPI_REFRESH_LOCKFILES.contains(&file_name)
+        || crate::apply::PYPI_REFRESH
+            .iter()
+            .any(|(lockfile, _, _)| *lockfile == file_name)
 }
 
 /// Whether a version commit may change `path`: a manifest or lockfile anywhere, a package's changelog, the decision
