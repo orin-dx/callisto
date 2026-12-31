@@ -1,0 +1,44 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB7814MEN7ZAET76HEBGRTCW",
+  "strategy": "manual-commit",
+  "branch": "wp-ci-warm-deps",
+  "checkpoints_count": 3,
+  "files_touched": [
+    ".github/scripts/classify-changes.sh",
+    ".github/workflows/callisto-ci.yml"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 2,
+    "cache_creation_tokens": 2568,
+    "cache_read_tokens": 362756,
+    "output_tokens": 1030,
+    "api_call_count": 1
+  },
+  "redaction": {
+    "replacements": 683,
+    "layers": {
+      "betterleaks": 47,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 595,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "f79011f7e8781f42389fb7a6323c815750239fdf"
+  ]
+}
