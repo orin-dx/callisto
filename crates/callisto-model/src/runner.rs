@@ -3,13 +3,17 @@
 use std::io::{Read, Write};
 use std::path::Path;
 use std::process::Stdio;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use crate::{redact_known_secrets, CommandError, CommandOutput, CredentialPolicy};
 
 /// Caps retained subprocess output; the pipe is still drained past the cap so a chatty child cannot block.
 pub const MAX_CAPTURED_OUTPUT_BYTES: usize = 10 * 1024 * 1024;
+
+/// Serializes spawns: macOS has no `pipe2`, so a concurrent spawn can inherit another child's pipe before it is
+/// marked close-on-exec and hold it open after that child exits.
+static SPAWN_LOCK: Mutex<()> = Mutex::new(());
 
 /// Grace period to wait for output-reader threads after the direct child has exited or been killed.
 pub const READER_GRACE: Duration = Duration::from_secs(3);
@@ -140,7 +144,11 @@ where
         })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = command.spawn().map_err(|e| {
+    let spawned = {
+        let _serialized = SPAWN_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+        command.spawn()
+    };
+    let mut child = spawned.map_err(|e| {
         if e.kind() == std::io::ErrorKind::NotFound {
             CommandError::NotFound {
                 program: program.to_string(),
