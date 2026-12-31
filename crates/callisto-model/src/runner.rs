@@ -6,6 +6,7 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use crate::terminal::terminal_safe;
 use crate::{redact_known_secrets, CommandError, CommandOutput, CredentialPolicy};
 
 /// Caps retained subprocess output; the pipe is still drained past the cap so a chatty child cannot block.
@@ -80,7 +81,7 @@ pub fn capture_stream(
         if line.last() == Some(&b'\r') {
             line.pop();
         }
-        let line = redact_known_secrets(&String::from_utf8_lossy(line), secrets);
+        let line = terminal_safe(&redact_known_secrets(&String::from_utf8_lossy(line), secrets));
         on_line(&line);
     };
     let failed = loop {

@@ -448,7 +448,10 @@ impl CredentialPolicy {
 /// Reads the environment, so it is deliberately not the pure primitive;
 /// unit tests target [`redact_known_secrets`] with an explicit secret list.
 pub fn redact_command_stderr(stderr: &str) -> String {
-    redact_known_secrets(stderr, &known_credential_env_values(std::env::vars()))
+    crate::terminal::terminal_safe(&redact_known_secrets(
+        stderr,
+        &known_credential_env_values(std::env::vars()),
+    ))
 }
 
 /// Strips a URL's userinfo (`user:pass@` between `scheme://` and the

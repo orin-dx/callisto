@@ -68,6 +68,9 @@ pub use registry::*;
 
 pub mod runner;
 
+/// Cleans foreign text for a terminal or CI log.
+pub mod terminal;
+
 pub mod release;
 pub use release::*;
 
