@@ -1,0 +1,45 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB6VAR4374TZHJPC0G05QSKK",
+  "strategy": "manual-commit",
+  "branch": "wp-toolchain-prime",
+  "checkpoints_count": 8,
+  "files_touched": [
+    ".changeset/clever-falcons-sprint.md",
+    ".github/actions/callisto-action/scripts/run-release.sh",
+    ".github/actions/callisto-validate/action.yml"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 18,
+    "cache_creation_tokens": 13512,
+    "cache_read_tokens": 2795783,
+    "output_tokens": 7637,
+    "api_call_count": 9
+  },
+  "redaction": {
+    "replacements": 675,
+    "layers": {
+      "betterleaks": 47,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 587,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "f9e2a3dc984fdd648ad461512f9cd4efd7efd93f"
+  ]
+}
