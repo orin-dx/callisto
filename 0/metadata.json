@@ -1,0 +1,239 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB6THAEC4J5Q9A12KD654N14",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-31T19:52:05.039157Z",
+  "branch": "wp-cargo-provider-pin",
+  "checkpoints_count": 8,
+  "save_step_count": 1,
+  "files_touched": [
+    ".changeset/radiant-falcons-race.md",
+    "crates/callisto-model/src/registry.rs",
+    "crates/callisto-model/src/registry/tests.rs",
+    "docs/publishing.md"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "a4862077caa2",
+  "previous_checkpoint_id": "01MB6QJP3KZD7JPP8G1ZRVHXG5",
+  "checkpoint_transcript_start": 17804,
+  "transcript_lines_at_start": 17804,
+  "compact_transcript_start": 1212,
+  "token_usage": {
+    "input_tokens": 86,
+    "cache_creation_tokens": 62093,
+    "cache_read_tokens": 9970444,
+    "output_tokens": 30826,
+    "api_call_count": 43
+  },
+  "session_token_usage": {
+    "input_tokens": 1824,
+    "cache_creation_tokens": 4182517,
+    "cache_read_tokens": 208111141,
+    "output_tokens": 571847,
+    "api_call_count": 912,
+    "subagent_tokens": {
+      "input_tokens": 2458,
+      "cache_creation_tokens": 4142170,
+      "cache_read_tokens": 124705590,
+      "output_tokens": 648625,
+      "api_call_count": 1213
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 671,
+    "layers": {
+      "betterleaks": 47,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 583,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01TXGzVNKDGyeCxYJnqKkSMN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5c869fe57b1b",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 14254,
+        "end": 14255,
+        "entry_ids": [
+          "fc1e3c2f-ef02-4125-9e9b-3a08188d9642"
+        ],
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:27:31.732284Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "bd713a226bb3",
+      "timestamp": "2026-12-31T17:27:31.732284Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:28:27.393926Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "0eda8fe047a0",
+      "timestamp": "2026-12-31T17:28:27.393926Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:29:50.669747Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "86c0a3ebb736",
+      "timestamp": "2026-12-31T17:29:50.669747Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01RNMxZnGjHnkwt6qvroDBCb",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:pr"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "b89977a4f95d",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 16572,
+        "end": 16573,
+        "entry_ids": [
+          "cb972072-e248-465f-bc07-39c36dec5fef"
+        ],
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:pr",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 103
+  },
+  "summary": {
+    "intent": "Continue the architecture and performance evaluation of Callisto: get the 0.25.0 release out, reduce macOS CI load, and implement remaining evaluation items (Cargo credential provider pin, byte-based rerun adoption), opening PRs for finished work quickly.",
+    "outcome": "PRs #767-#770 were merged and 0.25.0 was published to crates.io and GitHub. The evaluation report was updated with current status, and the Cargo credential provider pin was implemented with tests, a changeset and docs, then committed and pushed for a PR. Byte-based adoption was not started in this session.",
+    "learnings": {
+      "repo": [
+        "The release workflow requires the whole CI run on the release commit to succeed and treats a cancelled run as a failure, so cancelling macOS jobs via concurrency cancel-in-progress could block a release.",
+        "The cache-warming job from #758 runs a macOS job on every push to main, adding to macOS runner contention across the org (firkin, monokl, callisto).",
+        "Gates for PRs are `just pre-push`, `just doc-check` and `just test` (3046 tests passed on #770).",
+        "0.25.0 has two breaking changes: PyPI publishing now uses `uv publish`, and release stdout prints `schemaVersion: 1`. Python-publishing repos must regenerate workflows with `callisto init --workflow --stdout`.",
+        "The release run on main is what creates the next release PR, so it does not appear until that run finishes.",
+        "A repo's `.cargo/config.toml` can make cargo run a credential provider program in the job holding the registry token. Pinning the global provider does not stop a per-registry setting, but `CARGO_REGISTRY_CREDENTIAL_PROVIDER=cargo:token` does.",
+        "The provider pin is applied where child environments are built (crates/callisto-model/src/registry.rs) so every cargo child carrying a token is covered, and only when Callisto already has a token so local keychain setups still work.",
+        "On rerun, npm and Cargo adopt any published version with a matching number, and only Python compares contents."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-model/src/registry.rs",
+          "finding": "Child process environment construction is where CARGO_REGISTRY_CREDENTIAL_PROVIDER=cargo:token is set when a token is present."
+        }
+      ],
+      "workflow": [
+        "Background watchers can exit early, so a watch loop that retries until the run completes is more reliable.",
+        "Test cargo behavior with the toolchain's cargo directly, because a temporary CARGO_HOME breaks the rustup shim and gives meaningless results.",
+        "Check a proposed CI change against the release gate before opening a PR, as this caught an unsafe cancellation approach.",
+        "Large artifact edits can fail on a text match, so retry with smaller pieces."
+      ]
+    },
+    "friction": [
+      "The 0.25.0 macOS build was stuck waiting for a runner because of the org's macOS concurrency limit.",
+      "The first release watcher stopped before the run finished and had to be restarted.",
+      "The first Cargo spike was invalid because the temporary CARGO_HOME broke the toolchain shim.",
+      "The report edit failed on a text match and had to be retried in smaller pieces.",
+      "The user's own 0.25 release confirmation arrived while the next release PR was still not open."
+    ],
+    "open_items": [
+      "Open the PR that restricts the macOS cache-warming job to dependency or toolchain changes (Cargo.lock, Cargo.toml, rust-toolchain.toml); the user had not yet answered.",
+      "Implement byte-based rerun adoption for npm and Cargo (P3).",
+      "Implement output sanitising for terminal escapes and `::command::` lines (P6).",
+      "Merge the next release PR with the spawn lock, identity-token and refresh-timeout fixes once it appears.",
+      "Accept ADR 14 if agreed.",
+      "Remaining approved work: the ignore_walk rework, Wave 2C (artifact manifest builder) and Wave 2B (test harness into fixtures).",
+      "npm trusted publishing is still unproven and needs a throwaway npm package set up by the user.",
+      "The superseded callisto CI run for d3e443d08 was left running.",
+      "Deferred larger refactors: single git boundary, typed operations, versioned-document wrapper, error-code registry, seal digests, hash-pinned Python tools, registry-query cache."
+    ]
+  }
+}
