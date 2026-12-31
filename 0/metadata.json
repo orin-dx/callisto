@@ -1,0 +1,233 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB6M8053BAB2XEPH3XHG9S0B",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-31T18:02:07.827366Z",
+  "branch": "worktree-agent-aa98fd4a4baa1b653",
+  "checkpoints_count": 4,
+  "save_step_count": 1,
+  "files_touched": [
+    "crates/callisto-graph/src/identity.rs"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "b89977a4f95d",
+  "previous_checkpoint_id": "01MB4FVH3Y1XNNKQZT1S1HQXAY",
+  "checkpoint_transcript_start": 15943,
+  "transcript_lines_at_start": 15943,
+  "compact_transcript_start": 1082,
+  "token_usage": {
+    "input_tokens": 86,
+    "cache_creation_tokens": 347652,
+    "cache_read_tokens": 12624643,
+    "output_tokens": 20548,
+    "api_call_count": 43,
+    "subagent_tokens": {
+      "input_tokens": 22,
+      "cache_creation_tokens": 78410,
+      "cache_read_tokens": 808859,
+      "output_tokens": 7097,
+      "api_call_count": 11
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 1620,
+    "cache_creation_tokens": 3773035,
+    "cache_read_tokens": 185946473,
+    "output_tokens": 503708,
+    "api_call_count": 810,
+    "subagent_tokens": {
+      "input_tokens": 2458,
+      "cache_creation_tokens": 4142170,
+      "cache_read_tokens": 124705590,
+      "output_tokens": 648625,
+      "api_call_count": 1213
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 644,
+    "layers": {
+      "betterleaks": 47,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 556,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01TXGzVNKDGyeCxYJnqKkSMN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5c869fe57b1b",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 14254,
+        "end": 14255,
+        "entry_ids": [
+          "fc1e3c2f-ef02-4125-9e9b-3a08188d9642"
+        ],
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:27:31.732284Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "bd713a226bb3",
+      "timestamp": "2026-12-31T17:27:31.732284Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:28:27.393926Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "0eda8fe047a0",
+      "timestamp": "2026-12-31T17:28:27.393926Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:29:50.669747Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "86c0a3ebb736",
+      "timestamp": "2026-12-31T17:29:50.669747Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01RNMxZnGjHnkwt6qvroDBCb",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:pr"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "b89977a4f95d",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 16572,
+        "end": 16573,
+        "entry_ids": [
+          "cb972072-e248-465f-bc07-39c36dec5fef"
+        ],
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:pr",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 92
+  },
+  "summary": {
+    "intent": "Finish and land a set of Callisto dependency/CI/adapter PRs (michi-graph 0.12 bump, nextest requirement, Slice 4 + ADR 14, etc.), and keep Entire trails thematic and short-lived with proper PR titles and bodies.",
+    "outcome": "All planned PRs were pushed, and CI is green or mostly passing, with only approvals outstanding. The duplicate michi PR #763 and trail #666 were closed in favor of #759. The R5 OIDC probe showed uv publishing works. Trail-hygiene rules were saved to memory, and a PR-narrator agent is still writing titles and bodies for seven PRs.",
+    "learnings": {
+      "repo": [
+        "The michi-graph 0.10 to 0.12 bump needed no Callisto code changes. Callisto never names the widened CSR offsets, and none of the new APIs (Violations::display_with, Graph::edges, Dag::canonical_edges) replace existing code.",
+        "The Callisto justfile has pre-push (fmt-check + lint), doc-check, test (nextest), audit (cargo deny) and bench recipes. The bench's git-process counts are flat across 50, 200 and 500 packages.",
+        "just test refuses to run unless nextest is at least 0.9.145.",
+        "Entire-opened PRs get branch names as titles and empty bodies, so titles and bodies must be set manually with gh pr edit, keeping Entire's markers.",
+        "Moving a PR between Entire trails closes the PR and triggers a second paid review.",
+        "uv 0.12.19 publishing via GitHub OIDC works end to end. TestPyPI returned the expected 422 invalid-publisher because no trusted publisher is configured. npm trusted publishing is unproven because the prerelease version needed --tag."
+      ],
+      "code": [],
+      "workflow": null
+    },
+    "friction": [
+      "Auto mode blocked adding the gpg socket allowance to the sandbox settings, so signing stayed outside the sandbox.",
+      "GitHub runner backlog kept CI queued for a long time.",
+      "Another session opened a duplicate michi-graph bump (#759 on trail 660) that overlapped with #763 and trail #666.",
+      "Trail 617 became a long-running catch-all with 9 changes, and the adapter work was split across trails 658 and #664.",
+      "Seven Entire PRs had branch-name titles and empty bodies.",
+      "A background shell task was lost when the previous session ended."
+    ],
+    "open_items": [
+      "Decide whether to add a process-wide lock around child-process starts in callisto_model::runner, for the rare macOS output-pipe race.",
+      "The user needs to run `cargo nextest self update` before #761 merges.",
+      "Review and accept ADR 14 (Proposed) in #760/#762, then start slice 5 (role argument on child processes) once #760 merges.",
+      "Apply the PR-narrator agent's titles and bodies to #755–#758 and #760–#762 with gh pr edit, and verify them.",
+      "Close trail 617 once #758 merges.",
+      "Decide whether to keep or revert the ~/.gnupg allowRead line added to ~/.claude/settings.json, since it doesn't enable signing on its own.",
+      "Check CI on #759 and the checks still pending on #760–#762. The release PR #767 has no CI on its head commit.",
+      "Prove npm trusted publishing with the OIDC probe, using --tag for the prerelease version.",
+      "Configure a trusted publisher on TestPyPI if the uv OIDC flow is to be fully tested."
+    ]
+  }
+}

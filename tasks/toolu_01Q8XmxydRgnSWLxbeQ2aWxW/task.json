@@ -1,0 +1,16 @@
+{
+  "tool_use_id": "toolu_01Q8XmxydRgnSWLxbeQ2aWxW",
+  "agent_id": "ac5c88b19833481fc",
+  "subagent_type": "courier:pr-narrator",
+  "task_description": "Narrate seven Callisto PRs",
+  "token_usage": {
+    "input_tokens": 12,
+    "cache_creation_tokens": 73658,
+    "cache_read_tokens": 286886,
+    "output_tokens": 4647,
+    "api_call_count": 6
+  },
+  "started_at": "2026-12-31T09:54:30.045187-08:00",
+  "completed_at": "2026-12-31T09:55:22.288258-08:00",
+  "transcript_unavailable_reason": "transcript unreadable"
+}

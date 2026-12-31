@@ -1,0 +1,16 @@
+{
+  "tool_use_id": "toolu_018ruC5ZRvM2HzsksfjgQxVq",
+  "agent_id": "ae37536e6e572af5f",
+  "subagent_type": "general-purpose",
+  "task_description": "Bump michi-graph to 0.12",
+  "token_usage": {
+    "input_tokens": 62,
+    "cache_creation_tokens": 92175,
+    "cache_read_tokens": 2584132,
+    "output_tokens": 8924,
+    "api_call_count": 30
+  },
+  "started_at": "2026-12-30T13:46:51.600872-08:00",
+  "completed_at": "2026-12-30T14:13:42.519577-08:00",
+  "transcript_unavailable_reason": "transcript unreadable"
+}
