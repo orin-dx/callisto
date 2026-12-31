@@ -58,7 +58,8 @@ jobs:
       - uses: orin-dx/actions/setup-rust@2521888266780dabc7f5fd4c32b02d6ab82849db # v1.1
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-          cache-key: ${{ matrix.id }}
+          # The release workflow's build of this leg restores this entry.
+          shared-key: release-artifact-${{ matrix.id }}
       - name: Build the production artifact recipe
         env:
           CALLISTO_RELEASE_ARTIFACT_KIND: ${{ matrix.kind }}

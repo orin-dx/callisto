@@ -12,6 +12,11 @@ set -euo pipefail
 kind="$CALLISTO_RELEASE_ARTIFACT_KIND"
 source_root="$CALLISTO_RELEASE_SOURCE_ROOT"
 artifact_dir="$CALLISTO_RELEASE_ARTIFACT_DIR"
+# The release job builds a second checkout, so it points cli builds at the target directory its cache restores.
+output_root="$source_root/target"
+if [[ "$kind" == cli ]]; then
+  output_root="${CALLISTO_RELEASE_TARGET_DIR:-$output_root}"
+fi
 
 # -e fails an empty list, so a job never succeeds having built nothing.
 pairs=$(jq -er '.[] | "\(.target) \(.asset)"' <<< "$CALLISTO_RELEASE_ARTIFACTS")
@@ -47,7 +52,7 @@ case "$kind" in
     for target in "${targets[@]}"; do
       target_args+=(--target "$target")
     done
-    (cd "$source_root" && cargo build --locked --release -p callisto-cli "${target_args[@]}")
+    (cd "$source_root" && CARGO_TARGET_DIR="$output_root" cargo build --locked --release -p callisto-cli "${target_args[@]}")
     ;;
   cross)
     cargo install cross --locked --version 0.2.5
@@ -58,5 +63,5 @@ case "$kind" in
 esac
 
 for i in "${!targets[@]}"; do
-  tar -C "$source_root/target/${targets[$i]}/release" -czf "$artifact_dir/${assets[$i]}" callisto
+  tar -C "$output_root/${targets[$i]}/release" -czf "$artifact_dir/${assets[$i]}" callisto
 done

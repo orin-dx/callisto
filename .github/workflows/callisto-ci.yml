@@ -149,7 +149,8 @@ jobs:
     name: Test Suite (macOS)
     needs: changes
     # macOS arm64 runners frequently hit capacity queue cancellations; Intel runs the same suite reliably.
-    if: needs.changes.outputs.code == 'true' && github.event_name != 'push'
+    # On main pushes it only compiles, so the cache PR runs restore is saved from main.
+    if: needs.changes.outputs.code == 'true'
     runs-on: macos-15-intel
     timeout-minutes: 45
     env:
@@ -165,12 +166,18 @@ jobs:
       - uses: orin-dx/actions/setup-rust@2521888266780dabc7f5fd4c32b02d6ab82849db # v1.1
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      - if: github.event_name == 'push'
+        run: cargo nextest run --workspace --no-run
       - name: Install workflow linters
+        if: github.event_name != 'push'
         uses: $/.github/actions/install-workflow-linters
-      - run: just test
+      - if: github.event_name != 'push'
+        run: just test
       - name: Verify Release-PR action against the real callisto binary
+        if: github.event_name != 'push'
         run: bash .github/actions/callisto-action/tests/test_release_pr_decide_binary_contract.sh
       - name: Verify the problem matcher against the real callisto error
+        if: github.event_name != 'push'
         run: bash .github/tests/test-problem-matcher.sh
 
   test-real-tools:

@@ -404,12 +404,11 @@ jobs:
           ref: ${{ needs.release-candidate.outputs.orchestration_sha }}
           fetch-depth: 0
           persist-credentials: false
+      # Restores the cache preflight saves for this leg from the same recipe; only preflight writes it.
       - uses: orin-dx/actions/setup-rust@2521888266780dabc7f5fd4c32b02d6ab82849db # v1.1
         with:
-          shared-key: "callisto-workspace-shared"
-        env:
-          CARGO_INCREMENTAL: "0"
-          CARGO_REGISTRY_SPARSE: "true"
+          shared-key: release-artifact-${{ matrix.id }}
+          save-if: "false"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.release-candidate.outputs.release_source_sha }}
@@ -431,6 +430,7 @@ jobs:
           CALLISTO_RELEASE_ARTIFACT_KIND: ${{ matrix.kind }}
           CALLISTO_RELEASE_ARTIFACTS: ${{ toJSON(matrix.artifacts) }}
           CALLISTO_RELEASE_SOURCE_ROOT: ${{ github.workspace }}/release-source
+          CALLISTO_RELEASE_TARGET_DIR: ${{ github.workspace }}/target
           CALLISTO_RELEASE_ARTIFACT_DIR: ${{ runner.temp }}/release-artifacts
         run: |
           bash .github/scripts/build-release-artifact.sh
