@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB6Y8JHJC9T4CSZ0J0RZZFR5",
+  "strategy": "manual-commit",
+  "branch": "wp-sanitize-output",
+  "checkpoints_count": 3,
+  "files_touched": [
+    ".changeset/proud-dolphins-run.md",
+    "crates/callisto-model/src/lib.rs",
+    "crates/callisto-model/src/registry.rs",
+    "crates/callisto-model/src/runner.rs",
+    "crates/callisto-model/src/terminal.rs",
+    "crates/callisto-model/src/terminal/tests.rs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 10,
+    "cache_creation_tokens": 9850,
+    "cache_read_tokens": 1703593,
+    "output_tokens": 6117,
+    "api_call_count": 5
+  },
+  "redaction": {
+    "replacements": 681,
+    "layers": {
+      "betterleaks": 47,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 593,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "b28f6e1d552a5985bb311171295ee9fb7e2c5cca"
+  ]
+}

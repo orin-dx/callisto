@@ -1,0 +1,234 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB6Y8JHJC9T4CSZ0J0RZZFR5",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-31T20:57:09.329136Z",
+  "branch": "wp-sanitize-output",
+  "checkpoints_count": 3,
+  "save_step_count": 1,
+  "files_touched": [
+    ".changeset/proud-dolphins-run.md",
+    "crates/callisto-model/src/lib.rs",
+    "crates/callisto-model/src/registry.rs",
+    "crates/callisto-model/src/runner.rs",
+    "crates/callisto-model/src/terminal.rs",
+    "crates/callisto-model/src/terminal/tests.rs"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "3a1f70bab74c",
+  "previous_checkpoint_id": "01MB6Y0YP1A3A8HJH4GQJ2JD7P",
+  "checkpoint_transcript_start": 19134,
+  "transcript_lines_at_start": 19134,
+  "compact_transcript_start": 1315,
+  "token_usage": {
+    "input_tokens": 10,
+    "cache_creation_tokens": 9850,
+    "cache_read_tokens": 1703593,
+    "output_tokens": 6117,
+    "api_call_count": 5
+  },
+  "session_token_usage": {
+    "input_tokens": 1910,
+    "cache_creation_tokens": 4260274,
+    "cache_read_tokens": 221647957,
+    "output_tokens": 609901,
+    "api_call_count": 955,
+    "subagent_tokens": {
+      "input_tokens": 2458,
+      "cache_creation_tokens": 4142170,
+      "cache_read_tokens": 124705590,
+      "output_tokens": 648625,
+      "api_call_count": 1213
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 681,
+    "layers": {
+      "betterleaks": 47,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 593,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01TXGzVNKDGyeCxYJnqKkSMN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5c869fe57b1b",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 14254,
+        "end": 14255,
+        "entry_ids": [
+          "fc1e3c2f-ef02-4125-9e9b-3a08188d9642"
+        ],
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:27:31.732284Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "bd713a226bb3",
+      "timestamp": "2026-12-31T17:27:31.732284Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:28:27.393926Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "0eda8fe047a0",
+      "timestamp": "2026-12-31T17:28:27.393926Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:29:50.669747Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "86c0a3ebb736",
+      "timestamp": "2026-12-31T17:29:50.669747Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01RNMxZnGjHnkwt6qvroDBCb",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:pr"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "b89977a4f95d",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 16572,
+        "end": 16573,
+        "entry_ids": [
+          "cb972072-e248-465f-bc07-39c36dec5fef"
+        ],
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:pr",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 106
+  },
+  "summary": {
+    "intent": "Harden the callisto-model crate by finding every code path that writes untrusted text (e.g., to the terminal), auditing redaction call sites, and adding output sanitisation with tests.",
+    "outcome": "Sanitisation was added in the terminal, registry, and runner modules with tests in terminal/tests.rs and a changeset. The quality gates were run, and the work was committed and pushed with a prioritised trail and PR text prepared. The transcript shows only tool descriptions, so the gate results are not confirmed.",
+    "learnings": {
+      "repo": [
+        "The repo uses changesets (.changeset/*.md) to record changes alongside code changes.",
+        "callisto-model is a Rust crate under crates/ with terminal, registry, and runner modules that handle text output.",
+        "Terminal tests are kept in a separate file (terminal/tests.rs) next to terminal.rs.",
+        "Redaction is applied at multiple call sites, so sanitising output requires auditing every path that writes untrusted text rather than fixing one location."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-model/src/terminal.rs",
+          "finding": "Output sanitisation for untrusted text was added here, with tests in terminal/tests.rs. Exact line numbers are not available in the transcript."
+        },
+        {
+          "path": "crates/callisto-model/src/registry.rs",
+          "finding": "Modified to sanitise or redact untrusted text written from registry data. Exact lines are not given."
+        },
+        {
+          "path": "crates/callisto-model/src/runner.rs",
+          "finding": "Modified to sanitise runner output. Exact lines are not given."
+        }
+      ],
+      "workflow": [
+        "Start with a path audit (find all writers of untrusted text, then all redaction call sites) before changing code.",
+        "Run the quality gates in the same step as adding the code and tests.",
+        "Prepare a prioritised trail and PR text alongside the commit and push."
+      ]
+    },
+    "friction": [
+      "The transcript contains only tool descriptions without outputs, so the gate results and any blockers cannot be determined.",
+      "The first Bash step appears twice, which suggests a retry or duplicate invocation."
+    ],
+    "open_items": [
+      "Confirm that the quality gates (tests, lint) passed, since results are not shown.",
+      "Review the prioritised trail for lower-priority untrusted-text paths that may have been deferred."
+    ]
+  }
+}
