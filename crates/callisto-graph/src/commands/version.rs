@@ -664,11 +664,8 @@ fn manifest_and_workspace_paths<R: CommandRunner, D: DependencyResolver>(
 ) -> Result<BTreeSet<String>, GraphError> {
     let mut paths = BTreeSet::new();
     for decl in ws.graph.packages().flat_map(|pkg| pkg.canonical_manifests()) {
-        paths.insert(super::release_decision::normalized_git_path(&decl.path)?);
-        if decl.ecosystem() == callisto_model::Ecosystem::Cargo {
-            for candidate in callisto_manifests::workspace_manifest_candidates(&ws.root, &decl.path)? {
-                paths.insert(super::release_decision::normalized_git_path(&candidate)?);
-            }
+        for file in callisto_manifests::version_files(&ws.root, decl.ecosystem(), &decl.path)? {
+            paths.insert(super::release_decision::normalized_git_path(&file)?);
         }
     }
     Ok(paths)
@@ -873,19 +870,17 @@ fn version_source_paths<R: CommandRunner, D: DependencyResolver>(
     index_texts: &ManifestTexts,
 ) -> Result<Vec<String>, GraphError> {
     let own = super::release_decision::normalized_git_path(&decl.path)?;
-    let mut sources = vec![own.clone()];
-    if decl.ecosystem() == callisto_model::Ecosystem::Cargo {
-        for candidate in callisto_manifests::workspace_manifest_candidates(&ws.root, &decl.path)? {
-            sources.push(super::release_decision::normalized_git_path(&candidate)?);
-        }
-        if changed.changed.contains(&own) {
-            let own_path = std::path::Path::new(&own);
-            let head_blob = cached_text(head_texts, own_path, |key| manifest_blob_at(ws, head, key))?;
-            let index_blob = cached_text(index_texts, own_path, |key| manifest_blob_in_index(ws, key))?;
-            for text in [head_blob, index_blob].into_iter().flatten() {
-                if let Some(named) = callisto_manifests::named_workspace_manifest(&decl.path, &text)? {
-                    sources.push(super::release_decision::normalized_git_path(&named)?);
-                }
+    let mut sources = Vec::new();
+    for file in callisto_manifests::version_files(&ws.root, decl.ecosystem(), &decl.path)? {
+        sources.push(super::release_decision::normalized_git_path(&file)?);
+    }
+    if decl.ecosystem() == callisto_model::Ecosystem::Cargo && changed.changed.contains(&own) {
+        let own_path = std::path::Path::new(&own);
+        let head_blob = cached_text(head_texts, own_path, |key| manifest_blob_at(ws, head, key))?;
+        let index_blob = cached_text(index_texts, own_path, |key| manifest_blob_in_index(ws, key))?;
+        for text in [head_blob, index_blob].into_iter().flatten() {
+            if let Some(named) = callisto_manifests::named_workspace_manifest(&decl.path, &text)? {
+                sources.push(super::release_decision::normalized_git_path(&named)?);
             }
         }
     }

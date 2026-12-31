@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use callisto_manifests::{open, CargoToml, Manifest, OpenContext, PackageJson, PyprojectToml, WorkspaceCargoResolver};
+use callisto_manifests::{open, Manifest, OpenContext, WorkspaceCargoResolver};
 use callisto_model::vcs::GitAccess;
 use callisto_model::{
     ApplyPermit, CommandError, CommandRunner, DepKind, Ecosystem, LockfileRefreshResult, ManifestFormat, ManifestRole,
@@ -250,12 +250,7 @@ fn open_canonical_from_source(
 ) -> Result<Box<dyn Manifest>, GraphError> {
     let fmt = callisto_model::ManifestFormat::from_path(path)?;
     let decl = callisto_model::ManifestDecl::new(path, ManifestRole::Canonical, fmt)?;
-    let manifest: Box<dyn Manifest> = match fmt {
-        ManifestFormat::CargoToml => Box::new(CargoToml::from_source(&decl, content, ctx)?),
-        ManifestFormat::PackageJson => Box::new(PackageJson::from_source(&decl, content, ctx)?),
-        ManifestFormat::PyprojectToml => Box::new(PyprojectToml::from_source(&decl, content, ctx)?),
-    };
-    Ok(manifest)
+    Ok(callisto_manifests::from_source(&decl, content, ctx)?)
 }
 
 /// Proof that [`validate_plan`] passed, carrying the resolved Cargo workspaces and lockfile directories so
