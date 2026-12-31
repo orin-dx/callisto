@@ -84,6 +84,11 @@ runs:
         GITHUB_ACTION_REF: ${{ github.action_ref }}
         GH_TOKEN: ${{ inputs.github_token || github.token }}
       run: bash "${{ github.action_path }}/../setup-callisto/scripts/install-callisto.sh" # zizmor: ignore[github-env] the PATH entry is a fixed child of the trusted runner temporary directory, not action input or downloaded archive content.
+    # rustup installs a missing toolchain on first use, and the parallel cargo calls below would corrupt each other.
+    - name: Install the Rust Toolchain
+      shell: bash
+      working-directory: ${{ inputs.cwd }}
+      run: if command -v cargo >/dev/null; then cargo --version; fi
     - name: Create or update release PR
       id: version-pr
       if: inputs.mode == 'version-pr'
