@@ -50,6 +50,7 @@ impl ReleaseProvider for RegistryProvider {
         let preflight = adapter.preflight(context, request.id, operation, request.artifacts)?;
         if matches!(preflight, ReleasePreflight::AlreadySatisfied { .. }) {
             warn_if_foreign_repository(adapter, context, request.id, operation);
+            warn_if_different_bytes(adapter, context, request.id, operation, request.artifacts);
         }
         Ok(preflight)
     }
@@ -123,6 +124,28 @@ fn warn_if_foreign_repository(
         origin,
     ) {
         crate::note::advise(&mut std::io::stderr(), format_args!("{warning}\n"));
+    }
+}
+
+/// Warns, never blocks, when the adopted version's bytes are not the ones this release builds: a rebuild is not
+/// guaranteed to reproduce them, so failing would leave a half-published release unfinishable.
+fn warn_if_different_bytes(
+    adapter: &dyn RegistryEcosystem,
+    context: &ProviderContext<'_>,
+    id: &ReleaseOperationId,
+    operation: &RegistryPublishOperation,
+    artifacts: Option<&VerifiedArtifactManifest<'_>>,
+) {
+    if adapter.holds_different_bytes(context, operation, artifacts) {
+        crate::note::advise(
+            &mut std::io::stderr(),
+            format_args!(
+                "warning: {} {} is already published with different content than this release builds. It was \
+                 adopted as is; compare the registry's copy before trusting it.\n",
+                id.package,
+                operation.version.render()
+            ),
+        );
     }
 }
 
@@ -229,6 +252,15 @@ pub(crate) trait RegistryEcosystem {
     fn repository(&self, _context: &ProviderContext<'_>, _operation: &RegistryPublishOperation) -> Option<String> {
         None
     }
+
+    /// Whether the registry's published copy of this version differs from the bytes this release builds. `false` when
+    /// that cannot be told. PyPI answers `false`: its preflight already fails on a differing file.
+    fn holds_different_bytes(
+        &self,
+        context: &ProviderContext<'_>,
+        operation: &RegistryPublishOperation,
+        artifacts: Option<&VerifiedArtifactManifest<'_>>,
+    ) -> bool;
 
     /// One observation attempt.
     fn observe_once(

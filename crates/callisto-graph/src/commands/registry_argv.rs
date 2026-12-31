@@ -191,6 +191,24 @@ pub fn cargo_package_argv(workspace_dir: &Path, crates: &[String]) -> Argv {
     cargo_package_argv_with_mode(workspace_dir, crates, true)
 }
 
+/// `cargo package --locked --no-verify` of one crate into `target`, for comparing its bytes; nothing is compiled.
+pub(crate) fn cargo_package_one_argv(cwd: PathBuf, package_dir: &Path, target: &Path) -> Argv {
+    let path = |path: &Path| path.to_string_lossy().into_owned();
+    Argv {
+        program: "cargo".to_owned(),
+        args: vec![
+            "package".to_owned(),
+            "--locked".to_owned(),
+            "--no-verify".to_owned(),
+            "--manifest-path".to_owned(),
+            path(&package_dir.join("Cargo.toml")),
+            "--target-dir".to_owned(),
+            path(target),
+        ],
+        cwd,
+    }
+}
+
 /// `cargo package --locked -p <crate>...` (without `--offline`), used as a token-free fallback when an independent-versioning
 /// workspace packages a crate that depends on an already-published `{ path, version }` sibling not cached by workspace `cargo fetch`.
 pub fn cargo_package_online_argv(workspace_dir: &Path, crates: &[String]) -> Argv {

@@ -350,6 +350,15 @@ impl RegistryEcosystem for PypiRegistry {
         Duration::from_secs(360)
     }
 
+    fn holds_different_bytes(
+        &self,
+        _context: &ProviderContext<'_>,
+        _operation: &RegistryPublishOperation,
+        _artifacts: Option<&VerifiedArtifactManifest<'_>>,
+    ) -> bool {
+        false
+    }
+
     fn publisher_environment(
         &self,
         _operation: &RegistryPublishOperation,

@@ -1992,3 +1992,33 @@ fn npm_publisher_environment_hands_npm_the_oidc_request() {
         ])
     );
 }
+
+#[test]
+fn npm_integrity_differs_only_on_a_sha512_that_is_not_the_tarballs() {
+    // `sha512` of the bytes `abc`.
+    let abc = "\"sha512-3a81oZNherrMQXNJriBBMRLm+k6JqX6iCp7u5ktV05ohkpkqJ0/BqDa6PCOj/uu9RU1EI2Q86A4qmslPpUyknw==\"";
+    assert!(!npm::npm_integrity_differs(abc, b"abc"));
+    assert!(npm::npm_integrity_differs(abc, b"abd"));
+    for unknown in ["", "\"sha1-qZk+NkcGgWq6PiVxeFDCbJzQ2J0=\"", "{\"error\":{}}"] {
+        assert!(!npm::npm_integrity_differs(unknown, b"abd"), "{unknown}");
+    }
+}
+
+#[test]
+fn the_crates_io_checksum_is_read_from_the_sharded_index_entry() {
+    for (name, path) in [
+        ("a", "1/a"),
+        ("ab", "2/ab"),
+        ("abc", "3/a/abc"),
+        ("Serde_JSON", "se/rd/serde_json"),
+    ] {
+        assert_eq!(
+            cargo::crates_io_index_url(name),
+            format!("https://index.crates.io/{path}")
+        );
+    }
+    let index = "{\"vers\":\"1.0.0\",\"cksum\":\"aa\"}\n{\"vers\":\"1.1.0\",\"cksum\":\"bb\"}\n";
+    let version = |raw| Version::parse(raw, VersionGrammar::SemVer).expect("valid version");
+    assert_eq!(cargo::index_checksum(index, &version("1.1.0")).as_deref(), Some("bb"));
+    assert_eq!(cargo::index_checksum(index, &version("2.0.0")), None);
+}

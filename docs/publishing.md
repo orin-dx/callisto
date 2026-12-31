@@ -23,6 +23,8 @@ For npm packages, `prepack` and `prepare` run in the credential-free pack job. `
 
 ---
 
+A rerun adopts a version the registry already has. For npm (with a sealed tarball) and crates.io, Callisto warns when that copy differs from what the release builds; it does not stop. A differing PyPI file fails the release.
+
 ## First publish
 
 A package that has never been published releases from its manifest version with no changeset. Check these before the first release:

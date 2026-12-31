@@ -61,10 +61,70 @@ pub(super) fn cargo_info_args<'a>(spec: &'a str, registry: &'a str) -> [&'a str;
     ["--config", "net.retry=0", "info", spec, "--registry", registry]
 }
 
+/// The crates.io sparse index entry of `name`, sharded as the index lays it out.
+pub(super) fn crates_io_index_url(name: &str) -> String {
+    let name = name.to_ascii_lowercase();
+    let shard = match name.len() {
+        0..=2 => name.len().to_string(),
+        3 => format!("3/{}", &name[..1]),
+        _ => format!("{}/{}", &name[..2], &name[2..4]),
+    };
+    format!("https://index.crates.io/{shard}/{name}")
+}
+
+/// The `cksum` the index records for `version`.
+pub(super) fn index_checksum(body: &str, version: &Version) -> Option<String> {
+    body.lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .find(|entry| entry["vers"].as_str() == Some(version.render()))
+        .and_then(|entry| entry["cksum"].as_str().map(str::to_owned))
+}
+
 impl RegistryEcosystem for CargoRegistry {
     /// `cargo publish` waits for the index itself.
     fn visibility_window(&self) -> Duration {
         Duration::from_secs(120)
+    }
+
+    /// Packages the crate again, credentials withheld, and compares it with the crates.io index checksum. Other
+    /// registries' indexes need their own authentication, so they are not compared.
+    fn holds_different_bytes(
+        &self,
+        context: &ProviderContext<'_>,
+        operation: &RegistryPublishOperation,
+        _artifacts: Option<&VerifiedArtifactManifest<'_>>,
+    ) -> bool {
+        if operation.registry.endpoint.is_some() || operation.registry.key.as_str() != RegistryKey::CRATES_IO {
+            return false;
+        }
+        let url = crates_io_index_url(&operation.package_name);
+        let Ok(Ok(index)) = run_observation(
+            context.runner(),
+            programs::CURL,
+            &["-sSf", url.as_str()],
+            context.root(),
+            timeouts::REGISTRY_QUERY,
+            false,
+        ) else {
+            return false;
+        };
+        let Some(published) = index_checksum(&index.stdout, &operation.version) else {
+            return false;
+        };
+        let Ok(target) = tempfile::tempdir() else {
+            return false;
+        };
+        let Ok(cwd) = registry_argv::cargo_workspace_dir(context.root(), &operation.package_dir) else {
+            return false;
+        };
+        let package = context.root().join(&operation.package_dir);
+        let argv = registry_argv::cargo_package_one_argv(cwd, &package, target.path());
+        if !run_build_argv(context, &argv).is_ok_and(|output| output.success()) {
+            return false;
+        }
+        let name = format!("{}-{}.crate", operation.package_name, operation.version.render());
+        std::fs::read(target.path().join("package").join(name))
+            .is_ok_and(|bytes| callisto_model::ArtifactDigest::from_bytes(bytes).as_str() != published)
     }
 
     fn publisher_environment(
