@@ -1,3 +1,6 @@
+# Older nextest on macOS lets a test inherit a sibling's output pipe when both spawn at once, a false LEAK-FAIL.
+nextest-version = { required = "0.9.145" }
+
 [test-groups]
 # These suites start local registries and package managers that share caches, so they run one test at a time.
 real-registry = { max-threads = 1 }
