@@ -17,10 +17,10 @@ Callisto ships Cargo, npm and PyPI and keeps room for Go and .NET/NuGet (ADR 12,
 
 - **No new trait and no cross-crate adapter bundle.** Per-ecosystem behaviour stays behind the existing seams. `Manifest` (callisto-manifests, one implementation per format), `Versioning` (chosen by `VersionGrammar`, not ecosystem) and `RegistryEcosystem` (release time, chosen by `adapter_for`) have one implementation per case. `ProjectLocator` and `DependencyResolver` are workspace-wide, with one implementation each; their per-ecosystem branches are matches inside it, and a new ecosystem extends those matches. Per-ecosystem data (the lockfile refresh table) lives in one place next to its consumers.
 - **`RegistryEcosystem` owns what differs at release time:** how long a new version may take to become visible, and the publisher's credentials, resolved into one typed auth choice per ecosystem so mutually exclusive credentials cannot both be produced. Packing moves behind it when a second packing shape needs it.
-- **A child process is run for a role** (read, lock refresh, build, publish), and the credentials a child keeps follow its role, not its program name. `uv lock` and `uv publish` are the same program with different needs.
+- **The CI identity token is a publisher credential.** No child inherits it; the npm and PyPI adapters hand it to their publish client. Registry tokens stay with the tool that owns them, because reads and lockfile refreshes need them. A role argument on every child run is added only when a second credential must differ by role.
 - **A site that decides per ecosystem is a `match` with no `_` arm**, so a new ecosystem fails to compile there. About 40 sites outside tests still decide with `==`, `matches!` or `if let` (for example the build, pack and package choice in `capability.rs`), and two `PublishTarget` field extractors keep a `_` arm; a new variant passes them silently. They become exhaustive matches when touched, and before a new ecosystem is added.
-- **CI identity tokens are credentials of the publish role**, withheld from read, lock and build roles as registry tokens are. On GitLab the job names each `id_tokens` variable; consumers expect `NPM_ID_TOKEN` (npm) or `<NORMALIZED_AUDIENCE>_ID_TOKEN` (uv, through `ambient-id`, such as `PYPI_ID_TOKEN`), and CircleCI pre-fills `CIRCLE_OIDC_TOKEN`, `_V2` and `_V3`. Withholding by those names cannot catch a token the user names arbitrarily, so the docs name the expected variables. This is built when a second CI provider is supported. Today GitHub's `ACTIONS_ID_TOKEN_REQUEST_*` are withheld from build backends and from programs that do not own them, but npm-family children outside build and pack steps keep them (registry reads, lockfile refreshes and publish); the role argument closes that gap.
-- **The central credential lists stay** (`SECRET_CREDENTIAL_ENV`, `RELEASE_CREDENTIALS`, `ACTION_SECRET_INPUTS`, `credentials_needed_by`) until the role argument lands; then they are re-measured against the recorded revisit bar.
+- **Other CI providers' identity tokens** are withheld from non-publish children when a second provider is supported. On GitLab the job names each `id_tokens` variable; consumers expect `NPM_ID_TOKEN` (npm) or `<NORMALIZED_AUDIENCE>_ID_TOKEN` (uv, through `ambient-id`, such as `PYPI_ID_TOKEN`), and CircleCI pre-fills `CIRCLE_OIDC_TOKEN`, `_V2` and `_V3`. Withholding by those names cannot catch a token the user names arbitrarily, so the docs name the expected variables.
+- **The central credential lists stay** (`SECRET_CREDENTIAL_ENV`, `RELEASE_CREDENTIALS`, `ACTION_SECRET_INPUTS`, `credentials_needed_by`) until a second CI provider is added; then they are re-measured against the recorded revisit bar.
 
 ## Constraints a new ecosystem must fit
 
@@ -43,7 +43,7 @@ Recorded so the seams leave room; none is built. Sources: [Go modules reference]
 ## Enforcement
 
 - Exhaustive matches without `_` arms on `Ecosystem`, `ManifestFormat`, `PublishTarget` and `VersionGrammar` (AGENTS.md rung 2); the `==`, `matches!` and `if let` sites and the two `PublishTarget` extractor arms above are the known gap, closed by review when touched.
-- The auth choice is a type (rung 1); the role is a parameter callers cannot omit (rung 1).
+- The auth choice is a type (rung 1); the identity token is absent from every tool's inherited list, checked by one matrix test.
 - Adapter conformance: every `RegistryEcosystem` implementation runs the same behavioural cases against its local registry in `just test-real-tools`: publish once; a rerun adopts the published version; a different existing file fails closed; delayed visibility is waited out; a missing credential is classified as an auth failure.
 
 ## Revisit when
@@ -58,8 +58,8 @@ Recorded so the seams leave room; none is built. Sources: [Go modules reference]
 
 ## Public surface
 
-- Moving the visibility window and publisher auth into `RegistryEcosystem`, and the role argument, change no command, flag, JSON key, error code or generated workflow.
-- Identity-token withholding changes which environment variables reach build and lockfile steps on non-GitHub CI; it ships with a changeset.
+- Moving the visibility window and publisher auth into `RegistryEcosystem` changes no command, flag, JSON key, error code or generated workflow.
+- Identity-token withholding changes which environment variables reach reads and lockfile refreshes; it ships with a changeset.
 - A Go tag-template rejection would add one error code.
 
 ## Sources

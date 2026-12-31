@@ -17,8 +17,7 @@ pub(super) enum PypiLogin {
 /// The `uv publish` child's credentials: the login, and the job's OIDC request for trusted publishing.
 pub(super) struct PypiCredentials {
     login: PypiLogin,
-    oidc_request_token: Option<String>,
-    oidc_request_url: Option<String>,
+    identity: IdentityTokenRequest,
 }
 
 impl PypiCredentials {
@@ -32,17 +31,12 @@ impl PypiCredentials {
         };
         Self {
             login,
-            oidc_request_token: env.var("ACTIONS_ID_TOKEN_REQUEST_TOKEN"),
-            oidc_request_url: env.var("ACTIONS_ID_TOKEN_REQUEST_URL"),
+            identity: IdentityTokenRequest::resolve(env),
         }
     }
 
     fn into_env(self) -> Vec<(String, String)> {
-        let Self {
-            login,
-            oidc_request_token,
-            oidc_request_url,
-        } = self;
+        let Self { login, identity } = self;
         let named = |name: &str, value: Option<String>| value.map(|value| (name.to_owned(), value));
         let login = match login {
             PypiLogin::Token(token) => vec![("UV_PUBLISH_TOKEN".to_owned(), token)],
@@ -52,11 +46,7 @@ impl PypiCredentials {
                 .collect(),
             PypiLogin::TrustedPublishing => Vec::new(),
         };
-        login
-            .into_iter()
-            .chain(named("ACTIONS_ID_TOKEN_REQUEST_TOKEN", oidc_request_token))
-            .chain(named("ACTIONS_ID_TOKEN_REQUEST_URL", oidc_request_url))
-            .collect()
+        login.into_iter().chain(identity.into_env()).collect()
     }
 }
 
