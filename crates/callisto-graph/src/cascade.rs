@@ -170,7 +170,7 @@ pub fn run_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Result<
 pub(crate) fn manifest_ecosystem(from_manifest: &std::path::Path) -> Ecosystem {
     callisto_model::ManifestFormat::from_path(from_manifest)
         .map(|fmt| fmt.ecosystem())
-        .unwrap_or(Ecosystem::Npm)
+        .expect("an edge is declared in a canonical manifest or a Cargo workspace root, each named for its format")
 }
 
 pub(crate) fn dependency_rewrite_key(edge: &DepEdge) -> RewriteKey {

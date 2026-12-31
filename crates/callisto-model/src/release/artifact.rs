@@ -374,8 +374,10 @@ fn validate_distributions(
             return Err(ArtifactManifestError::UnsafeDistributionFile);
         }
         match set.package.ecosystem() {
+            // The roster check above already rejected a Cargo set.
+            Ecosystem::Cargo => return Err(ArtifactManifestError::MismatchedDistributionRoster),
             Ecosystem::Npm => validate_npm_set(set)?,
-            _ => {
+            Ecosystem::Pypi => {
                 if !files().any(is_pypi_wheel) || !files().any(is_pypi_sdist) {
                     return Err(ArtifactManifestError::IncompleteDistributionSet);
                 }

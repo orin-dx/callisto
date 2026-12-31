@@ -12,7 +12,7 @@ use callisto_model::{
     ReleasePackageInputV1, SemanticInputDigest, SourceIdentity, Version,
 };
 
-use crate::error::{ReleasePreconditionRequirement, ReleaseSelectionInvalidReason, UnsupportedReleaseFeature};
+use crate::error::{ReleasePreconditionRequirement, ReleaseSelectionInvalidReason};
 use crate::{DependencyResolver, GraphError, Workspace};
 
 use super::binding::{prepared_registry_binding, PreparedGitRemote};
@@ -1124,12 +1124,6 @@ fn target_fingerprint<R: CommandRunner, D: DependencyResolver>(
                 &mut transcript,
                 prepared_registry_binding(workspace, target, package)?.identity,
             )?;
-        }
-        #[allow(unreachable_patterns)]
-        _ => {
-            return Err(GraphError::UnsupportedRelease {
-                feature: UnsupportedReleaseFeature::PublishTarget,
-            })
         }
     }
     Ok(SemanticInputDigest::from_transcript(&transcript))

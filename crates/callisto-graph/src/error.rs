@@ -913,8 +913,6 @@ pub enum RemoteConflict {
 /// configuration, carried by [`GraphError::UnsupportedRelease`] (E168).
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum UnsupportedReleaseFeature {
-    #[error("publish target")]
-    PublishTarget,
     #[error("registry `{key}` in `{file}`, which `npm publish <tarball>` does not read")]
     NpmRegistryConfig { file: &'static str, key: String },
 }
