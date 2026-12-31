@@ -41,8 +41,6 @@ if [[ "${INPUT_MODE:-release}" == execute ]]; then
   if [[ -f "$handoff/release-manifest.json" ]]; then
     args+=(--artifact-manifest "$handoff/release-manifest.json" --artifact-dir "$handoff")
   fi
-  # rustup installs a missing toolchain on first use, and parallel cargo calls would corrupt each other.
-  if command -v cargo >/dev/null; then cargo --version; fi
   callisto release execute "${args[@]}"
 else
   output=$(callisto --format json release --receipt "$receipt")
