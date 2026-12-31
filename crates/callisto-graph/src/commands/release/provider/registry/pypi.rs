@@ -2,39 +2,62 @@
 
 use super::*;
 
-pub(super) fn run_pypi_upload_argv(
-    context: &ProviderContext<'_>,
-    argv: &registry_argv::Argv,
-    timeout: Duration,
-) -> Result<CommandOutput, GraphError> {
-    let values = pypi_publisher_environment(env_value);
-    let env: Vec<(&str, &str)> = values.iter().map(|(name, value)| (*name, value.as_str())).collect();
-    let args: Vec<&str> = argv.args.iter().map(String::as_str).collect();
-    Ok(context
-        .runner()
-        .run_with_timeout_publisher(&argv.program, &args, &argv.cwd, timeout, &env)?)
+/// What `uv publish` authenticates with. uv refuses a token beside a username or password, so a token wins.
+pub(super) enum PypiLogin {
+    Token(String),
+    /// Either may be unset.
+    Password {
+        username: Option<String>,
+        password: Option<String>,
+    },
+    /// Neither: uv uses trusted publishing where the job offers it.
+    TrustedPublishing,
 }
 
-/// What `uv publish` reads: a token, or a username and password, else the job's OIDC request for trusted publishing.
-const UV_PUBLISH_ENV: &[&str] = &[
-    "UV_PUBLISH_TOKEN",
-    "UV_PUBLISH_USERNAME",
-    "UV_PUBLISH_PASSWORD",
-    "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
-    "ACTIONS_ID_TOKEN_REQUEST_URL",
-];
+/// The `uv publish` child's credentials: the login, and the job's OIDC request for trusted publishing.
+pub(super) struct PypiCredentials {
+    login: PypiLogin,
+    oidc_request_token: Option<String>,
+    oidc_request_url: Option<String>,
+}
 
-/// The `uv publish` child's credentials, each read with `read`; an unset or empty one is left out.
-///
-/// uv refuses a token beside a username or password, so a token wins, as it did when it overwrote twine's pair.
-pub(super) fn pypi_publisher_environment(read: impl Fn(&str) -> Option<String>) -> Vec<(&'static str, String)> {
-    let read = |name: &str| read(name).filter(|value| !value.is_empty());
-    let has_token = read("UV_PUBLISH_TOKEN").is_some();
-    UV_PUBLISH_ENV
-        .iter()
-        .filter(|name| !(has_token && matches!(**name, "UV_PUBLISH_USERNAME" | "UV_PUBLISH_PASSWORD")))
-        .filter_map(|name| read(name).map(|value| (*name, value)))
-        .collect()
+impl PypiCredentials {
+    fn resolve(env: &dyn CredentialEnv) -> Self {
+        let login = match env.var("UV_PUBLISH_TOKEN") {
+            Some(token) => PypiLogin::Token(token),
+            None => match (env.var("UV_PUBLISH_USERNAME"), env.var("UV_PUBLISH_PASSWORD")) {
+                (None, None) => PypiLogin::TrustedPublishing,
+                (username, password) => PypiLogin::Password { username, password },
+            },
+        };
+        Self {
+            login,
+            oidc_request_token: env.var("ACTIONS_ID_TOKEN_REQUEST_TOKEN"),
+            oidc_request_url: env.var("ACTIONS_ID_TOKEN_REQUEST_URL"),
+        }
+    }
+
+    fn into_env(self) -> Vec<(String, String)> {
+        let Self {
+            login,
+            oidc_request_token,
+            oidc_request_url,
+        } = self;
+        let named = |name: &str, value: Option<String>| value.map(|value| (name.to_owned(), value));
+        let login = match login {
+            PypiLogin::Token(token) => vec![("UV_PUBLISH_TOKEN".to_owned(), token)],
+            PypiLogin::Password { username, password } => named("UV_PUBLISH_USERNAME", username)
+                .into_iter()
+                .chain(named("UV_PUBLISH_PASSWORD", password))
+                .collect(),
+            PypiLogin::TrustedPublishing => Vec::new(),
+        };
+        login
+            .into_iter()
+            .chain(named("ACTIONS_ID_TOKEN_REQUEST_TOKEN", oidc_request_token))
+            .chain(named("ACTIONS_ID_TOKEN_REQUEST_URL", oidc_request_url))
+            .collect()
+    }
 }
 
 pub(super) struct PypiRegistry;
@@ -332,8 +355,17 @@ pub(super) fn warn_about_extra_files(operation: &RegistryPublishOperation, extra
 }
 
 impl RegistryEcosystem for PypiRegistry {
-    fn ecosystem(&self) -> Ecosystem {
-        Ecosystem::Pypi
+    /// Six minutes, as for npm.
+    fn visibility_window(&self) -> Duration {
+        Duration::from_secs(360)
+    }
+
+    fn publisher_environment(
+        &self,
+        _operation: &RegistryPublishOperation,
+        env: &dyn CredentialEnv,
+    ) -> Vec<(String, String)> {
+        PypiCredentials::resolve(env).into_env()
     }
 
     /// PyPI's own JSON simple index (PEP 691) answers exactly like every
@@ -447,7 +479,7 @@ impl RegistryEcosystem for PypiRegistry {
             operation.registry.upload_endpoint(),
             &paths,
         );
-        let output = run_pypi_upload_argv(context, &upload, publish_timeout(operation))?;
+        let output = run_publish_argv(self, context, operation, &upload)?;
         if output.success() {
             set.mark_uploaded(&missing);
         }

@@ -285,14 +285,6 @@ fn observing_within_the_window_waits_on_absent_and_unreachable_only() {
     assert_eq!(sleeper.waits(), [15, 45].map(Duration::from_secs));
 }
 
-#[test]
-fn the_default_window_covers_npms_five_minute_cache() {
-    use callisto_model::Ecosystem;
-    assert!(default_visibility_window(Ecosystem::Npm) > Duration::from_secs(300));
-    assert!(default_visibility_window(Ecosystem::Pypi) > Duration::from_secs(300));
-    assert!(default_visibility_window(Ecosystem::Cargo) >= Duration::from_secs(60));
-}
-
 /// Records the schedule instead of waiting it out.
 pub(crate) struct RecordingSleeper(std::sync::Mutex<Vec<Duration>>);
 

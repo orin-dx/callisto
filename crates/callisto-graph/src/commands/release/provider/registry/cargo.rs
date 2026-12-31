@@ -4,53 +4,47 @@ use super::*;
 
 pub(super) struct CargoRegistry;
 
-/// The single registry token `cargo publish` needs for `registry_key` (`None` for crates.io), matched ASCII
-/// case-insensitively against `vars`.
-pub(super) fn cargo_publisher_token(
-    registry_key: Option<&str>,
-    vars: impl Iterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
-) -> Option<(String, String)> {
-    let target = callisto_model::CredentialPolicy::cargo_registry_token_env(registry_key);
-    let mut fallback = None;
-    for (name, value) in vars {
-        let Some(name) = name.to_str() else {
-            continue;
-        };
-        if !name.eq_ignore_ascii_case(&target) {
-            continue;
-        }
-        let Ok(value) = value.into_string() else {
-            continue;
-        };
-        if value.is_empty() {
-            continue;
-        }
-        if name == target {
-            return Some((target, value));
-        }
-        if fallback.is_none() {
-            fallback = Some((target.clone(), value));
-        }
-    }
-    fallback
+/// The one registry token `cargo publish` reads for its target registry; without one cargo uses its own credentials.
+pub(super) struct CargoToken {
+    name: String,
+    value: String,
 }
 
-pub(super) fn run_cargo_publish_argv(
-    context: &ProviderContext<'_>,
-    argv: &registry_argv::Argv,
-    registry_key: Option<&str>,
-    timeout: Duration,
-) -> Result<CommandOutput, GraphError> {
-    let token = cargo_publisher_token(registry_key, std::env::vars_os());
-    let env: Vec<(&str, &str)> = token
-        .as_ref()
-        .map(|(name, value)| (name.as_str(), value.as_str()))
-        .into_iter()
-        .collect();
-    let args: Vec<&str> = argv.args.iter().map(String::as_str).collect();
-    Ok(context
-        .runner()
-        .run_with_timeout_publisher(&argv.program, &args, &argv.cwd, timeout, &env)?)
+impl CargoToken {
+    /// The token for `registry_key` (`None` for crates.io), its name matched ASCII case-insensitively as cargo does.
+    fn resolve(registry_key: Option<&str>, env: &dyn CredentialEnv) -> Option<Self> {
+        let target = callisto_model::CredentialPolicy::cargo_registry_token_env(registry_key);
+        let mut fallback = None;
+        for (name, value) in env.vars() {
+            let Some(name) = name.to_str() else {
+                continue;
+            };
+            if !name.eq_ignore_ascii_case(&target) {
+                continue;
+            }
+            let Ok(value) = value.into_string() else {
+                continue;
+            };
+            if value.is_empty() {
+                continue;
+            }
+            if name == target {
+                return Some(Self { name: target, value });
+            }
+            if fallback.is_none() {
+                fallback = Some(Self {
+                    name: target.clone(),
+                    value,
+                });
+            }
+        }
+        fallback
+    }
+}
+
+/// The registry key `cargo` names on its command line: `None` for crates.io.
+fn cargo_registry_key(operation: &RegistryPublishOperation) -> Option<&str> {
+    (operation.registry.key.as_str() != RegistryKey::CRATES_IO).then(|| operation.registry.key.as_str())
 }
 
 /// The observation argv: `cargo info NAME@VERSION --registry REGISTRY`.
@@ -68,8 +62,20 @@ pub(super) fn cargo_info_args<'a>(spec: &'a str, registry: &'a str) -> [&'a str;
 }
 
 impl RegistryEcosystem for CargoRegistry {
-    fn ecosystem(&self) -> Ecosystem {
-        Ecosystem::Cargo
+    /// `cargo publish` waits for the index itself.
+    fn visibility_window(&self) -> Duration {
+        Duration::from_secs(120)
+    }
+
+    fn publisher_environment(
+        &self,
+        operation: &RegistryPublishOperation,
+        env: &dyn CredentialEnv,
+    ) -> Vec<(String, String)> {
+        CargoToken::resolve(cargo_registry_key(operation), env)
+            .map(|CargoToken { name, value }| (name, value))
+            .into_iter()
+            .collect()
     }
 
     fn repository(&self, context: &ProviderContext<'_>, operation: &RegistryPublishOperation) -> Option<String> {
@@ -131,17 +137,15 @@ impl RegistryEcosystem for CargoRegistry {
             PublishRoute::Ci => registry_argv::CargoVerification::PackagedElsewhere,
             PublishRoute::Local => registry_argv::CargoVerification::Build,
         };
-        let registry_key =
-            (operation.registry.key.as_str() != RegistryKey::CRATES_IO).then(|| operation.registry.key.as_str());
         let argv = registry_argv::cargo_publish_argv(
             context.root(),
             &operation.package_dir,
             &operation.package_name,
             &operation.version,
-            registry_key,
+            cargo_registry_key(operation),
             verification,
         )?;
-        run_cargo_publish_argv(context, &argv, registry_key, publish_timeout(operation))
+        run_publish_argv(self, context, operation, &argv)
     }
 
     fn classify(&self, output: &CommandOutput) -> Result<PublishOutcome, RegistryError> {

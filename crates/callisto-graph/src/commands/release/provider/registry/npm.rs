@@ -2,23 +2,35 @@
 
 use super::*;
 
-pub(super) fn run_npm_publish_argv(
-    context: &ProviderContext<'_>,
-    argv: &registry_argv::Argv,
-    timeout: Duration,
-) -> Result<CommandOutput, GraphError> {
-    let token = env_value("NPM_TOKEN");
-    let config = publish_npm_config();
-    let env = npm_publisher_environment(token.as_deref(), config.as_deref());
-    let args: Vec<&str> = argv.args.iter().map(String::as_str).collect();
-    Ok(context
-        .runner()
-        .run_with_timeout_publisher(&argv.program, &args, &argv.cwd, timeout, &env)?)
+/// Names the temporary npm config the release action writes when it is given `NPM_TOKEN`.
+const PUBLISH_NPM_CONFIG_ENV: &str = "CALLISTO_PUBLISH_NPM_CONFIG";
+
+/// The temporary npm config the release action writes, if any.
+fn publish_npm_config() -> Option<String> {
+    env_value(PUBLISH_NPM_CONFIG_ENV)
 }
 
-/// The temporary npm config the release action writes when it is given `NPM_TOKEN`, if any.
-fn publish_npm_config() -> Option<String> {
-    env_value("CALLISTO_PUBLISH_NPM_CONFIG")
+/// What `npm publish` authenticates with. Both are optional and independent: the config may name the token, and
+/// without either npm reads the user's own npmrc.
+pub(super) struct NpmCredentials {
+    token: Option<String>,
+    userconfig: Option<String>,
+}
+
+impl NpmCredentials {
+    fn resolve(env: &dyn CredentialEnv) -> Self {
+        Self {
+            token: env.var("NPM_TOKEN"),
+            userconfig: env.var(PUBLISH_NPM_CONFIG_ENV),
+        }
+    }
+
+    fn into_env(self) -> Vec<(String, String)> {
+        let Self { token, userconfig } = self;
+        let token = token.map(|token| ("NPM_TOKEN".to_owned(), token));
+        let userconfig = userconfig.map(|config| ("NPM_CONFIG_USERCONFIG".to_owned(), config));
+        token.into_iter().chain(userconfig).collect()
+    }
 }
 
 /// `npm view` arguments for one package version. `userconfig` is the publish's temporary npm config: a restricted
@@ -41,20 +53,6 @@ pub(super) fn npm_view_args(
         args.extend(["--userconfig".to_owned(), userconfig.to_owned()]);
     }
     args
-}
-
-pub(super) fn npm_publisher_environment<'a>(
-    token: Option<&'a str>,
-    config: Option<&'a str>,
-) -> Vec<(&'static str, &'a str)> {
-    let mut env = Vec::new();
-    if let Some(token) = token {
-        env.push(("NPM_TOKEN", token));
-    }
-    if let Some(config) = config {
-        env.push(("NPM_CONFIG_USERCONFIG", config));
-    }
-    env
 }
 
 /// The code npm gives a registry 404 for a package or a version.
@@ -116,8 +114,18 @@ pub(super) fn npm_stderr_code(stderr: &str) -> Option<String> {
 pub(super) struct NpmRegistry;
 
 impl RegistryEcosystem for NpmRegistry {
-    fn ecosystem(&self) -> Ecosystem {
-        Ecosystem::Npm
+    /// npm serves a package's document with `max-age=300`, a missing package's 404 too, so a read that primed the cache
+    /// just before the publish can answer stale for five minutes; a minute of slack on top.
+    fn visibility_window(&self) -> Duration {
+        Duration::from_secs(360)
+    }
+
+    fn publisher_environment(
+        &self,
+        _operation: &RegistryPublishOperation,
+        env: &dyn CredentialEnv,
+    ) -> Vec<(String, String)> {
+        NpmCredentials::resolve(env).into_env()
     }
 
     fn defers_confirmation(&self) -> bool {
@@ -235,7 +243,7 @@ impl RegistryEcosystem for NpmRegistry {
             operation.npm_access,
             operation.registry.endpoint.as_deref(),
         );
-        run_npm_publish_argv(context, &argv, publish_timeout(operation))
+        run_publish_argv(self, context, operation, &argv)
     }
 
     fn classify(&self, output: &CommandOutput) -> Result<PublishOutcome, RegistryError> {
