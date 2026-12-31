@@ -298,6 +298,7 @@ dependencies = [
 name = "callisto-graph"
 version = "0.25.0"
 dependencies = [
+ "base64",
  "callisto-fixtures",
  "callisto-manifests",
  "callisto-model",

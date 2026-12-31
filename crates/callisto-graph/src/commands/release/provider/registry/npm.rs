@@ -1,5 +1,9 @@
 //! The npm registry adapter: how a npm publish is observed, classified and run.
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine as _;
+use sha2::{Digest as _, Sha512};
+
 use super::*;
 
 /// Names the temporary npm config the release action writes when it is given `NPM_TOKEN`.
@@ -117,6 +121,19 @@ pub(super) fn npm_stderr_code(stderr: &str) -> Option<String> {
     })
 }
 
+/// Whether `npm view <spec> dist.integrity --json` names a sha512 and none of them is `bytes`'.
+pub(super) fn npm_integrity_differs(stdout: &str, bytes: &[u8]) -> bool {
+    let Ok(integrity) = serde_json::from_str::<String>(stdout.trim()) else {
+        return false;
+    };
+    let ours = format!("sha512-{}", STANDARD.encode(Sha512::digest(bytes)));
+    let mut published = integrity
+        .split_whitespace()
+        .filter(|entry| entry.starts_with("sha512-"))
+        .peekable();
+    published.peek().is_some() && !published.any(|entry| entry == ours)
+}
+
 pub(super) struct NpmRegistry;
 
 impl RegistryEcosystem for NpmRegistry {
@@ -124,6 +141,49 @@ impl RegistryEcosystem for NpmRegistry {
     /// just before the publish can answer stale for five minutes; a minute of slack on top.
     fn visibility_window(&self) -> Duration {
         Duration::from_secs(360)
+    }
+
+    /// Compares the sealed tarball with `dist.integrity`; a run without a sealed one has nothing to compare.
+    fn holds_different_bytes(
+        &self,
+        context: &ProviderContext<'_>,
+        operation: &RegistryPublishOperation,
+        artifacts: Option<&VerifiedArtifactManifest<'_>>,
+    ) -> bool {
+        let Ok(published) = callisto_model::ReleasePackageId::new(Ecosystem::Npm, &operation.package_name) else {
+            return false;
+        };
+        let Some(tarball) = artifacts
+            .and_then(|artifacts| artifacts.sealed_files(&published, &operation.version))
+            .and_then(|mut files| (files.len() == 1).then(|| files.remove(0)))
+        else {
+            return false;
+        };
+        let spec = format!("{}@{}", operation.package_name, operation.version.render());
+        let mut args = npm_view_args(
+            &spec,
+            false,
+            operation.registry.endpoint.as_deref(),
+            publish_npm_config().as_deref(),
+        );
+        args.insert(2, "dist.integrity".to_owned());
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let Ok(workspace_dir) = crate::workspace_owner::npm_workspace_dir(context.root(), &operation.package_dir)
+        else {
+            return false;
+        };
+        let Ok(Ok(output)) = run_observation(
+            context.runner(),
+            programs::NPM,
+            &args,
+            &context.root().join(workspace_dir),
+            timeouts::REGISTRY_QUERY,
+            true,
+        ) else {
+            return false;
+        };
+        output.success()
+            && std::fs::read(&tarball.path).is_ok_and(|bytes| npm_integrity_differs(&output.stdout, &bytes))
     }
 
     fn publisher_environment(
