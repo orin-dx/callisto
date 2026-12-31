@@ -429,3 +429,42 @@ fn known_credential_env_values_covers_case_insensitive_npm_config_and_multiline_
         "leaked line: [REDACTED]"
     );
 }
+
+/// A checkout's `.cargo/config.toml` may name any program as a credential provider; a child holding a token must not
+/// run it.
+#[test]
+fn a_cargo_child_holding_a_token_uses_cargos_own_provider_for_that_registry() {
+    let command = CredentialPolicy::child_command(
+        "cargo",
+        &[],
+        &[
+            ("CARGO_REGISTRY_TOKEN", "a"),
+            ("CARGO_REGISTRIES_ACME_TOKEN", "b"),
+            ("CARGO_REGISTRIES_lower_TOKEN", "d"),
+            ("CARGO_REGISTRIES_KEPT_TOKEN", "c"),
+            ("CARGO_REGISTRIES_KEPT_CREDENTIAL_PROVIDER", "cargo:libsecret"),
+        ],
+    );
+    let provider = |name: &str| {
+        command
+            .get_envs()
+            .find(|(key, _)| *key == name)
+            .and_then(|(_, value)| value.map(|value| value.to_string_lossy().into_owned()))
+    };
+    assert_eq!(
+        provider("CARGO_REGISTRY_CREDENTIAL_PROVIDER").as_deref(),
+        Some("cargo:token")
+    );
+    assert_eq!(
+        provider("CARGO_REGISTRIES_ACME_CREDENTIAL_PROVIDER").as_deref(),
+        Some("cargo:token")
+    );
+    assert_eq!(
+        provider("CARGO_REGISTRIES_LOWER_CREDENTIAL_PROVIDER").as_deref(),
+        Some("cargo:token")
+    );
+    assert_eq!(
+        provider("CARGO_REGISTRIES_KEPT_CREDENTIAL_PROVIDER").as_deref(),
+        Some("cargo:libsecret")
+    );
+}

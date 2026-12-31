@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::path::Path;
 use std::process::Command;
@@ -427,6 +428,34 @@ impl CredentialPolicy {
             .collect();
         for name in strip_after {
             command.env_remove(name);
+        }
+        if tool == "cargo" {
+            Self::pin_cargo_credential_providers(command);
+        }
+    }
+
+    /// For each registry token the child holds, names Cargo's own provider, so the checkout's `.cargo/config.toml`
+    /// cannot run a program that reads it. A provider set in the environment is the caller's choice and is kept.
+    fn pin_cargo_credential_providers(command: &mut Command) {
+        let mut child: BTreeMap<OsString, OsString> = std::env::vars_os().collect();
+        for (name, value) in command.get_envs() {
+            match value {
+                Some(value) => child.insert(name.to_owned(), value.to_owned()),
+                None => child.remove(name),
+            };
+        }
+        for (name, value) in &child {
+            if value.is_empty() || !(name == "CARGO_REGISTRY_TOKEN" || Self::is_named_cargo_registry_token(name)) {
+                continue;
+            }
+            let Some(registry) = name.to_str().and_then(|name| name.get(..name.len() - "_TOKEN".len())) else {
+                continue;
+            };
+            // Cargo ignores a provider variable that is not uppercase.
+            let provider = OsString::from(format!("{}_CREDENTIAL_PROVIDER", registry.to_ascii_uppercase()));
+            if !child.contains_key(&provider) {
+                command.env(provider, "cargo:token");
+            }
         }
     }
 

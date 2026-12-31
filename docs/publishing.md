@@ -17,6 +17,8 @@ Add only the secrets for the ecosystems your workspace publishes under **Setting
 | `NPM_TOKEN` | `npm publish <tarball>` | Configured via an `.npmrc` entry inside `execute`. Leave unset for OIDC trusted publishing. |
 | `PYPI_TOKEN` | `uv publish` | Mapped to `UV_PUBLISH_TOKEN` inside `execute`. Leave unset for OIDC trusted publishing. |
 
+When `cargo` is handed a registry token, Callisto also selects Cargo's `cargo:token` provider for that registry, so a repository's `.cargo/config.toml` cannot run a `credential-provider` against it. Export `CARGO_REGISTRY_CREDENTIAL_PROVIDER` (or `CARGO_REGISTRIES_<NAME>_CREDENTIAL_PROVIDER`) to choose another.
+
 An unset or empty secret configures no token, letting native `npm` or `uv publish` fall back to [tokenless trusted publishing](#tokenless-trusted-publishing). Custom npm registries need their own `.npmrc` auth configuration.
 
 For npm packages, `prepack` and `prepare` run in the credential-free pack job. `prepublishOnly`, `publish`, and `postpublish` do not run because Callisto publishes with `npm publish <tarball> --ignore-scripts`; move publish-time build steps into `prepack`.
