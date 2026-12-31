@@ -1,6 +1,6 @@
 # 14. Per-ecosystem behaviour lives behind the existing seams
 
-Status: Proposed
+Status: Accepted
 
 This extends ADR 4 (tools own auth) and ADR 12 (room for Go and NuGet); it reverses neither.
 
