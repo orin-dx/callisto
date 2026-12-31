@@ -451,7 +451,8 @@ impl CredentialPolicy {
             let Some(registry) = name.to_str().and_then(|name| name.get(..name.len() - "_TOKEN".len())) else {
                 continue;
             };
-            let provider = OsString::from(format!("{registry}_CREDENTIAL_PROVIDER"));
+            // Cargo ignores a provider variable that is not uppercase.
+            let provider = OsString::from(format!("{}_CREDENTIAL_PROVIDER", registry.to_ascii_uppercase()));
             if !child.contains_key(&provider) {
                 command.env(provider, "cargo:token");
             }

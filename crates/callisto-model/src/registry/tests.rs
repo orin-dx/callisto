@@ -440,6 +440,7 @@ fn a_cargo_child_holding_a_token_uses_cargos_own_provider_for_that_registry() {
         &[
             ("CARGO_REGISTRY_TOKEN", "a"),
             ("CARGO_REGISTRIES_ACME_TOKEN", "b"),
+            ("CARGO_REGISTRIES_lower_TOKEN", "d"),
             ("CARGO_REGISTRIES_KEPT_TOKEN", "c"),
             ("CARGO_REGISTRIES_KEPT_CREDENTIAL_PROVIDER", "cargo:libsecret"),
         ],
@@ -456,6 +457,10 @@ fn a_cargo_child_holding_a_token_uses_cargos_own_provider_for_that_registry() {
     );
     assert_eq!(
         provider("CARGO_REGISTRIES_ACME_CREDENTIAL_PROVIDER").as_deref(),
+        Some("cargo:token")
+    );
+    assert_eq!(
+        provider("CARGO_REGISTRIES_LOWER_CREDENTIAL_PROVIDER").as_deref(),
         Some("cargo:token")
     );
     assert_eq!(
