@@ -1,0 +1,231 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB6XWRM5CF471PVNWS8THG0A",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-31T20:50:43.304835Z",
+  "branch": "wp-cargo-provider-pin",
+  "checkpoints_count": 3,
+  "save_step_count": 1,
+  "files_touched": [
+    "crates/callisto-model/src/registry.rs",
+    "crates/callisto-model/src/registry/tests.rs"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "3a1f70bab74c",
+  "previous_checkpoint_id": "01MB6VAR4374TZHJPC0G05QSKK",
+  "checkpoint_transcript_start": 18866,
+  "transcript_lines_at_start": 18866,
+  "compact_transcript_start": 1292,
+  "token_usage": {
+    "input_tokens": 30,
+    "cache_creation_tokens": 14647,
+    "cache_read_tokens": 4889592,
+    "output_tokens": 7913,
+    "api_call_count": 15
+  },
+  "session_token_usage": {
+    "input_tokens": 1896,
+    "cache_creation_tokens": 4247068,
+    "cache_read_tokens": 219273697,
+    "output_tokens": 602209,
+    "api_call_count": 948,
+    "subagent_tokens": {
+      "input_tokens": 2458,
+      "cache_creation_tokens": 4142170,
+      "cache_read_tokens": 124705590,
+      "output_tokens": 648625,
+      "api_call_count": 1213
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 678,
+    "layers": {
+      "betterleaks": 47,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 590,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01TXGzVNKDGyeCxYJnqKkSMN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5c869fe57b1b",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 14254,
+        "end": 14255,
+        "entry_ids": [
+          "fc1e3c2f-ef02-4125-9e9b-3a08188d9642"
+        ],
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:27:31.732284Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "bd713a226bb3",
+      "timestamp": "2026-12-31T17:27:31.732284Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:28:27.393926Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "0eda8fe047a0",
+      "timestamp": "2026-12-31T17:28:27.393926Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:29:50.669747Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "86c0a3ebb736",
+      "timestamp": "2026-12-31T17:29:50.669747Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01RNMxZnGjHnkwt6qvroDBCb",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:pr"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "b89977a4f95d",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 16572,
+        "end": 16573,
+        "entry_ids": [
+          "cb972072-e248-465f-bc07-39c36dec5fef"
+        ],
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:pr",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 106
+  },
+  "summary": {
+    "intent": "Get three fix PRs (Cargo provider pin, byte-mismatch warning, toolchain race) and the 0.25.1 release PR merged safely, set priorities on all trails, then resolve open Entire findings and start the next piece of work.",
+    "outcome": "Opened PRs #771, #772, #773 and release PR #774, verified gates pass when merged together, and recommended merge order #773, #771, #772, #774. Set priorities on all four open trails and saved this as a memory preference. Began resolving an open finding by uppercasing a provider variable in registry.rs and adding a lowercase test assertion, then pushed the fix.",
+    "learnings": {
+      "repo": [
+        "Main CI failed because parallel cargo calls raced to install Rust 1.101.0; this blocked the release PR from opening for the three fixes merged after 0.25.0. Actions now install the toolchain first (#773).",
+        "Release PR #774 only lists the first three fixes until the release run rebuilds it, so it should merge last to include all six.",
+        "Pre-merge gates are `just pre-push`, `just doc-check`, `just test` (3050 passed) and `just test-real-tools`.",
+        "Trail priorities must be set on every trail; the user wants this always done and it is saved in memory.",
+        "Rerunning a release may adopt an npm/crates.io version whose contents differ from the rebuild; this warns rather than fails because rebuilds may not reproduce npm bytes and failing would strand a half-finished release."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-model/src/registry.rs",
+          "finding": "A provider variable was uppercased to fix an open Entire finding; line numbers were not given in the transcript."
+        },
+        {
+          "path": "crates/callisto-model/src/registry/tests.rs",
+          "finding": "The first test assertion didn't match the formatted file, so a lowercase-case assertion was added in a second pass to cover the new behavior."
+        }
+      ],
+      "workflow": [
+        "Use a background job to wait for CI, rerun the failed release job, and collect findings, so long waits don't block the session.",
+        "Verify a set of PRs together by merging the branches locally and running all gates before recommending a merge order.",
+        "Check that a source fix is actually covered by a test; the first test edit didn't apply, so nothing checked the new case until it was re-added."
+      ]
+    },
+    "friction": [
+      "Parallel cargo calls raced to install the Rust toolchain, failing main CI and blocking the release PR.",
+      "The first test assertion didn't match the formatted file, so the new case went untested until a second edit.",
+      "The user had to remind the assistant to set trail priorities."
+    ],
+    "open_items": [
+      "Decision pending on whether #772 should fail instead of warn on byte mismatch.",
+      "The macOS cache-warming change is still unanswered.",
+      "The PRs still need merging in order: #773, #771, #772, then #774.",
+      "Other open Entire findings may remain; only one fix was pushed in this stretch.",
+      "The next piece of work was requested but not yet started (the assistant was reading callisto-action)."
+    ]
+  }
+}
