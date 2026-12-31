@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB6QJP3KZD7JPP8G1ZRVHXG5",
+  "strategy": "manual-commit",
+  "branch": "wp-refresh-timeout",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/noble-owls-soar.md",
+    "crates/callisto-graph/src/apply.rs",
+    "crates/callisto-graph/src/apply/tests.rs",
+    "crates/callisto-graph/src/commands/release/provider/policy.rs",
+    "docs/errors.md",
+    "docs/specs/versioning.json"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 26,
+    "cache_creation_tokens": 25859,
+    "cache_read_tokens": 2457202,
+    "output_tokens": 9208,
+    "api_call_count": 13
+  },
+  "redaction": {
+    "replacements": 662,
+    "layers": {
+      "betterleaks": 47,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 574,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "e3b5143df54a648871f1c3017db9df552b614a76"
+  ]
+}
