@@ -1,0 +1,240 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB785JB2J9YFE6QTAFTXTBG9",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-31T23:50:21.371781Z",
+  "branch": "wp-ci-warm-deps",
+  "checkpoints_count": 3,
+  "save_step_count": 1,
+  "files_touched": [
+    ".github/scripts/classify-changes.sh"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-sonnet-5-6",
+  "turn_id": "02537fd76ea9",
+  "previous_checkpoint_id": "01MB781N4AF1FWJ4EX5JYEH9ES",
+  "checkpoint_transcript_start": 19429,
+  "transcript_lines_at_start": 19429,
+  "compact_transcript_start": 1337,
+  "token_usage": {
+    "input_tokens": 10,
+    "cache_creation_tokens": 107521,
+    "cache_read_tokens": 766604,
+    "output_tokens": 3019,
+    "api_call_count": 5
+  },
+  "session_token_usage": {
+    "input_tokens": 1942,
+    "cache_creation_tokens": 4741239,
+    "cache_read_tokens": 225948369,
+    "output_tokens": 623240,
+    "api_call_count": 971,
+    "subagent_tokens": {
+      "input_tokens": 2458,
+      "cache_creation_tokens": 4142170,
+      "cache_read_tokens": 124705590,
+      "output_tokens": 648625,
+      "api_call_count": 1213
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 684,
+    "layers": {
+      "betterleaks": 47,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 596,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01TXGzVNKDGyeCxYJnqKkSMN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5c869fe57b1b",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 14254,
+        "end": 14255,
+        "entry_ids": [
+          "fc1e3c2f-ef02-4125-9e9b-3a08188d9642"
+        ],
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:27:31.732284Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "bd713a226bb3",
+      "timestamp": "2026-12-31T17:27:31.732284Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:28:27.393926Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "0eda8fe047a0",
+      "timestamp": "2026-12-31T17:28:27.393926Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:29:50.669747Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "86c0a3ebb736",
+      "timestamp": "2026-12-31T17:29:50.669747Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01RNMxZnGjHnkwt6qvroDBCb",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:pr"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "b89977a4f95d",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 16572,
+        "end": 16573,
+        "entry_ids": [
+          "cb972072-e248-465f-bc07-39c36dec5fef"
+        ],
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:pr",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 109
+  },
+  "summary": {
+    "intent": "Continue Gemini's quota-interrupted Callisto (Rust release tool) work: land the arch/performance evaluation follow-ups (Cargo credential provider pin, byte-based adoption warning, toolchain race fix), open PRs via Entire trails, and then add a CI change so the macOS cache-warm job only runs when needed.",
+    "outcome": "PRs #771, #772, #773 were opened with CI passing (only Entire Gates approval pending) and zero open findings, and release PR #774 is open. In the final stretch a pre-push failure caused by an over-length script comment was fixed in classify-changes.sh, the gates were rerun, and the commit was pushed with prioritised trails and PR text for the macOS cache-warm change.",
+    "learnings": {
+      "repo": [
+        "Gates are `just pre-push && just doc-check && just test`, judged by exit code; `just check-comments` enforces a three-line comment limit and rejects phrases like \"no longer\".",
+        "PRs are opened by Entire from trails (`entire trail create ...`), never `gh pr create`; afterwards set title/body with `gh pr edit` while keeping the entire-trail-link and shadow-pr markers.",
+        "Commits must be GPG-signed; after pushing with an explicit refspec, verify via `gh api repos/orin-dx/callisto/commits/<sha> --jq .commit.verification.reason` == valid.",
+        "The release workflow's 'CI passed for the release commits' gate requires the main push CI run for the SHA to conclude success; cancelled runs count as failure, so job-level cancellation of the macOS cache-warm job is unsafe.",
+        "Parallel `cargo` calls on a runner without the toolchain corrupt the rustup install (7 of 8 failed in repro); priming with `cargo --version` first avoids it.",
+        "An architecture test forbids `Cargo.toml` literals in graph adapters; they live in `registry_argv`.",
+        "Local nextest (0.9.140) is older than the required 0.9.145; use the binary in /tmp/claude-501/nextest-bin on PATH.",
+        "Per-registry `CARGO_REGISTRIES_<N>_CREDENTIAL_PROVIDER=cargo:token` pin is required; pinning only the global provider is insufficient.",
+        "The classify job in CI fetches full git history, so comparing against the previous commit works for deciding whether to warm the cache."
+      ],
+      "code": [
+        {
+          "path": ".github/scripts/classify-changes.sh",
+          "finding": "A script comment exceeding three lines failed `just pre-push`; shortened and gates rerun. This script now carries the logic for when the macOS cache warm runs."
+        },
+        {
+          "path": "crates/callisto-model/src/registry.rs",
+          "finding": "`CredentialPolicy::pin_cargo_credential_providers` sets global and per-registry credential provider env to `cargo:token` for cargo children holding a token, unless already set."
+        }
+      ],
+      "workflow": [
+        "Org macOS runner contention is shared across firkin, monokl and callisto, so CI changes should reduce macOS job count.",
+        "The rtk hook rewrites commands and auto mode may return no verdict; reissue the exact rewritten input once.",
+        "Check the actual failure output before assuming cause: the pre-push failure was just a comment-length lint, not a code bug.",
+        "Verify claims before reporting (e.g. an earlier claim that a changeset existed was wrong and had to be corrected)."
+      ]
+    },
+    "friction": [
+      "`just pre-push` failed for the CI-branch push because a script comment was over the three-line limit.",
+      "Local nextest version mismatch required a manual download workaround.",
+      "Org macOS runner contention queued PR CI for over an hour earlier in the session.",
+      "The rustup install race caused main CI to fail in Validate Changesets, blocking the release PR until rerun.",
+      "Sandbox restrictions require `dangerouslyDisableSandbox` for tests, commits, gh and entire, and writing .git/config fails in the sandbox.",
+      "Earlier lapses (reusing trails, leaving PR titles as branch names) were pointed out by the user."
+    ],
+    "open_items": [
+      "Owner must approve/merge #771, #772, #773 (suggest #773 first) and #774; contents of release PR #774 not yet checked.",
+      "Decide whether #772 (different-bytes adoption) should fail rather than warn.",
+      "ADR 14 is still 'Proposed' and awaits acceptance; owner should run `cargo nextest self update`.",
+      "Architecture evaluation artifact's Status box still lists P1 pin and P3 as open; it needs updating now they are in PRs.",
+      "Not verified: hosted behaviour of the new credential pin and bytes warning, and the new classify-changes cache-warm logic in CI.",
+      "Backlog: ignore_walk direct manifest walk rework, Wave 2C (`build_artifact_manifest`), 2B (test harness into fixtures), P6 output sanitising, npm trusted publishing unproven.",
+      "Evaluation items deferred until a defect appears: rows 4–9, P4, P5, P7, registry memo."
+    ]
+  }
+}
