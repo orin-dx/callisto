@@ -1,0 +1,44 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB6PH7A694H0QK4R5NPK794C",
+  "strategy": "manual-commit",
+  "branch": "wp-spawn-lock",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".changeset/radiant-stags-swim.md",
+    "crates/callisto-model/src/runner.rs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 74,
+    "cache_creation_tokens": 288062,
+    "cache_read_tokens": 8288609,
+    "output_tokens": 19167,
+    "api_call_count": 37
+  },
+  "redaction": {
+    "replacements": 656,
+    "layers": {
+      "betterleaks": 47,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 568,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "e83194f64e15301bc2c514144d03957b12f2f53c"
+  ]
+}

@@ -1,0 +1,250 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB6PH7A694H0QK4R5NPK794C",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-31T18:42:12.03024Z",
+  "branch": "wp-spawn-lock",
+  "checkpoints_count": 2,
+  "save_step_count": 1,
+  "files_touched": [
+    ".changeset/radiant-stags-swim.md",
+    "crates/callisto-model/src/runner.rs"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "77c134362340",
+  "previous_checkpoint_id": "01MB6M8053BAB2XEPH3XHG9S0B",
+  "checkpoint_transcript_start": 16608,
+  "transcript_lines_at_start": 16608,
+  "compact_transcript_start": 1141,
+  "token_usage": {
+    "input_tokens": 74,
+    "cache_creation_tokens": 288062,
+    "cache_read_tokens": 8288609,
+    "output_tokens": 19167,
+    "api_call_count": 37
+  },
+  "session_token_usage": {
+    "input_tokens": 1694,
+    "cache_creation_tokens": 4061097,
+    "cache_read_tokens": 194235082,
+    "output_tokens": 522875,
+    "api_call_count": 847,
+    "subagent_tokens": {
+      "input_tokens": 2458,
+      "cache_creation_tokens": 4142170,
+      "cache_read_tokens": 124705590,
+      "output_tokens": 648625,
+      "api_call_count": 1213
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 656,
+    "layers": {
+      "betterleaks": 47,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 568,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01TXGzVNKDGyeCxYJnqKkSMN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5c869fe57b1b",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 14254,
+        "end": 14255,
+        "entry_ids": [
+          "fc1e3c2f-ef02-4125-9e9b-3a08188d9642"
+        ],
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:27:31.732284Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "bd713a226bb3",
+      "timestamp": "2026-12-31T17:27:31.732284Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:28:27.393926Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "0eda8fe047a0",
+      "timestamp": "2026-12-31T17:28:27.393926Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:29:50.669747Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "86c0a3ebb736",
+      "timestamp": "2026-12-31T17:29:50.669747Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01RNMxZnGjHnkwt6qvroDBCb",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:pr"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "b89977a4f95d",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 16572,
+        "end": 16573,
+        "entry_ids": [
+          "cb972072-e248-465f-bc07-39c36dec5fef"
+        ],
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:pr",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 94
+  },
+  "summary": {
+    "intent": "Continue the Callisto release-tool work picked up from Gemini: get the Entire-opened refactor/ADR PRs ready and merged, handle findings, then start slice 5 and a process-wide spawn lock on separate trails. The user also asked that trails stay thematic and short-lived.",
+    "outcome": "Gave PRs #755-#758 and #760-#762 proper titles and bodies, fixed a real Entire finding on #755 (array sized from Ecosystem::CANONICAL), and got everything merged. Started the spawn-lock PR: added a process-wide lock in callisto_model::runner with a changeset, ran the gates with nextest 0.9.155, then committed, pushed and created its trail. Slice 5 has not been started.",
+    "learnings": {
+      "repo": [
+        "PRs are opened by Entire from trails, never by gh. Entire-created PRs get the branch name as title, so titles and bodies must be edited afterwards, keeping Entire's markers.",
+        "Commits must be signed. After pushing with an explicit refspec, check `gh api repos/orin-dx/callisto/commits/<sha> --jq .commit.verification.reason` equals `valid`.",
+        "`.config/nextest.toml` now requires nextest 0.9.145 (#761), so the local 0.9.140 refuses to run the suite. A newer nextest has to be downloaded to run `just test`.",
+        "Only `run_command_bounded` in the runner spawns children concurrently (up to 8). The editor spawn in `callisto add` runs alone, so one runner lock covers production.",
+        "Fixed-size arrays indexed by `Ecosystem::primary_priority()` should be sized from `Ecosystem::CANONICAL.len()`. Otherwise a new ecosystem compiles and then panics out of bounds, defeating exhaustive matching.",
+        "Entire's 'Entire Gates' check fails until someone approves (Approvals gate). Merged trails close themselves, including the long-running trail 617.",
+        "The macOS nextest LEAK-FAIL is a race where a sibling test inherits another test's capture pipe, fixed in nextest 0.9.145. Callisto itself can hit the same race when it spawns children (1 in 56,000 in a plain-Rust spike)."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-model/src/runner.rs",
+          "finding": "Added a process-wide spawn lock so concurrent child spawns cannot inherit each other's pipe fds (macOS race). `run_command_bounded` is the only concurrent production spawn path."
+        },
+        {
+          "path": "crates/callisto-graph/src/identity.rs",
+          "finding": "A `[bool; 3]` array indexed by primary_priority() was changed to `[bool; Ecosystem::CANONICAL.len()]` in commit 6b21db524, from an Entire finding on #755."
+        },
+        {
+          "path": "crates/callisto-graph/src/intent.rs",
+          "line": 249,
+          "end_line": 249,
+          "finding": "`validate_operations` duplicates checks already done by `Dag::from_nodes`. This is an optional dedup follow-up."
+        }
+      ],
+      "workflow": [
+        "Check each rtk-hook 'no verdict' result and reissue the exact rewritten command, which worked every time.",
+        "Run `just test` and gpg signing with dangerouslyDisableSandbox. PTY tests and the gpg agent need it.",
+        "Treat subagent hand-back text as a draft. The narrator claimed 'not run locally' for PRs whose local checks had in fact passed, so correct the bodies against what actually ran.",
+        "Use one trail per thematic outcome, close it when its PRs merge, and never link unrelated new work to an old trail. Trail 617 was over-reused for #758.",
+        "Read checks by exit code, not by output. Report which checks ran and end replies with a `Not verified:` line.",
+        "A failed `git checkout` can leave HEAD on the old branch while the tree matches the new one. Check HEAD and status, then repoint HEAD."
+      ]
+    },
+    "friction": [
+      "CI PR queues stalled for over an hour because of a GitHub incident ('Run start delays for Actions runners').",
+      "Sandboxed gpg signing fails with 'No Keybox daemon running' because Unix sockets are blocked. Auto mode blocked the socket allowlist and the user chose 'Keep as is'.",
+      "The git worktree guard blocked cross-worktree operations, so commits had to be read by sha from the current worktree.",
+      "`entire trail view <n> --json` returned non-JSON, so the parse failed and the trail change lists could not be read that way.",
+      "The local nextest 0.9.140 was rejected by the new 0.9.145 floor, and the first test rerun's log went to a different temp directory.",
+      "The subagent's PR text had inaccurate verification claims that needed rewriting.",
+      "The `checkout` for the new branch stopped partway and left HEAD on the old branch."
+    ],
+    "open_items": [
+      "Slice 5: add a role argument to child runs so npm-family reads and lockfile refreshes stop inheriting CI identity tokens. It is unblocked now that #760 has merged, and gets its own trail.",
+      "The spawn-lock PR is pushed with its trail created; it still needs CI, review and merge by the owner.",
+      "Release 0.25.0 via #767 once main CI and the release PR regeneration finish. Check the regenerated 'Read before merging' section first.",
+      "ADR 14 merged with Status: Proposed. Changing it to Accepted needs the owner's decision and a one-line PR.",
+      "Contributors must run `cargo nextest self update` because of the new 0.9.145 floor.",
+      "npm OIDC publishing is still unproven.",
+      "Wave 2 items 2B and 2C, the 1C follow-ups, the `binding.rs:309` unreachable arm, and the optional `validate_operations` dedup.",
+      "Trail 617 was over-reused for #758. Leave it, and record the thematic-trail rule in the feedback_trails_feature_first memory.",
+      "Not verified: CI on main and on the spawn-lock commit had not finished, and the regenerated #767 had not been read."
+    ]
+  }
+}
