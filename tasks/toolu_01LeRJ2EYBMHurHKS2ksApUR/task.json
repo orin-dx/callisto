@@ -1,0 +1,14 @@
+{
+  "tool_use_id": "toolu_01LeRJ2EYBMHurHKS2ksApUR",
+  "agent_id": "ad1b901a251aee7a0",
+  "task_description": "Strict marker and product package",
+  "token_usage": {
+    "input_tokens": 32,
+    "cache_creation_tokens": 120154,
+    "cache_read_tokens": 1480586,
+    "output_tokens": 12425,
+    "api_call_count": 16
+  },
+  "started_at": "2027-01-01T12:30:40.396952-08:00",
+  "completed_at": "2027-01-01T12:36:41.89136-08:00"
+}
