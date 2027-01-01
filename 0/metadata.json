@@ -1,0 +1,269 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB7RJDBVCNHMXF757BTAEC4Y",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-01T04:37:07.425211Z",
+  "branch": "wp-schema-matches-output",
+  "checkpoints_count": 10,
+  "save_step_count": 2,
+  "files_touched": [
+    ".changeset/lively-hawks-sprint.md",
+    "crates/callisto-cli/src/commands/schema.rs",
+    "crates/callisto-cli/tests/schema_guard_test.rs"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-sonnet-5-6",
+  "turn_id": "8b865bca3817",
+  "previous_checkpoint_id": "01MB7C6HJAG38X6JXGS0KJHKM2",
+  "checkpoint_transcript_start": 20465,
+  "transcript_lines_at_start": 20465,
+  "compact_transcript_start": 1403,
+  "token_usage": {
+    "input_tokens": 104,
+    "cache_creation_tokens": 401886,
+    "cache_read_tokens": 13506578,
+    "output_tokens": 34480,
+    "api_call_count": 52,
+    "subagent_tokens": {
+      "input_tokens": 98,
+      "cache_creation_tokens": 394744,
+      "cache_read_tokens": 4406908,
+      "output_tokens": 36783,
+      "api_call_count": 49
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 2142,
+    "cache_creation_tokens": 5221836,
+    "cache_read_tokens": 247306290,
+    "output_tokens": 692872,
+    "api_call_count": 1071,
+    "subagent_tokens": {
+      "input_tokens": 2556,
+      "cache_creation_tokens": 4536914,
+      "cache_read_tokens": 129112498,
+      "output_tokens": 685408,
+      "api_call_count": 1262
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 728,
+    "layers": {
+      "betterleaks": 49,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 638,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01TXGzVNKDGyeCxYJnqKkSMN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5c869fe57b1b",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 14254,
+        "end": 14255,
+        "entry_ids": [
+          "fc1e3c2f-ef02-4125-9e9b-3a08188d9642"
+        ],
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:27:31.732284Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "bd713a226bb3",
+      "timestamp": "2026-12-31T17:27:31.732284Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:28:27.393926Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "0eda8fe047a0",
+      "timestamp": "2026-12-31T17:28:27.393926Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:29:50.669747Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "86c0a3ebb736",
+      "timestamp": "2026-12-31T17:29:50.669747Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01RNMxZnGjHnkwt6qvroDBCb",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:pr"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "b89977a4f95d",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 16572,
+        "end": 16573,
+        "entry_ids": [
+          "cb972072-e248-465f-bc07-39c36dec5fef"
+        ],
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:pr",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 123
+  },
+  "summary": {
+    "intent": "Clean up the release tooling backlog (consolidate cleanup PRs under one themed trail, remove stale worktrees/branches/agents) and start the pre-1.0 surface audit of error codes, commands/flags, and JSON/config keys.",
+    "outcome": "Combined the cleanups into themed trail 713 (#779 merged, lost commit recovered as #782), removed 57 worktrees and 83 branches, ran three parallel read-only audits, and fixed the `callisto schema` envelope mismatch with tests passing (3052); the fix is on a branch with trail and PR text set but not yet confirmed merged.",
+    "learnings": {
+      "repo": [
+        "Creating a trail from a branch always makes a one-PR trail; the CLI cannot move a branch between trails. To group work thematically, create the theme trail first with a priority and link branches before opening any PR.",
+        "Generated npm release workflows add dependency install steps only when a lockfile exists; a test project without one looked like a bug but was a false alarm.",
+        "Non-interactive `init` requires `--yes`.",
+        "`just pre-push`, `just doc-check` and `just test` are the gates run before opening PRs.",
+        "Worktree guard blocks git from the session against other worktrees, so ExitWorktree is needed before cleaning them up.",
+        "Specs under docs/specs and docs/stability.md pin several CLI/JSON shapes, so any surface change needs spec and doc updates too.",
+        "Audit found never-emitted error codes (E222 removed; E220, E022, E056 and E211 appear to have no live path, E211 needs a compile to confirm)."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-cli/src/commands/schema.rs",
+          "line": 15,
+          "end_line": 22,
+          "finding": "Schemas for status, version, snapshot, init and matrix omit the `command` and `dryRun` envelope keys that real output has; `release-receipt` is really Envelope<ReleaseReport>, and `changeset` describes JSON that never exists."
+        },
+        {
+          "path": "crates/callisto-cli/src/commands/release_pr.rs",
+          "line": 88,
+          "finding": "`release-pr verify` `ok` is always true; failure is reported as an error, so the field is removable."
+        },
+        {
+          "path": "crates/callisto-graph/src/matrix.rs",
+          "line": 102,
+          "end_line": 114,
+          "finding": "Matrix `platform` means OS, while artifact slots' `platform` means target triple; the template uses `triple`."
+        },
+        {
+          "path": "crates/callisto-cli/src/cli.rs",
+          "line": 221,
+          "finding": "`version --allow-empty-changesets` only suppresses a warning and duplicates the `[validation] allow-empty-changesets` config key."
+        },
+        {
+          "path": "crates/callisto-graph/src/config/raw.rs",
+          "line": 14,
+          "end_line": 40,
+          "finding": "Retired config keys `package-set` and `forge-repository` are parsed only to produce an error."
+        }
+      ],
+      "workflow": [
+        "After merging or closing PRs, verify the commit is actually in main; #779 merged before the combined commit reached it and #780 had already been closed, losing a change.",
+        "Free disk space did not rise after deleting 574 GB of worktrees, likely due to Time Machine local snapshots; `tmutil thinlocalsnapshots` reclaims it but deletes snapshots permanently, so it is the user's call.",
+        "Subagent audit reports come from source reading only, so spot-check candidates against the code before acting.",
+        "Stop hook requires a 'Not verified:' line whenever uncommitted changes exist."
+      ]
+    },
+    "friction": [
+      "The user had to repeat the instruction to group PRs by theme; the agent again created one trail per PR and the user reacted with frustration.",
+      "Merging #779 before the combined commit landed, after closing #780, lost the test-stub cleanup and required a replay as #782.",
+      "Disk nearly full (9-15 GiB free) after cleanup, limiting builds until space recovered to 126 GiB.",
+      "A stale CI watcher result and the sandbox blocking GitHub access caused minor confusion and reruns.",
+      "The Stop hook forced a 'Not verified' line while background cleanup was still running."
+    ],
+    "open_items": [
+      "Real npm trusted publishing proof needs the user to set up a throwaway npm package with a trusted publisher.",
+      "Timing a new repo's first release end to end (10-minute goal) depends on the same package.",
+      "Merge release PR #781 (0.25.2) after user approval; CI on it is unchecked.",
+      "Error-code audit results are still to be consolidated and E211 confirmed with a compile.",
+      "Many pre-1.0 candidates need user decisions: `status --strict/--since` implying `--check`, removing hidden `release inspect` and `help`, `version --diff` with JSON, `init --product-package` qualification, matrix key cleanup, `pending` type clash, `escalatedBy` rename, `lockfileRefreshResults[].filename` rename.",
+      "Update stability.md wording: it claims generated workflows call `release inspect`, `matrix` and `schema`, and it should mark `--emit-decision`/`--emit-preview` as plumbing and `CALLISTO_PUBLISH_NPM_CONFIG` as internal.",
+      "The schema envelope fix branch still needs PR/CI completion and merge.",
+      "Left for the user: 10 agy worktrees (29 GB), 7 merged branches on GitHub, kept worktrees `wp-git-boundary-b` and `wp-ci-cache`, and the stash.",
+      "Slot `platform` rename is an internal wire-format change to handle separately."
+    ]
+  }
+}

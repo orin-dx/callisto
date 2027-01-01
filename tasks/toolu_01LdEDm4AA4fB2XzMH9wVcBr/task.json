@@ -1,0 +1,14 @@
+{
+  "tool_use_id": "toolu_01LdEDm4AA4fB2XzMH9wVcBr",
+  "agent_id": "ac18533c7193dfabb",
+  "task_description": "Audit commands and flags before 1.0",
+  "token_usage": {
+    "input_tokens": 26,
+    "cache_creation_tokens": 126345,
+    "cache_read_tokens": 1075577,
+    "output_tokens": 10485,
+    "api_call_count": 13
+  },
+  "started_at": "2026-12-31T20:28:11.127978-08:00",
+  "completed_at": "2026-12-31T20:29:36.900855-08:00"
+}

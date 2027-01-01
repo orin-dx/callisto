@@ -1,0 +1,14 @@
+{
+  "tool_use_id": "toolu_01Cxk63PKTX59vziMhqRHL1K",
+  "agent_id": "a2f770b0089b64ed8",
+  "task_description": "Audit error codes before 1.0",
+  "token_usage": {
+    "input_tokens": 44,
+    "cache_creation_tokens": 140222,
+    "cache_read_tokens": 2128441,
+    "output_tokens": 15655,
+    "api_call_count": 22
+  },
+  "started_at": "2026-12-31T20:28:11.128194-08:00",
+  "completed_at": "2026-12-31T20:30:27.006788-08:00"
+}
