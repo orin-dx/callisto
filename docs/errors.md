@@ -2,7 +2,7 @@
 
 Every Callisto error carries a stable numeric code (`E####`) and prints a suggested fix (`help`) when it occurs. Codes are grouped below by the workflow where you are most likely to see them.
 
-Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E047, E050, E053, E055, E106, E187, E195, E199, E205, E206, E216, E217, E218, E230, E234, E248, E253, E254, E257, E258, E262, E282, E284, E318, E339.
+Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E047, E050, E053, E055, E106, E187, E195, E199, E205, E206, E211, E216, E217, E218, E220, E222, E230, E234, E248, E253, E254, E257, E258, E262, E282, E284, E318, E339.
 
 ## Setup & configuration
 
@@ -235,7 +235,6 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 | E172 | Release execution is incomplete: one or more operations lack verified terminal success |
 | E176 | Provider observation is indeterminate (network error, HTTP status, or timeout); Callisto stops without guessing |
 | E180 | Remote refused tag push: `GITHUB_TOKEN` cannot push a commit whose `.github/workflows/` differs from every branch tip |
-| E211 | Registry client error |
 | E213 | Filesystem I/O error |
 | E306 | Python build, `npm pack`, or artifact manifest did not produce the files required by the release plan |
 | E307 | PyPI already holds a file under the same filename with different bytes |
@@ -268,7 +267,6 @@ These codes come from hidden CI subcommands (`release plan`, `release artifact-m
 | E178 | Release run envelope is not valid for this intent |
 | E215 | Release intent schema version does not match this Callisto build |
 | E219 | Release intent declares no binary artifact slots; no artifact manifest can be created |
-| E220 | Artifact manifests require a Git commit release source |
 | E221 | Declared artifact is not a regular file directly in the artifact directory |
 | E223 | Cannot create artifact manifest |
 | E224 | `--from-release-commit` value is not a valid merged release commit |
