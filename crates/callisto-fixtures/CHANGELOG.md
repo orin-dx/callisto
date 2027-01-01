@@ -1,5 +1,11 @@
 # callisto-fixtures
 
+## 0.25.1
+
+_2027-01-01_
+
+- Released together with the `workspace` fixed group.
+
 ## 0.25.0
 
 _2026-12-31_
