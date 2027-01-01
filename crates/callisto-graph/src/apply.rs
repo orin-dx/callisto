@@ -990,7 +990,7 @@ fn run_lockfile_refresh<R: CommandRunner>(
         });
     }
     Ok(LockfileRefreshResult {
-        filename: PathBuf::from(filename),
+        path: PathBuf::from(filename),
         refresh_command,
     })
 }

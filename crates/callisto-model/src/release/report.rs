@@ -112,7 +112,7 @@ impl crate::report::Report for ReleaseArtifactManifestReport {
 #[derive(Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ReleasePendingReport {
-    pub pending: Vec<PendingReleaseCommit>,
+    pub commits: Vec<PendingReleaseCommit>,
 }
 
 /// A merged release commit whose release did not finish.

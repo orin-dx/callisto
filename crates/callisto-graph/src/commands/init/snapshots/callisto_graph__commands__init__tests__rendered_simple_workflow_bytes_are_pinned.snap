@@ -59,7 +59,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          source=$(callisto --format json release pending | jq -r '.pending[0].source // empty')
+          source=$(callisto --format json release pending | jq -r '.commits[0].source // empty')
           if [[ -n "$source" ]]; then git checkout --quiet --detach "$source"; fi
           {
             echo "release=$([[ -n "$source" ]] && echo true || echo false)"
