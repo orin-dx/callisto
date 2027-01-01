@@ -1,0 +1,57 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB7C6HJAG38X6JXGS0KJHKM2",
+  "strategy": "manual-commit",
+  "branch": "wp-shared-noop-runner",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "crates/callisto-cli/src/commands/version/tests.rs",
+    "crates/callisto-fixtures/src/lib.rs",
+    "crates/callisto-fixtures/src/runner.rs",
+    "crates/callisto-graph/src/apply/tests.rs",
+    "crates/callisto-graph/tests/apply_persist_open_count_test.rs",
+    "crates/callisto-graph/tests/apply_tests.rs",
+    "crates/callisto-graph/tests/complete_workspace_test.rs",
+    "crates/callisto-graph/tests/config_resolve_tests.rs",
+    "crates/callisto-graph/tests/ecosystem_bugs_test.rs",
+    "crates/callisto-graph/tests/glob_package_rule_test.rs",
+    "crates/callisto-graph/tests/manifest_cache_test.rs",
+    "crates/callisto-graph/tests/per_package_config_test.rs",
+    "crates/callisto-graph/tests/plan_version_owner_open_count_test.rs",
+    "crates/callisto-graph/tests/publish_target_ecosystem_mismatch_test.rs",
+    "crates/callisto-graph/tests/status_cascade_and_wellformedness_tests.rs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 14,
+    "cache_creation_tokens": 13907,
+    "cache_read_tokens": 1397589,
+    "output_tokens": 5658,
+    "api_call_count": 7
+  },
+  "redaction": {
+    "replacements": 697,
+    "layers": {
+      "betterleaks": 47,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 609,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "f0c73f0eaa0f9df35494de34d4558b67b3e9eb4f"
+  ]
+}
