@@ -188,7 +188,7 @@ impl Migration {
             message,
             package: None,
             path: Some(self.path.clone()),
-            escalated_by: None,
+            error_under_strict: false,
             governed_by: None,
         }
     }

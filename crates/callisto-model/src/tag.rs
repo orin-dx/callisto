@@ -246,7 +246,7 @@ pub fn rank_tags<'a>(
                     ),
                     package: None,
                     path: None,
-                    escalated_by: None,
+                    error_under_strict: false,
                     governed_by: None,
                 });
             }

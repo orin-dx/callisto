@@ -148,7 +148,7 @@ fn unresolved(manifest: &Path, what: &str, cause: impl std::fmt::Display) -> Dia
         message: format!("`{}`: could not {what}: {cause}", manifest.display()),
         package: None,
         path: Some(manifest.to_path_buf()),
-        escalated_by: None,
+        error_under_strict: false,
         governed_by: None,
     }
 }
@@ -558,7 +558,7 @@ fn resolve_packages(
                 },
                 package: None,
                 path: None,
-                escalated_by: None,
+                error_under_strict: false,
                 governed_by: None,
             });
         }
@@ -664,7 +664,7 @@ fn build_edges(
                                 ),
                                 package: Some(pkg.id.clone()),
                                 path: Some(decl.path.clone()),
-                                escalated_by: None,
+                                error_under_strict: false,
                                 governed_by: None,
                             });
                         }
@@ -796,7 +796,7 @@ fn platform_owners(
                     ),
                     package: None,
                     path: Some(rel_path.join("package.json")),
-                    escalated_by: Some(callisto_model::StrictFlag::Strict),
+                    error_under_strict: true,
                     governed_by: None,
                 });
             }

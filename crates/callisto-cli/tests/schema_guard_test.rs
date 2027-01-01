@@ -13,7 +13,7 @@ use callisto_model::{
     ReleaseInclusionReason, ReleaseInputSnapshotV1, ReleaseIntentV1, ReleaseOperation, ReleasePackageId,
     ReleasePackageInputV1, ReleasePrDecisionV2, ReleasePrPullRequestV2, ReleasePrSnapshotV2, ReleaseReceiptV1,
     ReleaseRunEnvelopeV1, ReleaseTrigger, SemanticInputDigest, Severity, SnapshotReport, SourceIdentity,
-    StatusPackageRecord, StatusReport, StrictFlag, TagName, Version, VersionGrammar, VersionReport,
+    StatusPackageRecord, StatusReport, TagName, Version, VersionGrammar, VersionReport,
 };
 use serde_json::{json, Value};
 
@@ -89,7 +89,7 @@ fn diagnostics() -> Vec<Diagnostic> {
         message: "Changeset has no package entries".into(),
         package: Some(package()),
         path: Some(".changeset/quiet-widget.md".into()),
-        escalated_by: Some(StrictFlag::Strict),
+        error_under_strict: true,
         governed_by: Some(ConfigKey::VALIDATION_ALLOW_EMPTY_CHANGESETS),
     }]
 }

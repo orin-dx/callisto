@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use callisto_model::{
     CommandRunner, Diagnostic, DiagnosticCode, DiagnosticSeverity, Package, PackageId, Severity, StatusReport,
-    StrictFlag, PACKAGE_REPORT_SCHEMA_VERSION,
+    PACKAGE_REPORT_SCHEMA_VERSION,
 };
 
 use crate::aggregate::{resolve_target_package, LoadedChangeset};
@@ -144,7 +144,7 @@ pub fn status<R: CommandRunner, D: DependencyResolver, I: SeverityInference>(
             package: None,
             path: Some(failure.path.clone()),
             governed_by: None,
-            escalated_by: None,
+            error_under_strict: false,
         });
     }
     if let Some(since) = &opts.since {
@@ -169,7 +169,7 @@ pub fn status<R: CommandRunner, D: DependencyResolver, I: SeverityInference>(
                 package: Some(id),
                 path: None,
                 governed_by: None,
-                escalated_by: None,
+                error_under_strict: false,
             });
         }
     }
@@ -178,7 +178,7 @@ pub fn status<R: CommandRunner, D: DependencyResolver, I: SeverityInference>(
         let reported = diagnostics
             .iter()
             .any(|seen| seen.code == d.code && seen.message == d.message);
-        if d.escalated_by == Some(StrictFlag::Strict) && !reported {
+        if d.error_under_strict && !reported {
             diagnostics.push(d.clone());
         }
     }
@@ -224,7 +224,7 @@ fn changeset_wellformedness_diagnostics<'a>(
                 package: None,
                 path: Some(cs.path.clone()),
                 governed_by: None,
-                escalated_by: None,
+                error_under_strict: false,
             });
         }
 
@@ -243,7 +243,7 @@ fn changeset_wellformedness_diagnostics<'a>(
                             package: Some(id),
                             path: Some(cs.path.clone()),
                             governed_by: None,
-                            escalated_by: None,
+                            error_under_strict: false,
                         });
                     }
                     Ok(Some(_)) => {}
@@ -261,7 +261,7 @@ fn changeset_wellformedness_diagnostics<'a>(
                             package: Some(id),
                             path: Some(cs.path.clone()),
                             governed_by: None,
-                            escalated_by: None,
+                            error_under_strict: false,
                         });
                     }
                     Err(e) => return Err(e),
@@ -278,7 +278,7 @@ fn changeset_wellformedness_diagnostics<'a>(
                         package: None,
                         path: Some(cs.path.clone()),
                         governed_by: None,
-                        escalated_by: None,
+                        error_under_strict: false,
                     });
                 }
             }

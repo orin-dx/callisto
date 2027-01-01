@@ -130,7 +130,19 @@ fn init_flag_values_checked_against_the_workspace_exit_2() {
     // A library has no binary to ship: workspace state, not a flag value.
     assert_exit(root, &init, 1, "E188");
     fs::write(root.join("src/main.rs"), "fn main() {}\n").unwrap();
-    assert_exit(root, &[&init[..], &["--product-package", "nope"]].concat(), 2, "E189");
+    assert_exit(
+        root,
+        &[&init[..], &["--product-package", "cargo/nope"]].concat(),
+        2,
+        "E189",
+    );
+    assert_exit(root, &[&init[..], &["--product-package", "nope"]].concat(), 2, "E317");
+    assert_exit(
+        root,
+        &[&init[..], &["--product-package", "cargo:nope"]].concat(),
+        2,
+        "E316",
+    );
 }
 
 #[test]

@@ -269,7 +269,7 @@ fn run_queued<'a, R: CommandRunner>(
             },
             package: None,
             path: None,
-            escalated_by: None,
+            error_under_strict: false,
             governed_by: None,
         });
     }
@@ -288,7 +288,7 @@ fn run_queued<'a, R: CommandRunner>(
                 message: note,
                 package: None,
                 path: None,
-                escalated_by: None,
+                error_under_strict: false,
                 governed_by: None,
             });
             None
@@ -340,7 +340,7 @@ fn run_queued<'a, R: CommandRunner>(
                     message: note,
                     package: None,
                     path: None,
-                    escalated_by: None,
+                    error_under_strict: false,
                     governed_by: None,
                 });
                 None
@@ -387,7 +387,7 @@ fn run_queued<'a, R: CommandRunner>(
                         message,
                         package: None,
                         path: None,
-                        escalated_by: None,
+                        error_under_strict: false,
                         governed_by: None,
                     });
                 }
@@ -473,7 +473,7 @@ fn merge_publishes_diagnostic(branch: &BranchName) -> callisto_model::Diagnostic
         message: merge_publishes_note(branch),
         package: None,
         path: None,
-        escalated_by: None,
+        error_under_strict: false,
         governed_by: None,
     }
 }
@@ -597,6 +597,9 @@ fn validate_flags(args: &InitArgs) -> Result<(), CliError> {
         return Err(CliError::InitFlagRequiresArtifactTarget {
             flag: "product-package",
         });
+    }
+    if let Some(package) = &args.product_package {
+        callisto_graph::ConfigError::require_qualified(package, "--product-package")?;
     }
     Ok(())
 }
@@ -763,7 +766,7 @@ fn collect_answers(
     })
 }
 
-/// The index in `binaries` of the product a typed word names, resolved as `--product-package` resolves it, or why it
+/// The index in `binaries` of the product a typed word names (an id, or a bare name only one package has), or why it
 /// cannot be the product; `None` when it names no workspace package, so it may be a row number.
 fn product_named(facts: &InitFacts, binaries: &[&InitPackage], word: &str) -> Option<Result<usize, String>> {
     if facts.named(word).is_empty() {

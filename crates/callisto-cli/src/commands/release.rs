@@ -141,7 +141,7 @@ pub(crate) fn pending_version_diagnostic(
         ),
         package: None,
         path: None,
-        escalated_by: None,
+        error_under_strict: false,
         governed_by: None,
     })
 }

@@ -700,17 +700,31 @@ fn invalid_binary_flags_error_without_writing() {
         ),
         (
             InitArgs {
-                product_package: Some("core".to_owned()),
+                product_package: Some("cargo/core".to_owned()),
                 ..with_targets(&["x86_64-unknown-linux-gnu"])
             },
-            "product package `core` is invalid",
+            "product package `cargo/core` is invalid",
         ),
         (
             InitArgs {
-                product_package: Some("missing".to_owned()),
+                product_package: Some("cargo/missing".to_owned()),
                 ..with_targets(&["x86_64-unknown-linux-gnu"])
             },
-            "product package `missing` is invalid",
+            "product package `cargo/missing` is invalid",
+        ),
+        (
+            InitArgs {
+                product_package: Some("app".to_owned()),
+                ..with_targets(&["x86_64-unknown-linux-gnu"])
+            },
+            "--product-package: `app` does not name its ecosystem",
+        ),
+        (
+            InitArgs {
+                product_package: Some("cargo:app".to_owned()),
+                ..with_targets(&["x86_64-unknown-linux-gnu"])
+            },
+            "--product-package: `cargo:app` uses the colon form",
         ),
     ] {
         let error = run_init(one.path(), args, false, vec![], false).result.unwrap_err();
@@ -1949,7 +1963,7 @@ fn flag_only_mistakes_fail_before_any_question() {
         (
             InitArgs {
                 artifact_targets: vec![triple.to_owned()],
-                product_package: Some("nope".to_owned()),
+                product_package: Some("cargo/nope".to_owned()),
                 ..Default::default()
             },
             "nope",
@@ -2013,9 +2027,9 @@ fn an_existing_workflow_is_not_offered_and_is_skipped_with_the_note_yes_prints()
     assert_eq!(std::fs::read_to_string(&workflow).unwrap(), "name: mine\n");
 }
 
-/// The product question resolves a typed name as `--product-package` does, against the whole workspace.
+/// The product question resolves a typed name against the whole workspace, not only the listed binaries.
 #[test]
-fn a_typed_product_name_resolves_as_the_flag_does() {
+fn a_typed_product_name_resolves_against_the_whole_workspace() {
     let dir = workspace(2);
     let root = dir.path();
     // npm libraries: `app` shares a binary's bare name, `1` and `2` look like row numbers.

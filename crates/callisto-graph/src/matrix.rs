@@ -252,7 +252,7 @@ pub(crate) fn assemble_platform_target_group(
                 ),
                 package: Some(package_id.clone()),
                 path: None,
-                escalated_by: None,
+                error_under_strict: false,
                 governed_by: None,
             });
             continue;
@@ -267,7 +267,7 @@ pub(crate) fn assemble_platform_target_group(
                 ),
                 package: Some(package_id.clone()),
                 path: None,
-                escalated_by: None,
+                error_under_strict: false,
                 governed_by: None,
             }),
         }
@@ -425,7 +425,7 @@ pub(crate) fn add_release_artifact_groups(
                 ),
                 package: Some(artifact.id.clone()),
                 path: None,
-                escalated_by: None,
+                error_under_strict: false,
                 governed_by: None,
             }),
         }

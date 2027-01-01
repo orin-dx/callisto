@@ -80,7 +80,7 @@ pub fn matrix<R: CommandRunner, D: DependencyResolver>(
                 ),
                 package: Some(artifact.package.clone()),
                 path: None,
-                escalated_by: None,
+                error_under_strict: false,
                 governed_by: None,
             });
             continue;

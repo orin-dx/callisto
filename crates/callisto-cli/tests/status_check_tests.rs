@@ -272,6 +272,8 @@ fn test_status_check_strict_fails_on_a_platform_package_without_owner() {
         String::from_utf8_lossy(&strict.stdout)
     );
     assert!(String::from_utf8_lossy(&strict.stdout).contains("platform-package-without-owner"));
+    // The marker is printed without --strict too: it says what --strict would do.
+    assert!(String::from_utf8_lossy(&lenient.stdout).contains("\"errorUnderStrict\""));
 }
 
 /// `callisto add --packages unknown-pkg:patch` must return an error when the

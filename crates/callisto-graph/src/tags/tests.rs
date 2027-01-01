@@ -446,7 +446,7 @@ fn record_skipped_deduplicates_identical_messages_across_calls() {
         message: msg.to_string(),
         package: None,
         path: None,
-        escalated_by: None,
+        error_under_strict: false,
         governed_by: None,
     };
     let mut seen = std::collections::HashSet::new();
