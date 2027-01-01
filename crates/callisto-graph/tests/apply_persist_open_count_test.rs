@@ -4,38 +4,16 @@
 //! other, non-#[serial] tests in a shared binary would pollute (see
 //! crates/callisto-graph/tests/manifest_cache_test.rs for the precedent).
 
+use callisto_fixtures::NoopRunner;
 use std::path::PathBuf;
 
 use callisto_graph::apply::{apply_version_plan, ApplyOptions};
 use callisto_graph::cascade::{DepWriteTarget, RewriteKey, SpecRewrite};
 use callisto_graph::plan::{PlannedBump, VersionPlan, VersionWriteTarget};
 use callisto_model::{
-    ApplyPermit, CommandError, CommandOutput, CommandRunner, DepKind, DepSpec, Ecosystem, PackageId, Severity, Version,
-    VersionGrammar, VersionReq,
+    ApplyPermit, DepKind, DepSpec, Ecosystem, PackageId, Severity, Version, VersionGrammar, VersionReq,
 };
 use serial_test::serial;
-
-struct NoopRunner;
-
-impl CommandRunner for NoopRunner {
-    fn run(&self, _program: &str, _args: &[&str], _cwd: &std::path::Path) -> Result<CommandOutput, CommandError> {
-        Ok(CommandOutput {
-            exit_code: Some(0),
-            stdout: String::new(),
-            stderr: String::new(),
-        })
-    }
-
-    fn run_with_stdin(
-        &self,
-        program: &str,
-        args: &[&str],
-        cwd: &std::path::Path,
-        _stdin: &[u8],
-    ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
-        self.run(program, args, cwd)
-    }
-}
 
 #[test]
 #[serial]

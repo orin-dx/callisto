@@ -1,30 +1,9 @@
-use std::path::{Path, PathBuf};
+use callisto_fixtures::NoopRunner;
+use std::path::PathBuf;
 
 use callisto_graph::apply::{apply_version_plan, ApplyOptions};
 use callisto_graph::plan::VersionPlan;
-use callisto_model::{ApplyPermit, CommandError, CommandOutput, CommandRunner};
-
-struct NoopRunner;
-
-impl CommandRunner for NoopRunner {
-    fn run(&self, _program: &str, _args: &[&str], _cwd: &Path) -> Result<CommandOutput, CommandError> {
-        Ok(CommandOutput {
-            exit_code: Some(0),
-            stdout: String::new(),
-            stderr: String::new(),
-        })
-    }
-
-    fn run_with_stdin(
-        &self,
-        program: &str,
-        args: &[&str],
-        cwd: &std::path::Path,
-        _stdin: &[u8],
-    ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
-        self.run(program, args, cwd)
-    }
-}
+use callisto_model::ApplyPermit;
 
 /// When a workspace uses a custom changeset dir (e.g., `releases/`), exiting
 /// pre-release mode must delete `releases/pre.json`, NOT `.changeset/pre.json`.
