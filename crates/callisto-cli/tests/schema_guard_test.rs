@@ -12,9 +12,8 @@ use callisto_model::{
     RegistryBindingDigest, RegistryBindingId, ReleaseDecisionEntry, ReleaseDecisionV1, ReleaseExecutionStateV1,
     ReleaseInclusionReason, ReleaseInputSnapshotV1, ReleaseIntentV1, ReleaseOperation, ReleasePackageId,
     ReleasePackageInputV1, ReleasePrDecisionV2, ReleasePrPullRequestV2, ReleasePrSnapshotV2, ReleaseReceiptV1,
-    ReleaseRunEnvelopeV1, ReleaseTrigger, RuntimeEcosystem, RuntimeVersionEntry, SemanticInputDigest, Severity,
-    SnapshotReport, SourceIdentity, StatusPackageRecord, StatusReport, StrictFlag, TagName, Version, VersionGrammar,
-    VersionReport,
+    ReleaseRunEnvelopeV1, ReleaseTrigger, SemanticInputDigest, Severity, SnapshotReport, SourceIdentity,
+    StatusPackageRecord, StatusReport, StrictFlag, TagName, Version, VersionGrammar, VersionReport,
 };
 use serde_json::{json, Value};
 
@@ -254,19 +253,15 @@ fn pre_state_schema_validates_native_version_strings() {
 }
 
 #[test]
-fn matrix_schema_validates_nonempty_target_and_runtime_maps() {
+fn matrix_schema_validates_a_nonempty_target_map() {
     let payload = serde_json::to_value(MatrixReport {
         schema_version: 1,
         platform_targets: BTreeMap::from([(
             "npm/@example/widget".into(),
             PlatformTargetGroup {
                 kind: PlatformTargetKind::Napi,
-                source: "napi.targets".into(),
                 targets: vec![PlatformTarget {
                     triple: "x86_64-unknown-linux-gnu".into(),
-                    platform: "linux".into(),
-                    arch: "x64".into(),
-                    abi: Some("gnu".into()),
                     host_runner: "ubuntu-latest".into(),
                     use_cross: true,
                     artifact_name: "widget.node".into(),
@@ -275,14 +270,6 @@ fn matrix_schema_validates_nonempty_target_and_runtime_maps() {
                     manifest_path: Some("crates/widget/Cargo.toml".into()),
                 }],
             },
-        )]),
-        runtime_versions: BTreeMap::from([(
-            "npm/@example/widget".into(),
-            vec![RuntimeVersionEntry {
-                ecosystem: RuntimeEcosystem::Npm,
-                field: "engines.node".into(),
-                range: ">=20".into(),
-            }],
         )]),
         diagnostics: diagnostics(),
     })
@@ -296,8 +283,6 @@ fn matrix_schema_validates_nonempty_target_and_runtime_maps() {
                 json!("true"),
             ),
             ("/platformTargets/npm~1@example~1widget/kind", json!("unknown")),
-            ("/runtimeVersions/npm~1@example~1widget/0/ecosystem", json!("cargo")),
-            ("/runtimeVersions/npm~1@example~1widget/0/range", json!(20)),
         ],
     );
 }

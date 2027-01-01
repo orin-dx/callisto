@@ -54,11 +54,6 @@ pub(crate) enum NapiTargetsField {
 /// Reads and parses `pkg_json_path` as JSON, if it exists. `Ok(None)` when
 /// the file is absent -- not every package has a `package.json`.
 ///
-/// Callers needing more than one field out of the same `package.json` (e.g.
-/// both `napi.targets` and `engines.node`, see `build_matrix_report`) must
-/// call this once and pass the resulting `Value` to each field-extraction
-/// function (`read_napi_targets`, `read_engines_node`) rather than letting
-/// each one independently re-read and re-parse the file from disk.
 pub(crate) fn parse_package_json(pkg_json_path: &Path) -> Result<Option<serde_json::Value>, GraphError> {
     let Some(content) = callisto_model::strict_fs::read_optional(pkg_json_path).map_err(|e| {
         GraphError::Manifest(ManifestError::Read {
@@ -106,9 +101,6 @@ pub(crate) fn build_platform_target(triple: &str, package_dir: &str, package_nam
     let artifact_name = artifact_name_for_package_platform(package_name, &platform, &arch, abi.as_deref());
     Some(PlatformTarget {
         triple: triple.to_string(),
-        platform,
-        arch,
-        abi,
         host_runner: host_runner.to_string(),
         use_cross,
         artifact_name,
@@ -120,13 +112,6 @@ pub(crate) fn build_platform_target(triple: &str, package_dir: &str, package_nam
 
 /// Reads and parses `pyproject_path` as TOML, if it exists. `Ok(None)` when
 /// the file is absent -- not every package has a `pyproject.toml`.
-///
-/// Callers needing more than one field out of the same `pyproject.toml`
-/// (e.g. both `[tool.maturin].targets` and `requires-python`, see
-/// `build_matrix_report`) must call this once and pass the resulting
-/// `Value` to each field-extraction function (`read_maturin_targets`,
-/// `read_requires_python`) rather than letting each one independently
-/// re-read and re-parse the file from disk.
 pub(crate) fn parse_pyproject_toml(pyproject_path: &Path) -> Result<Option<toml::Value>, GraphError> {
     let Some(content) = callisto_model::strict_fs::read_optional(pyproject_path).map_err(|e| {
         GraphError::Manifest(ManifestError::Read {
@@ -187,40 +172,6 @@ pub(crate) fn read_maturin_targets(
     Ok(Some(out))
 }
 
-/// Extracts `engines.node` as a raw string from an already-parsed
-/// `package.json` value (see `parse_package_json`). `Ok(None)` when absent;
-/// `Err` when present but not a JSON string.
-pub(crate) fn read_engines_node(pkg_json_path: &Path, val: &serde_json::Value) -> Result<Option<String>, GraphError> {
-    let Some(node) = val.get("engines").and_then(|e| e.get("node")) else {
-        return Ok(None);
-    };
-    let s = node.as_str().ok_or_else(|| {
-        GraphError::Manifest(ManifestError::Parse {
-            path: pkg_json_path.to_path_buf(),
-            format: ManifestFormat::PackageJson,
-            message: "engines.node must be a string".to_string(),
-        })
-    })?;
-    Ok(Some(s.to_string()))
-}
-
-/// Extracts `requires-python` as a raw string from an already-parsed
-/// `pyproject.toml` value (see `parse_pyproject_toml`). `Ok(None)` when
-/// absent; `Err` when present but not a TOML string.
-pub(crate) fn read_requires_python(pyproject_path: &Path, val: &toml::Value) -> Result<Option<String>, GraphError> {
-    let Some(rp) = val.get("project").and_then(|p| p.get("requires-python")) else {
-        return Ok(None);
-    };
-    let s = rp.as_str().ok_or_else(|| {
-        GraphError::Manifest(ManifestError::Parse {
-            path: pyproject_path.to_path_buf(),
-            format: ManifestFormat::PyprojectToml,
-            message: "requires-python must be a string".to_string(),
-        })
-    })?;
-    Ok(Some(s.to_string()))
-}
-
 use callisto_model::{PackageId, PlatformTargetKind};
 
 /// Reads napi.targets and [tool.maturin].targets from `package_dir_abs`
@@ -229,19 +180,18 @@ use callisto_model::{PackageId, PlatformTargetKind};
 ///
 /// `pkg_json_val`/`pyproject_val` are the package's already-parsed manifest
 /// values (see `parse_package_json`/`parse_pyproject_toml`), `None` when the
-/// corresponding file doesn't exist -- shared with `assemble_runtime_versions`
-/// so `build_matrix_report` parses each file at most once per package.
+/// corresponding file doesn't exist.
 ///
 /// - Neither declared: `Ok(None)`.
 /// - Both declared: `Err(GraphError::ConflictingPlatformTargetSources)`.
 /// - Exactly one declared (even as an explicitly empty array):
-///   `Ok(Some((kind, source, triples)))`.
+///   `Ok(Some((kind, triples)))`.
 pub(crate) fn select_platform_target_source(
     package_dir_abs: &Path,
     package_id: &PackageId,
     pkg_json_val: Option<&serde_json::Value>,
     pyproject_val: Option<&toml::Value>,
-) -> Result<Option<(PlatformTargetKind, String, Vec<String>)>, GraphError> {
+) -> Result<Option<(PlatformTargetKind, Vec<String>)>, GraphError> {
     let napi_path = package_dir_abs.join("package.json");
     let napi_field = match pkg_json_val {
         Some(val) => read_napi_targets(&napi_path, val)?,
@@ -257,17 +207,11 @@ pub(crate) fn select_platform_target_source(
     match (napi_field, maturin_targets) {
         (NapiTargetsField::Present(_), Some(_)) => Err(GraphError::ConflictingPlatformTargetSources {
             package: package_id.clone(),
-            napi_source: "napi.targets",
-            maturin_source: "[tool.maturin].targets",
+            napi_source: PlatformTargetKind::Napi.declared_in(),
+            maturin_source: PlatformTargetKind::Maturin.declared_in(),
         }),
-        (NapiTargetsField::Present(triples), None) => {
-            Ok(Some((PlatformTargetKind::Napi, "napi.targets".to_string(), triples)))
-        }
-        (NapiTargetsField::Absent, Some(triples)) => Ok(Some((
-            PlatformTargetKind::Maturin,
-            "[tool.maturin].targets".to_string(),
-            triples,
-        ))),
+        (NapiTargetsField::Present(triples), None) => Ok(Some((PlatformTargetKind::Napi, triples))),
+        (NapiTargetsField::Absent, Some(triples)) => Ok(Some((PlatformTargetKind::Maturin, triples))),
         (NapiTargetsField::Absent, None) => Ok(None),
     }
 }
@@ -288,11 +232,12 @@ pub(crate) fn assemble_platform_target_group(
     pkg_json_val: Option<&serde_json::Value>,
     pyproject_val: Option<&toml::Value>,
 ) -> Result<(Option<PlatformTargetGroup>, Vec<Diagnostic>), GraphError> {
-    let Some((kind, source, triples)) =
+    let Some((kind, triples)) =
         select_platform_target_source(package_dir_abs, package_id, pkg_json_val, pyproject_val)?
     else {
         return Ok((None, Vec::new()));
     };
+    let source = kind.declared_in();
 
     let mut targets = Vec::new();
     let mut diagnostics = Vec::new();
@@ -329,13 +274,13 @@ pub(crate) fn assemble_platform_target_group(
     }
     targets.sort_by(|a, b| a.triple.cmp(&b.triple));
 
-    Ok((Some(PlatformTargetGroup { kind, source, targets }), diagnostics))
+    Ok((Some(PlatformTargetGroup { kind, targets }), diagnostics))
 }
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use callisto_model::{MatrixReport, RuntimeEcosystem, RuntimeVersionEntry};
+use callisto_model::MatrixReport;
 
 /// One registered package's identity and on-disk location, adapted from a
 /// real `Workspace` by `crate::commands::matrix::matrix` (or built directly
@@ -391,61 +336,14 @@ pub(crate) fn napi_manifest_path(
     })
 }
 
-/// Reads engines.node (npm) and requires-python (python) from
-/// `package_dir_abs`'s already-parsed manifest values, in that order, so
-/// callers preserve the npm-before-python ordering without
-/// a separate sort step. `pkg_json_val`/`pyproject_val` are shared with
-/// `assemble_platform_target_group` (see `select_platform_target_source`'s
-/// doc comment) so `build_matrix_report` parses each file at most once per
-/// package.
-pub(crate) fn assemble_runtime_versions(
-    package_dir_abs: &Path,
-    pkg_json_val: Option<&serde_json::Value>,
-    pyproject_val: Option<&toml::Value>,
-) -> Result<Vec<RuntimeVersionEntry>, GraphError> {
-    let mut entries = Vec::new();
-
-    let pkg_json = package_dir_abs.join("package.json");
-    if let Some(val) = pkg_json_val
-        && let Some(range) = read_engines_node(&pkg_json, val)?
-    {
-        entries.push(RuntimeVersionEntry {
-            ecosystem: RuntimeEcosystem::Npm,
-            field: "engines.node".to_string(),
-            range,
-        });
-    }
-
-    let pyproject = package_dir_abs.join("pyproject.toml");
-    if let Some(val) = pyproject_val
-        && let Some(range) = read_requires_python(&pyproject, val)?
-    {
-        entries.push(RuntimeVersionEntry {
-            ecosystem: RuntimeEcosystem::Python,
-            field: "requires-python".to_string(),
-            range,
-        });
-    }
-
-    Ok(entries)
-}
-
-/// Assembles the full MatrixReport for `packages`. Map keys are each package's `ecosystem/name` id (the BTreeMap
-/// ordering comes from this for free) so a Cargo package and an npm package sharing a name (the common napi split
-/// layout) never collide on the same map entry; a package contributes no platformTargets entry when it declares neither
-/// napi.targets nor [tool.maturin].targets, and no runtimeVersions entry when
-/// it declares neither engines.node nor requires-python.
-///
-/// Each package's `package.json`/`pyproject.toml` is read and parsed at most
-/// once here and the resulting value shared between the platform-target and
-/// runtime-version extraction paths, instead of each independently
-/// re-reading and re-parsing the same file from disk.
+/// Assembles the full MatrixReport for `packages`. Map keys are each package's `ecosystem/name` id, so a Cargo package
+/// and an npm package sharing a name (the common napi split layout) never collide; a package declaring neither
+/// napi.targets nor [tool.maturin].targets has no entry.
 pub(crate) fn build_matrix_report(
     packages: &[MatrixPackageInput],
     napi_crates: Option<&[NapiCrate]>,
 ) -> Result<MatrixReport, GraphError> {
     let mut platform_targets = BTreeMap::new();
-    let mut runtime_versions = BTreeMap::new();
     let mut diagnostics = Vec::new();
 
     for pkg in packages {
@@ -472,17 +370,11 @@ pub(crate) fn build_matrix_report(
             platform_targets.insert(pkg.id.display_name(), group);
         }
         diagnostics.extend(diags);
-
-        let rv = assemble_runtime_versions(&pkg.dir_abs, pkg_json_val.as_ref(), pyproject_val.as_ref())?;
-        if !rv.is_empty() {
-            runtime_versions.insert(pkg.id.display_name(), rv);
-        }
     }
 
     Ok(MatrixReport {
         schema_version: callisto_model::PACKAGE_REPORT_SCHEMA_VERSION,
         platform_targets,
-        runtime_versions,
         diagnostics,
     })
 }
@@ -503,20 +395,18 @@ pub(crate) fn add_release_artifact_groups(
     report: &mut MatrixReport,
     artifacts: &[ReleaseArtifactInput],
 ) -> Result<(), GraphError> {
-    const SOURCE: &str = "[[release.artifact]]";
     for artifact in artifacts {
         let group = report
             .platform_targets
             .entry(artifact.id.display_name())
             .or_insert_with(|| PlatformTargetGroup {
                 kind: PlatformTargetKind::Cargo,
-                source: SOURCE.to_owned(),
                 targets: Vec::new(),
             });
         if group.kind != PlatformTargetKind::Cargo {
             return Err(GraphError::PlatformTargetsWithReleaseArtifacts {
                 package: artifact.id.clone(),
-                source_field: group.source.clone(),
+                source_field: group.kind.declared_in().to_owned(),
             });
         }
         match build_platform_target(&artifact.target, &artifact.dir_rel, &artifact.name) {
@@ -528,8 +418,10 @@ pub(crate) fn add_release_artifact_groups(
                 code: DiagnosticCode::UnrecognisedPlatformTriple,
                 severity: DiagnosticSeverity::Warning,
                 message: format!(
-                    "package `{}` declares unrecognised platform triple `{}` in `{SOURCE}`",
-                    artifact.name, artifact.target
+                    "package `{}` declares unrecognised platform triple `{}` in `{}`",
+                    artifact.name,
+                    artifact.target,
+                    PlatformTargetKind::Cargo.declared_in()
                 ),
                 package: Some(artifact.id.clone()),
                 path: None,

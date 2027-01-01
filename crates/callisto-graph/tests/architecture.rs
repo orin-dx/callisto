@@ -45,7 +45,7 @@ const ALLOWLIST: &[(&str, &str)] = &[
     (
         "crates/callisto-graph/src/matrix.rs",
         "parses package.json/pyproject.toml generically to extract non-identity fields \
-         (engines.node, requires-python, [tool.maturin]); napi.targets extraction itself is \
+         ([tool.maturin]); napi.targets extraction itself is \
          delegated to the shared callisto_manifests::read_napi_targets",
     ),
     (

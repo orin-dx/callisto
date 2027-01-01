@@ -1,10 +1,9 @@
 {
   "id": "SPEC-MATRIX",
-  "purpose": "`callisto matrix` reads native build targets and runtime-version constraints from workspace manifests and prints one deterministic report that CI uses as its build matrix.",
+  "purpose": "`callisto matrix` reads native build targets from workspace manifests and prints one deterministic report that CI uses as its build matrix.",
   "scope": "The hidden `callisto matrix [--package <name>]` command, its JSON and text output, and its errors and warnings.",
   "non_goals": [
     ".NET and Java target or runtime discovery.",
-    "Validating or expanding engines.node and requires-python ranges; they pass through verbatim.",
     "Inferring maturin targets from manylinux tags or any source other than the declared target fields.",
     "Generating CI workflow YAML."
   ],
@@ -12,37 +11,29 @@
     {
       "name": "callisto matrix",
       "signature": "callisto [--format text|json] matrix [--package <name>]",
-      "description": "Prints a MatrixReport with schemaVersion, platformTargets and runtimeVersions keyed by package id, plus diagnostics when any exist; package ids are `ecosystem/name`. Hidden from --help.",
+      "description": "Prints a MatrixReport with schemaVersion, platformTargets keyed by package id, plus diagnostics when any exist; package ids are `ecosystem/name`. Hidden from --help.",
       "error_conditions": [
         "E102: --package names no registered package.",
         "E317: --package names a package without its ecosystem.",
         "E118: one package declares both napi.targets and [tool.maturin].targets.",
         "E203: a package with napi or maturin targets is also a cargo [[release.artifact]] package.",
         "E204: a napi package's addon crate does not resolve to exactly one workspace crate.",
-        "Malformed package.json or pyproject.toml, or a target or runtime field of the wrong type."
+        "Malformed package.json or pyproject.toml, or a target field of the wrong type."
       ]
     }
   ],
   "acceptance_criteria": [
     {
       "id": "MX-DISC-01",
-      "criterion": "A package whose package.json declares napi.targets gets a platformTargets entry with kind \"napi\" and source \"napi.targets\"; one whose pyproject.toml declares [tool.maturin].targets gets kind \"maturin\" and source \"[tool.maturin].targets\"."
+      "criterion": "A package whose package.json declares napi.targets gets a platformTargets entry with kind \"napi\"; one whose pyproject.toml declares [tool.maturin].targets gets kind \"maturin\"."
     },
     {
       "id": "MX-DISC-02",
       "criterion": "A declared but empty target array yields an entry with an empty targets list, while a package declaring neither field has no platformTargets entry."
     },
     {
-      "id": "MX-DISC-03",
-      "criterion": "engines.node in package.json yields a runtimeVersions item {\"ecosystem\":\"npm\",\"field\":\"engines.node\"} and requires-python in pyproject.toml yields {\"ecosystem\":\"python\",\"field\":\"requires-python\"}, each with range set to the raw manifest string; a package with both lists npm first, and a package with neither has no runtimeVersions entry."
-    },
-    {
       "id": "MX-DISC-04",
-      "criterion": "Each recognised triple yields platform, arch, abi, hostRunner and useCross from one shared table, so napi and maturin packages declaring the same triple get identical values for those fields."
-    },
-    {
-      "id": "MX-DISC-05",
-      "criterion": "abi is a string for linux triples (for example \"gnu\", \"musl\", \"gnueabihf\") and JSON null for darwin, win32, freebsd, android and wasm32 triples."
+      "criterion": "Each recognised triple takes hostRunner, useCross and the platform, arch and abi parts of artifactName from one shared table, so napi and maturin packages declaring the same triple get identical values."
     },
     {
       "id": "MX-DISC-06",
@@ -50,7 +41,7 @@
     },
     {
       "id": "MX-DISC-07",
-      "criterion": "For napi and maturin targets, artifactName is the package's bare name with every \"/\" replaced by \"-\", then \"-<platform>-<arch>\", then \"-<abi>\" only when abi is non-null (for example \"addon-linux-x64-gnu\")."
+      "criterion": "For napi and maturin targets, artifactName is the package's bare name with every \"/\" replaced by \"-\", then \"-<platform>-<arch>\", then \"-<abi>\" only for linux triples (for example \"addon-linux-x64-gnu\")."
     },
     {
       "id": "MX-DISC-08",
@@ -62,15 +53,15 @@
     },
     {
       "id": "MX-DISC-10",
-      "criterion": "Each cargo [[release.artifact]] entry naming a workspace cargo package adds a target to a platformTargets entry with kind \"cargo\" and source \"[[release.artifact]]\", whose artifactName is the entry's asset-name and whose packageDir is the cargo manifest's directory."
+      "criterion": "Each cargo [[release.artifact]] entry naming a workspace cargo package adds a target to a platformTargets entry with kind \"cargo\", whose artifactName is the entry's asset-name and whose packageDir is the cargo manifest's directory."
     },
     {
       "id": "MX-DISC-11",
-      "criterion": "`--package <ecosystem/name>` limits platformTargets and runtimeVersions to that one package; a name without its ecosystem is E317."
+      "criterion": "`--package <ecosystem/name>` limits platformTargets to that one package; a name without its ecosystem is E317."
     },
     {
       "id": "MX-OUT-01",
-      "criterion": "platformTargets and runtimeVersions are keyed by the package's `<ecosystem>/<name>` id for its primary ecosystem, so a cargo crate and an npm package named alike get separate entries."
+      "criterion": "platformTargets is keyed by the package's `<ecosystem>/<name>` id for its primary ecosystem, so a cargo crate and an npm package named alike get separate entries."
     },
     {
       "id": "MX-OUT-02",
@@ -78,11 +69,11 @@
     },
     {
       "id": "MX-OUT-03",
-      "criterion": "`--format json` prints pretty JSON with the standard report envelope (`command` and `dryRun`); an empty workspace prints `schemaVersion`, empty `platformTargets` and `runtimeVersions`, `command` `matrix` and `dryRun` false, and exits 0, and the diagnostics key appears only when there is at least one diagnostic."
+      "criterion": "`--format json` prints pretty JSON with the standard report envelope (`command` and `dryRun`); an empty workspace prints `schemaVersion`, empty `platformTargets`, `command` `matrix` and `dryRun` false, and exits 0, and the diagnostics key appears only when there is at least one diagnostic."
     },
     {
       "id": "MX-OUT-04",
-      "criterion": "Each target object has triple, platform, arch, abi, hostRunner, useCross, artifactName, packageDir and packageName, plus manifestPath only when set."
+      "criterion": "Each target object has triple, hostRunner, useCross, artifactName, packageDir and packageName, plus manifestPath only when set."
     },
     {
       "id": "MX-OUT-05",
@@ -115,7 +106,7 @@
     },
     {
       "id": "MX-ERR-06",
-      "criterion": "A napi.targets or [tool.maturin].targets value that is not an array of strings, an engines.node or requires-python value that is not a string, or an unparsable manifest belonging to a registered package exits 1 with an error naming the manifest path.",
+      "criterion": "A napi.targets or [tool.maturin].targets value that is not an array of strings, or an unparsable manifest belonging to a registered package exits 1 with an error naming the manifest path.",
       "is_error_case": true
     },
     {
