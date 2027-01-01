@@ -86,12 +86,12 @@ fn release_execute_rejects_profile_as_an_unknown_argument() {
     assert!(err.contains("unexpected argument '--profile'"), "{err}");
 }
 
-/// The moved key fails loudly, naming its replacement.
+/// Releases go to `origin`, so the key is unknown.
 #[test]
-fn release_forge_repository_is_rejected_naming_changelog_repository() {
+fn release_forge_repository_is_rejected() {
     let (ok, codes, detail) = status_with("forge-repository = \"org/one\"\n", "");
     assert!(!ok && codes == ["E325"], "codes {codes:?}: {detail}");
-    assert!(detail.contains("`[changelog] repository`"), "{detail}");
+    assert!(detail.contains("forge-repository"), "{detail}");
 }
 
 /// The old `[release.profiles]` table is gone: it is an unknown key, named in the error.

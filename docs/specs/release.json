@@ -104,7 +104,7 @@
       "error_conditions": [
         "No target or [[release.artifact]], targets without asset-name or the reverse, a placeholder other than {target}, a target named by both targets and a [[release.artifact]] of the product, an unqualified package, an unsafe target or asset-name, a duplicate asset-name, or an unsupported profile: E197.",
         "No GitHub origin when planning: E198.",
-        "`forge-repository` under [release]: E325, naming `[changelog] repository`."
+        "`forge-repository` under [release]: E325."
       ]
     }
   ],
