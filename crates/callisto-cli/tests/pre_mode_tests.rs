@@ -1059,14 +1059,14 @@ mod python_baselines {
     }
 
     #[test]
-    fn unparseable_pre_json_is_still_e212() {
+    fn unparseable_pre_json_is_e114() {
         let temp = workspace(false, ".changeset");
         let root = temp.path();
         write(root, ".changeset/pre.json", "{ not json");
         let output = callisto(root, &["pre", "exit"]);
         assert!(!output.status.success());
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(stderr.contains("E212") && !stderr.contains("E114"), "{stderr}");
+        assert!(stderr.contains("E114"), "{stderr}");
     }
 
     #[test]

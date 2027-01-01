@@ -6,9 +6,9 @@ Before 1.0, each Callisto build reads only the file versions it writes. A file w
 
 | File | Where it lives | Written by | A file from another build |
 | --- | --- | --- | --- |
-| `ReleaseDecisionV1` | `.callisto/release-decision.json`; embedded in every intent | `callisto version --emit-decision` | Reading the committed file fails with E166, naming the version found; re-run the release-PR workflow so the release PR's decision is written again. Inside an intent it fails with E236; re-run `release plan`. A release commit an older build merged is released with that build. |
+| `ReleaseDecisionV1` | `.callisto/release-decision.json`; embedded in every intent | `callisto version --emit-decision` | Reading the committed file fails with E166, naming the version found; re-run the release-PR workflow so the release PR's decision is written again. Inside an intent it fails with E238; re-run `release plan`. A release commit an older build merged is released with that build. |
 | `ReleaseInputSnapshotV1` | inside an intent only | `release plan` | Fails with E295; re-run `release plan`. |
-| `ReleaseIntentV1` | `release plan --out`; the input of `release execute` and `release artifact-manifest` | `release plan` | Fails with E215 before any output file is written or provider is touched; re-run `release plan`. |
+| `ReleaseIntentV1` | `release plan --out`; the input of `release execute` and `release artifact-manifest` | `release plan` | Fails with E295 before any output file is written or provider is touched; re-run `release plan`. |
 | `ArtifactManifestV1` | `release artifact-manifest --out` | `release artifact-manifest` | Refused with E136 when validated against the intent; re-run `release artifact-manifest`. |
 | Version preview | `version --emit-preview` | `callisto version --emit-preview` | `compose-pr-body --preview` fails with E238; re-run `callisto version --emit-preview`. |
 | `ReleaseRunEnvelopeV1` | inside a receipt only | `release execute` | Fails to decode with an `UnsupportedSchema` error that has no diagnostic code. |

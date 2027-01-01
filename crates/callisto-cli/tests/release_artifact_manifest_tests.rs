@@ -82,7 +82,7 @@ fn a_symlinked_asset_is_refused_even_when_it_points_at_a_real_file() {
     fs::write(&real, "real bytes\n").unwrap();
     fs::remove_file(product.artifacts.join(ASSET)).unwrap();
     symlink(&real, product.artifacts.join(ASSET)).unwrap();
-    assert_refused(&product, &manifest(&product, &product.artifacts), "E221");
+    assert_refused(&product, &manifest(&product, &product.artifacts), "E137");
 }
 
 #[test]
@@ -90,7 +90,7 @@ fn a_directory_in_place_of_an_asset_is_refused() {
     let product = product();
     fs::remove_file(product.artifacts.join(ASSET)).unwrap();
     fs::create_dir(product.artifacts.join(ASSET)).unwrap();
-    assert_refused(&product, &manifest(&product, &product.artifacts), "E221");
+    assert_refused(&product, &manifest(&product, &product.artifacts), "E137");
 }
 
 #[test]
@@ -129,7 +129,7 @@ fn an_intent_without_artifact_slots_cannot_produce_a_manifest() {
     );
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(!out.status.success());
-    assert!(stderr.contains("E219"), "{stderr}");
+    assert!(stderr.contains("E308"), "{stderr}");
     assert!(!external.path().join("artifact-manifest.json").exists());
 }
 

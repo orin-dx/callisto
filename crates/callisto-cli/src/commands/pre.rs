@@ -3,9 +3,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use callisto_graph::GraphError;
-use callisto_model::format::{
-    parse_pre_json, write_pre_json, write_pre_json_preserving, PreJsonError, PreMode, PreState,
-};
+use callisto_model::format::{parse_pre_json, write_pre_json, write_pre_json_preserving, PreMode, PreState};
 use callisto_model::vcs::GitAccess;
 use callisto_model::{ApplyPermit, CommandRunner, PreReport, SCHEMA_VERSION};
 
@@ -26,12 +24,8 @@ fn stage_pre_json(
     Ok(())
 }
 
-/// A baseline that fits no version grammar is a malformed owned baseline (E114), as in `version`; other damage is E212.
 fn parse_existing_pre_json(text: &str) -> Result<PreState, CliError> {
-    parse_pre_json(text).map_err(|error| match error {
-        PreJsonError::InvalidInitialVersion { .. } => CliError::Graph(GraphError::PreJson(error)),
-        other => CliError::PreJson(other),
-    })
+    parse_pre_json(text).map_err(|error| CliError::Graph(GraphError::PreJson(error)))
 }
 
 /// Mirrors `add`'s dry-run preview so both commands report the not-yet-written content the same way.

@@ -49,10 +49,7 @@ pub enum CommitWalkError {
     /// unbounded walk: ignoring the caller's bound would re-surface
     /// already-released commits into severity and changelog inference.
     #[error("reference `{ref_name}` was not found")]
-    #[diagnostic(
-        code(E054),
-        help("Check if the reference or tag exists in local or remote Git refs.")
-    )]
+    #[diagnostic(code(E052), help("Check if reference or tag exists in local or remote Git refs."))]
     RefNotFound { ref_name: String },
 
     /// The backend failed for a reason with no Layer 1 equivalent -- a

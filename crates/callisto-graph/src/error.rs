@@ -178,7 +178,7 @@ pub enum GraphError {
     },
 
     #[error("package `{package}` is listed in multiple conflicting groups: {}", .groups.iter().map(|g| g.as_str()).collect::<Vec<_>>().join(", "))]
-    #[diagnostic(code(E109), help("List the package in only one fixed or linked group."))]
+    #[diagnostic(code(E249), help("List the package in only one fixed or linked group."))]
     ConflictingGroupMembership { package: PackageId, groups: Vec<GroupName> },
 
     #[error("version dependency edge from `{from}` to `{to}` involves incompatible grammars: {source}")]
@@ -496,8 +496,8 @@ pub enum GraphError {
 
     #[error("release input snapshot could not be constructed: {source}")]
     #[diagnostic(
-        code(E161),
-        help("Fix the reported release-input-snapshot problem (for example a duplicated package) and re-derive it.")
+        code(E171),
+        help("This is an internal Callisto defect, not an operator action; report it with the full error detail.")
     )]
     ReleaseInputSnapshot {
         #[from]
@@ -723,7 +723,7 @@ pub enum GraphError {
 
     #[error("provider observation is not usable as release evidence: {source}")]
     #[diagnostic(
-        code(E177),
+        code(E171),
         help("This is an internal Callisto defect: a release status check returned unexpected data. Report it with the full error detail.")
     )]
     ReleaseProviderObservation {

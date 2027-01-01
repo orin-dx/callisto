@@ -215,7 +215,7 @@
     },
     {
       "id": "CLI-ADD-05",
-      "criterion": "`add --package` without --summary, or with a whitespace-only summary, exits 2 naming --summary (`E274` when missing, `E275` when empty) and writes nothing.",
+      "criterion": "`add --package` without --summary, or with a whitespace-only summary, exits 2 naming --summary (`E214` when missing, `E275` when empty) and writes nothing.",
       "is_error_case": true
     },
     {
