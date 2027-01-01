@@ -1,0 +1,270 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB7SE2GC6ZCF564P6QZSZCM2",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-01T04:52:12.977573Z",
+  "branch": "wp-merge-error-codes",
+  "checkpoints_count": 1,
+  "save_step_count": 2,
+  "files_touched": [
+    ".changeset/noble-dolphins-fly.md",
+    "crates/callisto-cli/src/commands/pre.rs",
+    "crates/callisto-cli/src/commands/release/tests.rs",
+    "crates/callisto-cli/src/error.rs",
+    "crates/callisto-cli/src/error/tests.rs",
+    "crates/callisto-cli/tests/pre_mode_tests.rs",
+    "crates/callisto-cli/tests/release_artifact_manifest_tests.rs",
+    "crates/callisto-cli/tests/shallow_clone_e2e_tests.rs",
+    "crates/callisto-cli/tests/usage_exit_codes_tests.rs",
+    "crates/callisto-graph/src/error.rs",
+    "crates/callisto-graph/src/locate/mod.rs",
+    "crates/callisto-model/src/commit.rs",
+    "crates/callisto-model/src/release/intent.rs",
+    "crates/callisto-model/src/vcs/mod.rs",
+    "docs/architecture/wire-compat.md",
+    "docs/errors.md",
+    "docs/specs/cli.json",
+    "docs/specs/release.json",
+    "docs/specs/versioning.json"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-sonnet-5-6",
+  "turn_id": "559f22f60aad",
+  "previous_checkpoint_id": "01MB7RS4NA36SZB2H1QXF66SQW",
+  "checkpoint_transcript_start": 21582,
+  "transcript_lines_at_start": 21582,
+  "compact_transcript_start": 1487,
+  "token_usage": {
+    "input_tokens": 54,
+    "cache_creation_tokens": 177023,
+    "cache_read_tokens": 6647245,
+    "output_tokens": 20723,
+    "api_call_count": 27,
+    "subagent_tokens": {
+      "input_tokens": 90,
+      "cache_creation_tokens": 308985,
+      "cache_read_tokens": 4837355,
+      "output_tokens": 36825,
+      "api_call_count": 45
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 2204,
+    "cache_creation_tokens": 5405803,
+    "cache_read_tokens": 255254586,
+    "output_tokens": 716581,
+    "api_call_count": 1102,
+    "subagent_tokens": {
+      "input_tokens": 2646,
+      "cache_creation_tokens": 4845899,
+      "cache_read_tokens": 133949853,
+      "output_tokens": 722233,
+      "api_call_count": 1307
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 750,
+    "layers": {
+      "betterleaks": 49,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 660,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01TXGzVNKDGyeCxYJnqKkSMN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5c869fe57b1b",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 14254,
+        "end": 14255,
+        "entry_ids": [
+          "fc1e3c2f-ef02-4125-9e9b-3a08188d9642"
+        ],
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:27:31.732284Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "bd713a226bb3",
+      "timestamp": "2026-12-31T17:27:31.732284Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:28:27.393926Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "0eda8fe047a0",
+      "timestamp": "2026-12-31T17:28:27.393926Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:29:50.669747Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "86c0a3ebb736",
+      "timestamp": "2026-12-31T17:29:50.669747Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01RNMxZnGjHnkwt6qvroDBCb",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:pr"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "b89977a4f95d",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 16572,
+        "end": 16573,
+        "entry_ids": [
+          "cb972072-e248-465f-bc07-39c36dec5fef"
+        ],
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:pr",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 124
+  },
+  "summary": {
+    "intent": "Get Callisto (a Rust release tool) ready for 1.0 by auditing and settling its frozen surface (error codes, JSON keys, flags and commands), with work grouped on thematic Entire trails, done agentically and in parallel.",
+    "outcome": "The audit was completed and two PRs (#783 schema matches output, #784 retiring dead error codes) were opened on trail 729. The user then approved all seven proposed changes, and the CLI/flag/key changes and the error-code merges were implemented with the tests and specs updated. The latest gate run was started but its result is not shown.",
+    "learnings": {
+      "repo": [
+        "Callisto crates: callisto-model, manifests, graph, cli, fixtures. Gates are `just pre-push && just doc-check && just test`, judged by exit code; also `just ci`, `just audit`, `just workflow-contracts`.",
+        "Prefix test runs with `export PATH=/tmp/claude-501/nextest-bin:$PATH` because the local nextest is too old. Never run parallel cargo builds in one checkout.",
+        "PRs are opened by Entire from trails, never with `gh pr create`. Use thematic trails: `entire trail create --no-branch --priority ...`, then `entire trail link <n> --branch <b> --base main`. `trail create --branch` makes a one-PR trail that cannot be reparented. Always set a priority.",
+        "After linking a branch to a trail, set the PR title and body with `gh pr edit`, keeping the entire-trail-link and entire-shadow-pr markers.",
+        "Commits must be GPG-signed. Push with an explicit refspec and verify `gh api repos/orin-dx/callisto/commits/<sha> --jq .commit.verification.reason` is `valid`.",
+        "Removed error codes must be added to the retired list in docs/errors.md. Spec files docs/specs/cli.json, release.json and versioning.json must be kept in sync with the code.",
+        "`callisto schema` must validate real stdout. The fix was to use `schema_for!(Envelope<XReport>)`, so the schemas include `command` and `dryRun`.",
+        "Audit findings: E220, E022, E056, E211 and E215 are never emitted; many error codes are duplicates that can be merged; `schema --type release-receipt` actually describes `Envelope<ReleaseReport>`; `schema --type changeset` describes JSON that never exists; the matrix keys `platform`, `arch` and `abi` are unused; `release-pr verify` `ok` is always true.",
+        "Generated workflows and .github/workflows/callisto-release.yml read `.pending[0].source`, so renaming the `release pending` key would break them."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-cli/src/commands/schema.rs",
+          "finding": "Status, Version, Snapshot, Init and Matrix schemas now use Envelope<XReport> so that they match real command output."
+        },
+        {
+          "path": "crates/callisto-cli/tests/schema_guard_test.rs",
+          "finding": "Added a `printed()` helper that inserts command/dryRun into bare report payloads, and a test that real `status --format json` output validates against the published schema."
+        },
+        {
+          "path": "docs/stability.md",
+          "line": 21,
+          "finding": "The wording says generated workflows use release inspect, matrix and schema, but they do not."
+        }
+      ],
+      "workflow": [
+        "Verify that a PR's merged head includes a commit (`git merge-base --is-ancestor`) before claiming it is in main.",
+        "Keep working while gates or CI run instead of idling. The user repeatedly complained about idle time.",
+        "Delegate independent work (error-code merges, matrix key removal) to agents in separate worktrees, and avoid combining work into a PR that has already merged.",
+        "Present recommendations ranked by value and state clearly what was not verified. The user chose to accept all proposed changes."
+      ]
+    },
+    "friction": [
+      "Repeatedly created one trail per PR despite the user asking for thematic trails, which caused user frustration and a saved hard rule.",
+      "Combined #780 into #779 after #779 had already merged, and had to correct the PR description and reopen the work as #782.",
+      "Disk filled to 9 GiB during builds and needed a large worktree cleanup.",
+      "Schema changes broke older tests that validated bare report structs and the pinned key-list test; test=100 twice before the fix.",
+      "The auto-mode rtk hook sometimes rewrote commands, returning 'no verdict' and requiring a reissue.",
+      "Audit candidates came from agents reading source and were not reproduced; some, like E211, need a compile to prove."
+    ],
+    "open_items": [
+      "Confirm the result of the last gate run (pre-push, doc-check, test) on the all-seven-changes work and push the PRs.",
+      "Owner must approve #781 (0.25.2) and merge #783 and #784.",
+      "Decisions for the owner: the hidden `matrix` command, making `schema` public or not, and the wording in docs/stability.md.",
+      "Other audit items are not yet done: `pending` vs `commits` rename, `lockfileRefreshResults[].filename` to `path`, `diagnostics[].escalatedBy`, and `init --product-package` bare names.",
+      "Owner cleanup: 10 agy worktrees (~29G) and 7 merged remote branches.",
+      "Proving npm trusted publishing with a real test package is still outstanding; a real publish is unproven."
+    ]
+  }
+}

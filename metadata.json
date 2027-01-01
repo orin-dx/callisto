@@ -1,0 +1,69 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB7SE2GC6ZCF564P6QZSZCM2",
+  "strategy": "manual-commit",
+  "branch": "wp-merge-error-codes",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/noble-dolphins-fly.md",
+    "crates/callisto-cli/src/commands/pre.rs",
+    "crates/callisto-cli/src/commands/release/tests.rs",
+    "crates/callisto-cli/src/error.rs",
+    "crates/callisto-cli/src/error/tests.rs",
+    "crates/callisto-cli/tests/pre_mode_tests.rs",
+    "crates/callisto-cli/tests/release_artifact_manifest_tests.rs",
+    "crates/callisto-cli/tests/shallow_clone_e2e_tests.rs",
+    "crates/callisto-cli/tests/usage_exit_codes_tests.rs",
+    "crates/callisto-graph/src/error.rs",
+    "crates/callisto-graph/src/locate/mod.rs",
+    "crates/callisto-model/src/commit.rs",
+    "crates/callisto-model/src/release/intent.rs",
+    "crates/callisto-model/src/vcs/mod.rs",
+    "docs/architecture/wire-compat.md",
+    "docs/errors.md",
+    "docs/specs/cli.json",
+    "docs/specs/release.json",
+    "docs/specs/versioning.json"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 54,
+    "cache_creation_tokens": 177023,
+    "cache_read_tokens": 6647245,
+    "output_tokens": 20723,
+    "api_call_count": 27,
+    "subagent_tokens": {
+      "input_tokens": 90,
+      "cache_creation_tokens": 308985,
+      "cache_read_tokens": 4837355,
+      "output_tokens": 36825,
+      "api_call_count": 45
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 750,
+    "layers": {
+      "betterleaks": 49,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 660,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "c3a4307598b1f6584ffe3ccd7e048fde6e7e443d"
+  ]
+}
