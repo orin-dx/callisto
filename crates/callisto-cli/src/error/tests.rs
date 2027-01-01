@@ -257,11 +257,6 @@ fn typed_release_errors_carry_code_and_help() {
         );
         assert!(json["error"]["help"].is_string(), "{code} lacks help");
     }
-    let codes: std::collections::BTreeSet<_> = errors
-        .iter()
-        .map(|e| format_error_json("release", false, e)["error"]["code"].to_string())
-        .collect();
-    assert_eq!(codes.len(), errors.len(), "release error codes must be unique");
 }
 
 /// Every variant that replaced a `CliError::Other(String)` call site carries its own

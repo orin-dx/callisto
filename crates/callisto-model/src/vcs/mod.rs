@@ -39,7 +39,7 @@ pub enum VcsError {
 
     #[error("commit-based version inference needs the full Git history, but this repository is a shallow clone")]
     #[diagnostic(
-        code(E315),
+        code(E266),
         help(
             "Fetch the full history (`git fetch --unshallow`, or `fetch-depth: 0` for actions/checkout), or give the \
              packages that need no commit inference `release-trigger = \"changeset\"`."

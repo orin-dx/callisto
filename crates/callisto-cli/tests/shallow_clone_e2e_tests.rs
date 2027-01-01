@@ -62,7 +62,7 @@ fn inference_in_a_shallow_clone_is_refused_not_planned_from_partial_history() {
     let status = callisto(clone.path(), &["status"]);
     assert!(!status.status.success());
     assert!(
-        stdout_and_stderr(&status).contains("E315"),
+        stdout_and_stderr(&status).contains("E266"),
         "{}",
         stdout_and_stderr(&status)
     );

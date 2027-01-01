@@ -48,7 +48,7 @@ fn bad_or_missing_flag_values_checked_after_parsing_exit_2() {
     for (args, code) in [
         (vec!["add", "--package", "a:patch", "--summary", "s"], "E317"),
         (vec!["add", "--package", "cargo/a:bogus", "--summary", "s"], "E271"),
-        (vec!["add", "--package", "cargo/a:patch"], "E274"),
+        (vec!["add", "--package", "cargo/a:patch"], "E214"),
         (vec!["add", "--package", "cargo/a:patch", "--summary", ""], "E275"),
         (vec!["add", "--package", "cargo/nope:patch", "--summary", "s"], "E102"),
         (

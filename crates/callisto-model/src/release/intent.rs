@@ -323,19 +323,19 @@ pub fn canonical_operation_order(
 pub enum ReleaseIntentError {
     #[error("release operation `{id:?}` is not authorized by the embedded release decision")]
     #[diagnostic(
-        code(E285),
+        code(E297),
         help("only include operations for packages present in the release decision")
     )]
     OperationOutsideDecision { id: Box<ReleaseOperationId> },
     #[error("release intent repeats an artifact slot")]
-    #[diagnostic(code(E286), help("list each artifact slot at most once"))]
+    #[diagnostic(code(E297), help("list each artifact slot at most once"))]
     DuplicateArtifactSlot,
     #[error(
         "asset `{asset}` is built by `{package}@{version}`, which is not in this release; \
          release it too, or put it in the product's [[fixed-group]]"
     )]
     #[diagnostic(
-        code(E287),
+        code(E297),
         help("release the asset's package too, or put it in the product's [[fixed-group]]")
     )]
     ArtifactSlotOutsideDecision {
@@ -345,22 +345,22 @@ pub enum ReleaseIntentError {
     },
     #[error("artifact upload operations must exactly match the declared artifact slots")]
     #[diagnostic(
-        code(E288),
+        code(E297),
         help("make each artifact slot correspond to exactly one artifact upload operation")
     )]
     MismatchedArtifactUploadRoster,
     #[error("release operations are not in canonical order")]
-    #[diagnostic(code(E289), help("re-derive the intent instead of hand-editing operation order"))]
+    #[diagnostic(code(E297), help("re-derive the intent instead of hand-editing operation order"))]
     NonCanonicalOperationOrder,
     #[error("duplicate release operation `{id:?}`")]
-    #[diagnostic(code(E290), help("list each release operation at most once"))]
+    #[diagnostic(code(E297), help("list each release operation at most once"))]
     DuplicateOperation { id: Box<ReleaseOperationId> },
     #[error("prerequisites for `{id:?}` are not in canonical order")]
-    #[diagnostic(code(E291), help("re-derive the intent instead of hand-editing prerequisite order"))]
+    #[diagnostic(code(E297), help("re-derive the intent instead of hand-editing prerequisite order"))]
     NonCanonicalPrerequisiteOrder { id: Box<ReleaseOperationId> },
     #[error("release operation `{id:?}` requires unknown operation `{prerequisite:?}`")]
     #[diagnostic(
-        code(E292),
+        code(E297),
         help("only reference prerequisites that are also in the intent's operation list")
     )]
     UnknownPrerequisite {
@@ -368,10 +368,10 @@ pub enum ReleaseIntentError {
         prerequisite: Box<ReleaseOperationId>,
     },
     #[error("release operation `{id:?}` requires itself")]
-    #[diagnostic(code(E293), help("remove the operation from its own prerequisite list"))]
+    #[diagnostic(code(E297), help("remove the operation from its own prerequisite list"))]
     SelfPrerequisite { id: Box<ReleaseOperationId> },
     #[error("release operation DAG contains a cycle at `{id:?}`")]
-    #[diagnostic(code(E294), help("break the prerequisite cycle among release operations"))]
+    #[diagnostic(code(E297), help("break the prerequisite cycle among release operations"))]
     Cycle { id: Box<ReleaseOperationId> },
     #[error("unsupported {type_name} schema version {found}; this build reads version {expected}")]
     #[diagnostic(
@@ -386,7 +386,7 @@ pub enum ReleaseIntentError {
         expected: u8,
     },
     #[error("release input packages are not canonical")]
-    #[diagnostic(code(E296), help("re-derive the intent instead of hand-editing package order"))]
+    #[diagnostic(code(E297), help("re-derive the intent instead of hand-editing package order"))]
     PackagesNotCanonical,
     #[error("release intent digest does not match canonical content")]
     #[diagnostic(code(E297), help("re-derive the intent instead of hand-editing its fields"))]
