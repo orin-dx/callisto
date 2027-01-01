@@ -359,7 +359,7 @@ fn refresh_lockfiles_calls_cargo_update_workspace_when_cargo_bumped() {
         .lockfile_refresh_results
         .expect("lockfile_refresh_results must be Some when refresh ran");
     assert!(
-        refresh_results.iter().any(|r| r.filename.as_os_str() == "Cargo.lock"),
+        refresh_results.iter().any(|r| r.path.as_os_str() == "Cargo.lock"),
         "Cargo.lock must appear in lockfile_refresh_results; got: {refresh_results:?}"
     );
 }
@@ -439,7 +439,7 @@ fn refresh_lockfiles_includes_every_bump_and_dependency_write_ecosystem() {
         "bun.lock",
     ] {
         assert!(
-            refreshed.iter().any(|item| item.filename.as_os_str() == lockfile),
+            refreshed.iter().any(|item| item.path.as_os_str() == lockfile),
             "missing refresh for {lockfile}: {refreshed:?}"
         );
     }
@@ -450,7 +450,7 @@ fn refresh_lockfiles_includes_every_bump_and_dependency_write_ecosystem() {
     assert!(recorded
         .iter()
         .any(|(program, args)| program == "pnpm" && args.first().is_some_and(|arg| arg == "install")));
-    assert!(!refreshed.iter().any(|item| item.filename.as_os_str() == "uv.lock"));
+    assert!(!refreshed.iter().any(|item| item.path.as_os_str() == "uv.lock"));
 }
 
 #[test]
@@ -497,7 +497,7 @@ fn dependency_rewrite_only_plan_refreshes_its_manifest_ecosystem() {
         .lockfile_refresh_results
         .unwrap()
         .iter()
-        .any(|item| item.filename.as_os_str() == "pnpm-lock.yaml"));
+        .any(|item| item.path.as_os_str() == "pnpm-lock.yaml"));
     assert!(calls
         .lock()
         .unwrap()
@@ -631,7 +631,7 @@ fn refresh_lockfiles_calls_the_right_npm_family_command_per_lockfile() {
             .lockfile_refresh_results
             .expect("lockfile_refresh_results must be Some");
         assert!(
-            results.iter().any(|r| r.filename.as_os_str() == *lockfile),
+            results.iter().any(|r| r.path.as_os_str() == *lockfile),
             "{lockfile} must appear in lockfile_refresh_results; got: {results:?}"
         );
     }
@@ -671,7 +671,7 @@ fn refresh_lockfiles_calls_pdm_lock_update_reuse_when_only_pdm_lock_exists() {
         "expected `pdm lock --update-reuse`; calls: {recorded:?}"
     );
     let results = outcome.lockfile_refresh_results.expect("must be Some");
-    assert!(results.iter().any(|r| r.filename.as_os_str() == "pdm.lock"));
+    assert!(results.iter().any(|r| r.path.as_os_str() == "pdm.lock"));
 }
 
 /// Runs `apply_version_plan` over a bumped Python package in a directory holding only `lockfiles`
@@ -2418,7 +2418,7 @@ fn platform_writes_only_plan_stages_and_refreshes_npm_lockfile() {
     let has_npm_refresh = outcome
         .lockfile_refresh_results
         .as_ref()
-        .is_some_and(|results| results.iter().any(|r| r.filename.as_os_str() == "package-lock.json"));
+        .is_some_and(|results| results.iter().any(|r| r.path.as_os_str() == "package-lock.json"));
     assert!(
         has_npm_refresh,
         "npm entry must appear in lockfile_refresh_results when the npm ecosystem is active: {:?}",
@@ -2466,7 +2466,7 @@ fn optional_dep_updates_only_plan_stages_and_refreshes_npm_lockfile() {
     let has_npm_refresh = outcome
         .lockfile_refresh_results
         .as_ref()
-        .is_some_and(|results| results.iter().any(|r| r.filename.as_os_str() == "package-lock.json"));
+        .is_some_and(|results| results.iter().any(|r| r.path.as_os_str() == "package-lock.json"));
     assert!(
         has_npm_refresh,
         "npm entry must appear in lockfile_refresh_results when the npm ecosystem is active: {:?}",
@@ -2744,7 +2744,7 @@ fn a_cargo_workspace_below_the_root_refreshes_and_stages_its_own_lockfile() {
 
     let refreshed = outcome.lockfile_refresh_results.expect("a refresh ran");
     assert_eq!(refreshed.len(), 1);
-    assert_eq!(refreshed[0].filename, Path::new("native/Cargo.lock"));
+    assert_eq!(refreshed[0].path, Path::new("native/Cargo.lock"));
     assert!(
         outcome.staged.contains(&PathBuf::from("native/Cargo.lock")),
         "{:?}",
@@ -2847,7 +2847,7 @@ fn a_nested_npm_workspace_refreshes_and_stages_the_lockfile_nearest_to_its_packa
     assert_eq!(installs.len(), 1, "{calls:?}");
     assert_eq!(installs[0].2, root.join("web"));
     let refreshed = outcome.lockfile_refresh_results.expect("a refresh ran");
-    assert_eq!(refreshed[0].filename, Path::new("web/package-lock.json"));
+    assert_eq!(refreshed[0].path, Path::new("web/package-lock.json"));
     assert!(
         outcome.staged.contains(&PathBuf::from("web/package-lock.json")),
         "{:?}",

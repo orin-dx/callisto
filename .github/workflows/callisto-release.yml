@@ -167,7 +167,7 @@ jobs:
           release_source_sha="$RELEASE_SOURCE_SHA_INPUT"
           selected_pending=false
           if [[ -z "$release_source_sha" ]]; then
-            release_source_sha=$(callisto --format json release pending | jq -r '.pending[0].source // empty')
+            release_source_sha=$(callisto --format json release pending | jq -r '.commits[0].source // empty')
             [[ -n "$release_source_sha" ]] && selected_pending=true
             release_source_sha="${release_source_sha:-$TRIGGERING_SHA}"
           fi
@@ -656,7 +656,7 @@ jobs:
         run: |
           set -euo pipefail
           # The release just executed is excluded: a release that cannot be read back as finished must not start itself again.
-          next_sha=$(callisto --format json release pending | jq -r --arg sha "$RELEASE_SOURCE_SHA" '[.pending[] | select(.source != $sha)][0].source // empty')
+          next_sha=$(callisto --format json release pending | jq -r --arg sha "$RELEASE_SOURCE_SHA" '[.commits[] | select(.source != $sha)][0].source // empty')
           if [[ -n "$next_sha" ]]; then
             gh workflow run callisto-release.yml --ref main -f release_source_sha="$next_sha"
             echo 'has_pending=true' >> "$GITHUB_OUTPUT"

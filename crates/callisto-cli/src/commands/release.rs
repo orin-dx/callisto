@@ -444,7 +444,7 @@ fn pending(args: ReleasePendingArgs, global: &GlobalArgs) -> Result<ExitCode, Cl
         OutputFormat::Json => {
             emit_report(
                 &mut crate::output::stdout(),
-                &callisto_model::ReleasePendingReport { pending: found },
+                &callisto_model::ReleasePendingReport { commits: found },
                 global.dry_run,
             )?;
         }

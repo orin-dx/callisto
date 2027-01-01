@@ -129,7 +129,7 @@ impl BumpReason {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LockfileRefreshResult {
-    pub filename: PathBuf,
+    pub path: PathBuf,
     pub refresh_command: String,
 }
 

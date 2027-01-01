@@ -49,7 +49,7 @@ TRIGGERING_SHA="$(git -C "$dir/repo" rev-parse HEAD)"
 printf '[]\n' > "$PULLS_FILE"
 
 cat > "$PENDING_FILE" <<JSON
-{"pending":[{"source":"$TEST_SOURCE_SHA","packages":[],"missing":["tag x@1.0.0"]}]}
+{"commits":[{"source":"$TEST_SOURCE_SHA","packages":[],"missing":["tag x@1.0.0"]}]}
 JSON
 export RELEASE_SOURCE_SHA_INPUT=''
 if (cd "$dir/repo" && bash "$dir/candidate.sh") > "$dir/stdout" 2> "$dir/stderr"; then
@@ -61,7 +61,7 @@ if [[ -f "$GITHUB_OUTPUT" ]] && grep -Fq 'is_release_pr=false' "$GITHUB_OUTPUT";
   exit 1
 fi
 
-printf '{"pending":[]}\n' > "$PENDING_FILE"
+printf '{"commits":[]}\n' > "$PENDING_FILE"
 : > "$GITHUB_OUTPUT"
 (cd "$dir/repo" && bash "$dir/candidate.sh")
 grep -Fxq 'is_release_pr=false' "$GITHUB_OUTPUT"
@@ -108,7 +108,7 @@ grep -Fxq "release_source_sha=$TEST_SOURCE_SHA" "$GITHUB_OUTPUT"
 grep -Fxq "orchestration_sha=$TRIGGERING_SHA" "$GITHUB_OUTPUT"
 
 cat > "$PENDING_FILE" <<JSON
-{"pending":[{"source":"$TEST_SOURCE_SHA","packages":[],"missing":["tag x@1.0.0"]}]}
+{"commits":[{"source":"$TEST_SOURCE_SHA","packages":[],"missing":["tag x@1.0.0"]}]}
 JSON
 : > "$GITHUB_OUTPUT"
 export RELEASE_SOURCE_SHA_INPUT=''
