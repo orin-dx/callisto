@@ -53,7 +53,6 @@ const FLAGS: &[(&str, Role, &[&str])] = &[
         Out(Refused("E309")),
         &["release", "plan", "--package", "cargo/x"],
     ),
-    ("release inspect --input", Input, &[]),
     ("release build-python --source-root", Dir, &[]),
     ("release build-python --intent", Input, &[]),
     ("release build-python --artifact-dir", Dir, &[]),
@@ -306,24 +305,6 @@ fn release_artifact_manifest_flags_resolve_against_cwd() {
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     assert!(root.join(rel("manifest.json")).is_file());
     assert_not_in_process_dir(REL);
-}
-
-#[test]
-fn release_inspect_input_resolves_against_cwd() {
-    let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("doc.json"), "{\"a\":1}").unwrap();
-    let out = callisto_fixtures::git::fixture_command(env!("CARGO_BIN_EXE_callisto"))
-        .args([
-            "--cwd",
-            dir.path().to_str().unwrap(),
-            "release",
-            "inspect",
-            "--input",
-            "doc.json",
-        ])
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
 }
 
 #[test]

@@ -299,7 +299,6 @@ fn test_version_twice_without_commit_is_refused_as_partial_run() {
             VersionArgs {
                 no_refresh_lockfiles: true,
                 strict: false,
-                allow_empty_changesets: false,
                 diff: false,
                 emit_decision: None,
                 emit_preview: None,
@@ -314,7 +313,6 @@ fn test_version_twice_without_commit_is_refused_as_partial_run() {
         VersionArgs {
             no_refresh_lockfiles: true,
             strict: false,
-            allow_empty_changesets: false,
             diff: false,
             emit_decision: None,
             emit_preview: None,
@@ -365,7 +363,6 @@ fn decision_write_failure_is_finished_by_a_retry_without_a_second_bump() {
         VersionArgs {
             no_refresh_lockfiles: true,
             strict: false,
-            allow_empty_changesets: false,
             diff: false,
             emit_decision: Some("decision-parent/release-decision.json".into()),
             emit_preview: None,
@@ -395,7 +392,6 @@ fn decision_write_failure_is_finished_by_a_retry_without_a_second_bump() {
         VersionArgs {
             no_refresh_lockfiles: true,
             strict: false,
-            allow_empty_changesets: false,
             diff: false,
             emit_decision: Some("decision-parent/release-decision.json".into()),
             emit_preview: None,

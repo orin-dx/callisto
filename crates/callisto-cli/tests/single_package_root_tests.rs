@@ -77,7 +77,6 @@ fn lifecycle(dir: &tempfile::TempDir, package: &str, manifest: &str, bumped: &st
     let version = VersionArgs {
         no_refresh_lockfiles: true,
         strict: false,
-        allow_empty_changesets: false,
         diff: false,
         emit_decision: None,
         emit_preview: None,
@@ -199,7 +198,6 @@ fn root_package_release_commit_accepts_default_and_configured_changelog_paths() 
                     VersionArgs {
                         no_refresh_lockfiles: true,
                         strict: false,
-                        allow_empty_changesets: false,
                         diff: false,
                         emit_decision: Some(decision_path.into()),
                         emit_preview: None,

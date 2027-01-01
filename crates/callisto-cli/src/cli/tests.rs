@@ -25,7 +25,6 @@ fn command_name_matches_every_clap_subcommand_name() {
         Command::Version(VersionArgs {
             no_refresh_lockfiles: false,
             strict: false,
-            allow_empty_changesets: false,
             diff: false,
             emit_decision: None,
             emit_preview: None,
@@ -56,7 +55,6 @@ fn command_name_matches_every_clap_subcommand_name() {
             shell: clap_complete::Shell::Bash,
         }),
         Command::Schema(SchemaArgs::default()),
-        Command::Help(HelpArgs::default()),
     ];
     for variant in &variants {
         assert!(
@@ -188,23 +186,19 @@ fn bare_release_accepts_packages_and_rejects_release_commit() {
     ));
 
     assert!(Cli::try_parse_from(["callisto", "release", "--from-release-commit", &"a".repeat(40)]).is_err());
-    assert!(Cli::try_parse_from(["callisto", "release", "--package", "cargo/a", "inspect", "--input", "x"]).is_err());
+    assert!(Cli::try_parse_from(["callisto", "release", "--package", "cargo/a", "plan", "--out", "x"]).is_err());
 }
 
-/// clap's automatic `help` subcommand is disabled (it would otherwise
-/// widen the eight-command `--help` listing's implicit surface), but a
-/// hidden `help` subcommand of our own parses in its place, and
-/// `-h`/`--help` still work on the root command and on subcommands.
+/// `help` is not a command; `-h`/`--help` work on the root command and on subcommands.
 #[test]
-fn help_subcommand_parses_and_flag_help_still_works() {
+fn only_the_help_flag_prints_help() {
     use clap::Parser;
 
-    let help_sub = Cli::try_parse_from(["callisto", "help"]).expect("`callisto help` must parse");
-    assert!(matches!(help_sub.command, Command::Help(HelpArgs { command }) if command.is_empty()));
-
-    let help_sub_command =
-        Cli::try_parse_from(["callisto", "help", "status"]).expect("`callisto help status` must parse");
-    assert!(matches!(help_sub_command.command, Command::Help(HelpArgs { command }) if command == ["status"]));
+    let help_sub = Cli::try_parse_from(["callisto", "help"]);
+    assert_eq!(
+        help_sub.err().unwrap().kind(),
+        clap::error::ErrorKind::InvalidSubcommand
+    );
 
     let root_flag = Cli::try_parse_from(["callisto", "--help"]);
     assert_eq!(
@@ -228,7 +222,7 @@ fn plumbing_subcommands_are_hidden_but_callable() {
     let mut cmd = Cli::command();
     cmd.build();
 
-    for name in ["matrix", "schema", "compose-pr-body", "release-pr", "help"] {
+    for name in ["matrix", "schema", "compose-pr-body", "release-pr"] {
         let sub = cmd
             .get_subcommands()
             .find(|s| s.get_name() == name)
@@ -242,7 +236,6 @@ fn plumbing_subcommands_are_hidden_but_callable() {
         .expect("release subcommand must exist");
     for name in [
         "plan",
-        "inspect",
         "build-python",
         "pack-npm",
         "package-cargo",
@@ -261,9 +254,6 @@ fn plumbing_subcommands_are_hidden_but_callable() {
     assert!(Cli::try_parse_from(["callisto", "matrix"]).is_ok());
     assert!(Cli::try_parse_from(["callisto", "schema"]).is_ok());
     assert!(Cli::try_parse_from(["callisto", "compose-pr-body"]).is_ok());
-    assert!(Cli::try_parse_from(["callisto", "help"]).is_ok());
-    // The one hidden `help` is at the root: no command has its own, and completions must not offer one.
-    assert!(Cli::try_parse_from(["callisto", "help", "release", "plan"]).is_ok());
     assert!(Cli::try_parse_from(["callisto", "pre", "help"]).is_err());
     assert!(Cli::try_parse_from(["callisto", "release", "help"]).is_err());
     assert!(Cli::try_parse_from([
@@ -276,7 +266,6 @@ fn plumbing_subcommands_are_hidden_but_callable() {
         "intent.json"
     ])
     .is_ok());
-    assert!(Cli::try_parse_from(["callisto", "release", "inspect", "--input", "x"]).is_ok());
     assert!(Cli::try_parse_from([
         "callisto",
         "release-pr",

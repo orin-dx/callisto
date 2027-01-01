@@ -83,11 +83,6 @@
       ]
     },
     {
-      "name": "callisto release inspect (hidden)",
-      "signature": "callisto release inspect --input FILE",
-      "description": "Prints a plan, artifact manifest or receipt JSON document without recomputing it."
-    },
-    {
       "name": "callisto release-pr decide | verify | commit-plan",
       "signature": "release-pr decide --snapshot FILE|JSON|- --repository OWNER/REPO --base-branch B --release-branch R; release-pr verify --decision X --snapshot X [--applied-head SHA]; release-pr commit-plan --base-commit SHA --message M [--out FILE]",
       "description": "Decides noop, create or update for the managed release PR from a forge snapshot, re-verifies that snapshot, and builds the commit-API file changes from the staged Git index."

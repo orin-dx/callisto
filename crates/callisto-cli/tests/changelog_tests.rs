@@ -42,7 +42,6 @@ fn test_changelog_content_uses_real_changeset_summary() {
             VersionArgs {
                 no_refresh_lockfiles: true,
                 strict: false,
-                allow_empty_changesets: false,
                 diff: false,
                 emit_decision: None,
                 emit_preview: None,
@@ -116,7 +115,6 @@ fn test_changelog_content_includes_all_changeset_summaries() {
             VersionArgs {
                 no_refresh_lockfiles: true,
                 strict: false,
-                allow_empty_changesets: false,
                 diff: false,
                 emit_decision: None,
                 emit_preview: None,
@@ -176,7 +174,6 @@ fn version_with_config(config: Option<&str>) -> String {
             VersionArgs {
                 no_refresh_lockfiles: true,
                 strict: false,
-                allow_empty_changesets: false,
                 diff: false,
                 emit_decision: None,
                 emit_preview: None,

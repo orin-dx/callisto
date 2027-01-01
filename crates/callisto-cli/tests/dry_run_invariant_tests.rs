@@ -113,7 +113,6 @@ fn version_dry_run_writes_nothing() {
                 VersionArgs {
                     no_refresh_lockfiles: true,
                     strict: false,
-                    allow_empty_changesets: false,
                     diff: false,
                     emit_decision: None,
                     emit_preview: None,

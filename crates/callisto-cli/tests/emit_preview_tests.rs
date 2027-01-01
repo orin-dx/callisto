@@ -11,7 +11,6 @@ fn version_args(emit_preview: Option<std::path::PathBuf>) -> VersionArgs {
     VersionArgs {
         no_refresh_lockfiles: true,
         strict: false,
-        allow_empty_changesets: false,
         diff: false,
         emit_decision: None,
         emit_preview,

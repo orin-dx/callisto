@@ -67,7 +67,6 @@ fn test_full_polyglot_workspace_release_lifecycle() {
         VersionArgs {
             no_refresh_lockfiles: true,
             strict: false,
-            allow_empty_changesets: false,
             diff: false,
             emit_decision: None,
             emit_preview: None,
@@ -138,7 +137,6 @@ license = "MIT"
             VersionArgs {
                 no_refresh_lockfiles: true,
                 strict: false,
-                allow_empty_changesets: false,
                 diff: false,
                 emit_decision: None,
                 emit_preview: None,
@@ -221,7 +219,6 @@ fn test_compose_pr_body_before_version_and_subpkg_changelog() {
             VersionArgs {
                 no_refresh_lockfiles: true,
                 strict: false,
-                allow_empty_changesets: false,
                 diff: false,
                 emit_decision: None,
                 emit_preview: None,

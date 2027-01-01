@@ -204,7 +204,6 @@ fn workspace_resolves_natively_after_version() {
             VersionArgs {
                 no_refresh_lockfiles: false,
                 strict: false,
-                allow_empty_changesets: false,
                 diff: false,
                 emit_decision: None,
                 emit_preview: None,
@@ -436,7 +435,6 @@ fn pnpm_and_uv_workspace_resolves_natively_after_version() {
             VersionArgs {
                 no_refresh_lockfiles: false,
                 strict: false,
-                allow_empty_changesets: false,
                 diff: false,
                 emit_decision: None,
                 emit_preview: None,
@@ -483,7 +481,6 @@ fn pnpm_workspace_version_refreshes_lockfile_for_frozen_install() {
             VersionArgs {
                 no_refresh_lockfiles: false,
                 strict: false,
-                allow_empty_changesets: false,
                 diff: false,
                 emit_decision: None,
                 emit_preview: None,
@@ -744,7 +741,6 @@ fn pnpm_workspace_protocols_pack_and_install_after_version() {
             VersionArgs {
                 no_refresh_lockfiles: false,
                 strict: false,
-                allow_empty_changesets: false,
                 diff: false,
                 emit_decision: None,
                 emit_preview: None,
@@ -995,7 +991,6 @@ fn poetry_lock_is_refreshed_after_version() {
         VersionArgs {
             no_refresh_lockfiles: false,
             strict: false,
-            allow_empty_changesets: false,
             diff: false,
             emit_decision: None,
             emit_preview: None,

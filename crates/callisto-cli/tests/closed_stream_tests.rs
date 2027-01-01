@@ -122,11 +122,11 @@ fn a_failed_note_never_replaces_the_refusal_it_explains() {
 fn a_closed_stderr_keeps_the_usage_exit_status() {
     let dir = tempfile::tempdir().unwrap();
     for format in ["text", "json"] {
-        let control = callisto(dir.path(), &["--format", format, "help", "nonexistent"])
+        let control = callisto(dir.path(), &["--format", format, "nonexistent"])
             .output()
             .unwrap();
         assert_eq!(control.status.code(), Some(2), "{format}: {}", stderr(&control));
-        let run = callisto(dir.path(), &["--format", format, "help", "nonexistent"])
+        let run = callisto(dir.path(), &["--format", format, "nonexistent"])
             .stderr(closed_pipe())
             .output()
             .unwrap();
@@ -188,8 +188,8 @@ fn a_closed_stdout_ends_output_not_the_command() {
     for format in ["text", "json"] {
         for args in [
             ["schema"].as_slice(),
-            &["help"],
-            &["help", "status"],
+            &["--help"],
+            &["status", "--help"],
             &["completions", "bash"],
             &["status"],
             &["matrix"],
@@ -227,13 +227,7 @@ fn full_stdout() -> (std::os::unix::net::UnixStream, Stdio) {
 #[test]
 fn help_and_version_output_goes_through_the_stdout_sink() {
     let dir = tempfile::tempdir().unwrap();
-    for args in [
-        ["help"].as_slice(),
-        &["--help"],
-        &["status", "--help"],
-        &["--version"],
-        &["-V"],
-    ] {
+    for args in [["--help"].as_slice(), &["status", "--help"], &["--version"], &["-V"]] {
         let (_reader, stdout) = full_stdout();
         let failed = callisto(dir.path(), args).stdout(stdout).output().unwrap();
         assert_eq!(failed.status.code(), Some(1), "{args:?}: {}", stderr(&failed));

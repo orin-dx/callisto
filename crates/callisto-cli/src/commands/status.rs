@@ -25,6 +25,7 @@ pub fn handle(args: StatusArgs, global: &GlobalArgs) -> Result<ExitCode, CliErro
     let runner = CliCommandRunner;
     let ws = load_workspace(global, &runner)?;
 
+    let since_given = args.since.is_some();
     let opts = StatusOptions {
         strict: args.strict,
         since: args.since,
@@ -38,9 +39,8 @@ pub fn handle(args: StatusArgs, global: &GlobalArgs) -> Result<ExitCode, CliErro
         OutputFormat::Text => render::render_status(&report, crate::color::enabled(), &mut crate::color::stdout())?,
     }
 
-    // `status()` already applies --strict escalation before
-    // returning, so `has_error_diagnostics` alone reflects it.
-    if args.check && has_error_diagnostics(&report) {
+    // `status()` applies --strict escalation before returning, and --since only adds errors.
+    if (args.check || args.strict || since_given) && has_error_diagnostics(&report) {
         Ok(ExitCode::FAILURE)
     } else {
         Ok(ExitCode::SUCCESS)

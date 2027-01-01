@@ -25,12 +25,11 @@ use callisto_model::{
 
 use crate::cli::{
     GlobalArgs, OutputFormat, ReleaseArgs, ReleaseArtifactManifestArgs, ReleaseBuildPythonArgs, ReleaseCommandArgs,
-    ReleaseExecuteArgs, ReleaseInspectArgs, ReleasePackNpmArgs, ReleasePackageCargoArgs, ReleasePendingArgs,
-    ReleasePlanArgs,
+    ReleaseExecuteArgs, ReleasePackNpmArgs, ReleasePackageCargoArgs, ReleasePendingArgs, ReleasePlanArgs,
 };
 use crate::error::CliError;
 use crate::io::{read_json_file, OutputFile, OutputKind};
-use crate::output::{advise, emit_line, emit_report, log_line, write_document};
+use crate::output::{advise, emit_line, emit_report, log_line};
 use crate::runner::CliCommandRunner;
 use crate::workspace::load_workspace;
 
@@ -44,7 +43,6 @@ pub fn run(args: ReleaseCommandArgs, global: &GlobalArgs, err: &mut dyn std::io:
         None => release(&args.packages, args.receipt.as_deref(), global, err),
         Some(ReleaseArgs::Pending(args)) => pending(args, global),
         Some(ReleaseArgs::Plan(args)) => plan(args, global),
-        Some(ReleaseArgs::Inspect(args)) => inspect(args, global),
         Some(ReleaseArgs::BuildPython(args)) => build_python(args, global),
         Some(ReleaseArgs::PackNpm(args)) => pack_npm(args, global),
         Some(ReleaseArgs::PackageCargo(args)) => package_cargo(args, global),
@@ -795,15 +793,6 @@ fn plan(args: ReleasePlanArgs, global: &GlobalArgs) -> Result<ExitCode, CliError
             intent.digest(),
             out_path.display()
         ))?,
-    }
-    Ok(ExitCode::SUCCESS)
-}
-
-fn inspect(args: ReleaseInspectArgs, global: &GlobalArgs) -> Result<ExitCode, CliError> {
-    let value: serde_json::Value = read_json_file(&global.resolve_file_arg(&args.input))?;
-    match global.format {
-        OutputFormat::Json => write_document(&mut crate::output::stdout(), &value)?,
-        OutputFormat::Text => emit_line(&serde_json::to_string_pretty(&value).expect("JSON value serializes"))?,
     }
     Ok(ExitCode::SUCCESS)
 }

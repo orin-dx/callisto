@@ -82,9 +82,6 @@ pub enum Command {
     /// Print the JSON schema for a report type.
     #[command(hide = true)]
     Schema(SchemaArgs),
-    /// Print a subcommand's help text.
-    #[command(hide = true)]
-    Help(HelpArgs),
 }
 
 impl Command {
@@ -104,7 +101,6 @@ impl Command {
                 ReleaseArgs::BuildPython(_) => callisto_model::ReleaseBuildPythonReport::COMMAND,
                 ReleaseArgs::PackNpm(_) => callisto_model::ReleasePackNpmReport::COMMAND,
                 ReleaseArgs::PackageCargo(_) => callisto_model::ReleasePackageCargoReport::COMMAND,
-                ReleaseArgs::Inspect(_) => "release",
             },
             Command::ReleasePr(ReleasePrArgs::Decide(_)) => ReleasePrDecideReport::COMMAND,
             Command::ReleasePr(ReleasePrArgs::Verify(_)) => ReleasePrVerifyReport::COMMAND,
@@ -129,7 +125,6 @@ impl Command {
             Command::ReleasePr(_) => "release-pr",
             Command::Completions(_) => "completions",
             Command::Schema(_) => "schema",
-            Command::Help(_) => "help",
         }
     }
 }
@@ -152,7 +147,6 @@ pub enum SchemaReportType {
     Version,
     Snapshot,
     Init,
-    Changeset,
     /// The on-disk `.changeset/pre.json` file shape -- not `callisto pre`'s
     /// own `--format json` report, which `PreReport` describes instead.
     #[value(name = "pre-state")]
@@ -160,18 +154,9 @@ pub enum SchemaReportType {
     Matrix,
     /// The stdout of `callisto --format json release` and `release execute` when they publish: the envelope plus the
     /// receipt fields, not the `--receipt` file.
-    ReleaseReceipt,
+    Release,
     /// The stdout of `callisto --format json release pending`.
     ReleasePending,
-}
-
-/// Arguments for the hidden `help` subcommand: prints a subcommand's help
-/// text even though `disable_help_subcommand` turns off clap's own
-/// automatic one, so the visible `--help` listing stays at eight commands.
-#[derive(Args, Clone, Debug, Default)]
-pub struct HelpArgs {
-    /// Subcommand (and nested subcommand) to print help for, e.g. `release plan`; omit for the root help.
-    pub command: Vec<String>,
 }
 
 /// Arguments for the `add` command.
@@ -188,13 +173,13 @@ pub struct AddArgs {
 /// Arguments for the `status` command.
 #[derive(Args, Clone, Debug)]
 pub struct StatusArgs {
-    /// Fail on warnings that would break a release (fails with --check)
+    /// Fail on warnings that would break a release; implies --check.
     #[arg(long)]
     pub strict: bool,
     /// Exit 1 if any diagnostic is an error (pending changesets never fail it)
     #[arg(long)]
     pub check: bool,
-    /// Report each package changed since where this ref and HEAD diverged that no pending changeset names, as an error
+    /// Fail for each package changed since where this ref and HEAD diverged that no pending changeset names.
     #[arg(long, value_name = "REF")]
     pub since: Option<String>,
 }
@@ -216,9 +201,6 @@ pub struct VersionArgs {
     /// Fail on warnings that would break a release, including finding no pending changesets.
     #[arg(long)]
     pub strict: bool,
-    /// Allow versioning to proceed even if no changesets are pending.
-    #[arg(long)]
-    pub allow_empty_changesets: bool,
     /// Print a unified diff preview of planned file edits (requires --dry-run, text format only).
     #[arg(long)]
     pub diff: bool,
@@ -343,9 +325,6 @@ pub enum ReleaseArgs {
     /// Create a read-only durable release intent from exact package selections.
     #[command(hide = true)]
     Plan(ReleasePlanArgs),
-    /// Display a durable intent, manifest, or receipt without recomputing it.
-    #[command(hide = true)]
-    Inspect(ReleaseInspectArgs),
     /// Build the intent's Python distributions without registry credentials, for `artifact-manifest --seal-python`.
     #[command(hide = true)]
     BuildPython(ReleaseBuildPythonArgs),
@@ -467,13 +446,6 @@ pub struct ReleasePendingArgs {
     /// How many of the newest release commits to examine.
     #[arg(long, value_name = "N", default_value_t = 10, value_parser = clap::value_parser!(u64).range(1..))]
     pub limit: u64,
-}
-
-#[derive(Args, Clone, Debug)]
-pub struct ReleaseInspectArgs {
-    /// Explicit path to an intent, artifact manifest, or receipt JSON document.
-    #[arg(long, value_name = "FILE")]
-    pub input: PathBuf,
 }
 
 #[derive(Args, Clone, Debug)]
