@@ -164,7 +164,7 @@ fn version_text_output_attributes_empty_changeset_diagnostic_to_its_config_key()
     );
 }
 
-/// Spec: the JSON output of `write_document(&report)` for a `VersionReport`
+/// Spec: the JSON output of serializing `report` for a `VersionReport`
 /// must be valid JSON. It must include the top-level keys `schemaVersion`
 /// and `bumps`. The `diagnostics` key is omitted when empty
 /// (`skip_serializing_if = "Vec::is_empty"`), so its presence is optional.
@@ -190,7 +190,8 @@ fn version_json_output_is_valid_json_with_expected_structure() {
 
     // Serialize to JSON via the same function the CLI uses.
     let mut json_out = Vec::new();
-    crate::output::write_document(&mut json_out, &report).unwrap();
+    serde_json::to_writer_pretty(&mut json_out, &report).unwrap();
+    json_out.push(b'\n');
     let json_str = String::from_utf8(json_out).unwrap();
 
     // Must be parseable as valid JSON.
@@ -331,7 +332,6 @@ fn handle_dry_run_text_output_carries_the_dry_run_marker_and_writes_nothing() {
 
     let args = crate::cli::VersionArgs {
         strict: false,
-        allow_empty_changesets: true,
         no_refresh_lockfiles: true,
         diff: false,
         emit_decision: None,

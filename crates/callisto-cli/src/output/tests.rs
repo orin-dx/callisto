@@ -21,15 +21,6 @@ impl callisto_model::Report for FakeReport {
 }
 
 #[test]
-fn write_document_serializes_pretty_with_trailing_newline() {
-    let mut buf = Vec::new();
-    write_document(&mut buf, &FakeReport { value: 42 }).unwrap();
-    let text = String::from_utf8(buf).unwrap();
-    assert!(text.contains("\"value\": 42"), "got:\n{text}");
-    assert!(text.ends_with('\n'));
-}
-
-#[test]
 fn emit_report_injects_command_schema_version_and_dry_run() {
     let mut buf = Vec::new();
     emit_report(&mut buf, &FakeReport { value: 7 }, false).unwrap();

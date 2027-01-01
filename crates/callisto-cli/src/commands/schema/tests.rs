@@ -19,10 +19,9 @@ fn handle_succeeds_for_every_registered_type() {
         SchemaReportType::Version,
         SchemaReportType::Snapshot,
         SchemaReportType::Init,
-        SchemaReportType::Changeset,
         SchemaReportType::PreState,
         SchemaReportType::Matrix,
-        SchemaReportType::ReleaseReceipt,
+        SchemaReportType::Release,
         SchemaReportType::ReleasePending,
     ] {
         let result = handle(

@@ -11,7 +11,7 @@
   "api_surface": [
     {
       "name": "callisto version",
-      "signature": "callisto version [--strict] [--allow-empty-changesets] [--no-refresh-lockfiles] [--diff] [--emit-decision <PATH>] [--emit-preview <PATH>] [--dry-run]",
+      "signature": "callisto version [--strict] [--no-refresh-lockfiles] [--diff] [--emit-decision <PATH>] [--emit-preview <PATH>] [--dry-run]",
       "description": "Computes the version plan from pending changesets, inference, cascade and groups, then applies it to disk and stages it in git."
     },
     {
@@ -93,7 +93,7 @@
     },
     {
       "id": "VER-AGG-06",
-      "criterion": "When no changeset is consumed and no bump is inferred from commits, `version` warns \"No pending changesets found in workspace\" unless `--allow-empty-changesets` or `[validation] allow-empty-changesets = true` is set; with `--strict` the warning is an error and `version` exits with a failure status.",
+      "criterion": "When no changeset is consumed and no bump is inferred from commits, `version` warns \"No pending changesets found in workspace\" unless `[validation] allow-empty-changesets = true` is set; with `--strict` the warning is an error and `version` exits with a failure status.",
       "is_error_case": true
     },
     {

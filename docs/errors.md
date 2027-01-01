@@ -2,7 +2,7 @@
 
 Every Callisto error carries a stable numeric code (`E####`) and prints a suggested fix (`help`) when it occurs. Codes are grouped below by the workflow where you are most likely to see them.
 
-Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E047, E050, E053, E054, E055, E106, E109, E161, E177, E187, E195, E199, E205, E206, E209, E211, E212, E215, E216, E217, E218, E219, E220, E221, E222, E230, E234, E236, E237, E248, E253, E254, E257, E258, E262, E274, E276, E282, E284, E285, E286, E287, E288, E289, E290, E291, E292, E293, E294, E296, E310, E315, E318, E339.
+Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E047, E050, E053, E054, E055, E106, E109, E161, E177, E187, E195, E199, E205, E206, E209, E211, E212, E215, E216, E217, E218, E219, E220, E221, E222, E230, E234, E236, E237, E248, E253, E254, E257, E258, E262, E274, E276, E282, E283, E284, E285, E286, E287, E288, E289, E290, E291, E292, E293, E294, E296, E310, E315, E318, E339.
 
 ## Setup & configuration
 
@@ -292,7 +292,6 @@ These codes come from hidden CI subcommands (`release plan`, `release artifact-m
 | E154 | Pull request targets the internal staging branch |
 | E155 | Unsupported release-PR wire schema version |
 | E281 | Inline or stdin JSON argument to `release-pr` is not valid JSON |
-| E283 | `help` named a subcommand that does not exist |
 | E300 | Could not parse `git diff --raw -z` output |
 | E301 | Could not parse `git log` output into commit records |
 | E302 | Git returned an invalid commit SHA |

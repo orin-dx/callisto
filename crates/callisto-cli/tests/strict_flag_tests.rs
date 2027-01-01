@@ -77,7 +77,6 @@ fn test_version_strict_no_changesets_exits_nonzero() {
 
     let args = VersionArgs {
         strict: true,
-        allow_empty_changesets: false,
         no_refresh_lockfiles: true,
         diff: false,
         emit_decision: None,
@@ -106,7 +105,6 @@ fn test_version_no_strict_no_changesets_succeeds() {
 
     let args = VersionArgs {
         strict: false,
-        allow_empty_changesets: false,
         no_refresh_lockfiles: true,
         diff: false,
         emit_decision: None,
@@ -160,7 +158,6 @@ fn test_version_strict_fails_before_writing_a_pre_exit_bump() {
     };
     let args = VersionArgs {
         strict: true,
-        allow_empty_changesets: false,
         no_refresh_lockfiles: true,
         diff: false,
         emit_decision: None,

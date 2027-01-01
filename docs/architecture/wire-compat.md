@@ -19,7 +19,7 @@ Before 1.0, each Callisto build reads only the file versions it writes. A file w
 - The decision digest covers the sorted entries (package, target version, reasons) and the count and sorted list of consumed changesets. A consumed-changeset list that is not sorted and free of duplicates fails to decode. The digest is verified on every read.
 - A receipt is written only when every operation ended `published` or `alreadySatisfied`; a failed run leaves none.
 - A state file left by another build is ignored, not read or migrated.
-- Two readers take a decision from any build, since neither authorizes a release: `release pending` reads only a committed decision's packages to tell whether its release finished, and decodes the full decision only for a release it reports unfinished; `release inspect --input` prints a decision as untyped JSON.
+- One reader takes a decision from any build, since it does not authorize a release: `release pending` reads only a committed decision's packages to tell whether its release finished, and decodes the full decision only for a release it reports unfinished.
 
 ## Readers outside the model crate
 
@@ -31,6 +31,6 @@ Before 1.0, each Callisto build reads only the file versions it writes. A file w
 
 - The receipt's version does not track its nested types: the envelope and the operation role vocabulary changed while the receipt's version stayed the same.
 - No production code decodes a receipt or an envelope from bytes. Their decode gates and the receipt schema are exercised by tests only.
-- `callisto schema --type release-receipt` and `--type release-pending` are the only published release schemas; both describe stdout, not files, and their `schemaVersion` is an unconstrained integer. `callisto schema --type snapshot` is the `snapshot` command's report, not `ReleaseInputSnapshotV1`.
+- `callisto schema --type release` and `--type release-pending` are the only published release schemas; both describe stdout, not files, and their `schemaVersion` is an unconstrained integer. `callisto schema --type snapshot` is the `snapshot` command's report, not `ReleaseInputSnapshotV1`.
 - The digest transcript version is one constant shared by the decision, snapshot, intent and registry-binding digests.
 - The generated consumer workflow passes the intent and manifest between jobs without a checksum or comparison step, which this repository's own release workflow has.

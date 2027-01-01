@@ -84,8 +84,7 @@ impl CliError {
             | Self::AddDuplicatePackage { .. }
             | Self::AddSummaryEmpty
             | Self::VersionEmitDryRun { .. }
-            | Self::PreTagEmpty
-            | Self::HelpUnknownCommand { .. } => ExitKind::Usage,
+            | Self::PreTagEmpty => ExitKind::Usage,
             _ => ExitKind::Runtime,
         }
     }
@@ -412,10 +411,6 @@ pub enum CliError {
     #[error("--{flag} is not valid JSON: {detail}")]
     #[diagnostic(code(E281), help("check the JSON is well-formed and matches the expected schema"))]
     ReleasePrArgJsonInvalid { flag: &'static str, detail: String },
-
-    #[error("no such subcommand `{name}`")]
-    #[diagnostic(code(E283), help("run `callisto --help` to list commands"))]
-    HelpUnknownCommand { name: String },
 }
 
 impl From<std::io::Error> for CliError {

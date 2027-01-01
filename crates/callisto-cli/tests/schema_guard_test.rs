@@ -4,7 +4,7 @@ mod common;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use callisto_model::format::{parse_changeset, PreState};
+use callisto_model::format::PreState;
 use callisto_model::{
     ArtifactDigest, BumpReason, BumpRecord, CommitSha, ConfigKey, DepKind, Diagnostic, DiagnosticCode,
     DiagnosticSeverity, GitHubRepository, InitReport, LockfileRefreshResult, MatrixReport, OperationEvent,
@@ -221,26 +221,6 @@ fn init_schema_validates_nonempty_files_and_diagnostics() {
 }
 
 #[test]
-fn changeset_schema_validates_fields_from_a_parsed_document() {
-    let changeset = parse_changeset("---\n\"npm/@example/widget\": minor\n---\nImprove widget rendering\n").unwrap();
-    // Changeset's durable format is Markdown; the model has no JSON serializer.
-    let entries: Vec<_> = changeset
-        .entries
-        .iter()
-        .map(|entry| json!({"name": entry.name, "severity": entry.severity}))
-        .collect();
-    let payload = json!({"entries": entries, "summary": changeset.summary});
-    assert_nested_mutations_rejected(
-        &run_schema("changeset"),
-        &payload,
-        &[
-            ("/entries/0/name", json!({"name": "widget"})),
-            ("/entries/0/severity", json!("urgent")),
-        ],
-    );
-}
-
-#[test]
 fn pre_state_schema_validates_native_version_strings() {
     let mut state = PreState::entering(
         "beta",
@@ -373,7 +353,7 @@ fn receipt_schema_validates_durable_operations_evidence_and_digests() {
     assert!(payload["intentDigest"].is_string());
     assert_eq!(payload["envelope"]["intentDigest"], payload["intentDigest"]);
     assert_nested_mutations_rejected(
-        &run_schema("release-receipt"),
+        &run_schema("release"),
         &payload,
         &[
             ("/intentDigest", json!(false)),
@@ -479,7 +459,6 @@ fn decide_stdout_payload_matches_model_schema_and_verifies_unchanged() {
     let verified: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(verified["command"], "release-pr verify");
     assert_eq!(verified["dryRun"], false);
-    assert_eq!(verified["ok"], true);
 }
 
 #[test]
@@ -540,7 +519,7 @@ fn diagnostic_code_wire_names_are_stable() {
 /// receipt is at version 2 and its run envelope at version 3 (no run kind, no profile).
 #[test]
 fn durable_release_wire_shapes_match_their_schema_version() {
-    let receipt = run_schema("release-receipt");
+    let receipt = run_schema("release");
     let (req, props) = required_and_props(&receipt);
     let expected = set(&[
         "schemaVersion",
@@ -570,7 +549,7 @@ fn durable_release_wire_shapes_match_their_schema_version() {
 /// recognise every value.
 #[test]
 fn receipt_enum_wire_names_are_stable() {
-    let receipt = run_schema("release-receipt");
+    let receipt = run_schema("release");
     for name in [
         "ReleaseOperationRole",
         "ProviderConflictReason",

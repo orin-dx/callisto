@@ -1,6 +1,6 @@
 use std::process::ExitCode;
 
-use callisto_model::format::{Changeset, PreState};
+use callisto_model::format::PreState;
 use callisto_model::{
     InitReport, MatrixReport, ReleasePendingReport, ReleaseReport, SnapshotReport, StatusReport, VersionReport,
 };
@@ -16,10 +16,9 @@ pub fn handle(args: SchemaArgs, _global: &GlobalArgs) -> Result<ExitCode, CliErr
         SchemaReportType::Version => schema_for!(Envelope<VersionReport>),
         SchemaReportType::Snapshot => schema_for!(Envelope<SnapshotReport>),
         SchemaReportType::Init => schema_for!(Envelope<InitReport>),
-        SchemaReportType::Changeset => schema_for!(Changeset),
         SchemaReportType::PreState => schema_for!(PreState),
         SchemaReportType::Matrix => schema_for!(Envelope<MatrixReport>),
-        SchemaReportType::ReleaseReceipt => schema_for!(Envelope<ReleaseReport>),
+        SchemaReportType::Release => schema_for!(Envelope<ReleaseReport>),
         SchemaReportType::ReleasePending => schema_for!(Envelope<ReleasePendingReport>),
     };
 

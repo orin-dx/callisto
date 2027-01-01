@@ -711,9 +711,7 @@ impl<'de> Deserialize<'de> for ReleasePrCommitPlanV1 {
 /// payload, only the pass/fail this subcommand exists to report.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ReleasePrVerifyReport {
-    pub ok: bool,
-}
+pub struct ReleasePrVerifyReport {}
 
 impl crate::report::Report for ReleasePrVerifyReport {
     const COMMAND: &'static str = "release-pr verify";

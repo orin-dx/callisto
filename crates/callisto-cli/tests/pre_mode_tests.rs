@@ -43,7 +43,6 @@ fn test_pre_mode_blackbox_lifecycle() {
         VersionArgs {
             no_refresh_lockfiles: true,
             strict: false,
-            allow_empty_changesets: false,
             diff: false,
             emit_decision: None,
             emit_preview: None,
@@ -64,7 +63,6 @@ fn test_pre_mode_blackbox_lifecycle() {
         VersionArgs {
             no_refresh_lockfiles: true,
             strict: false,
-            allow_empty_changesets: true,
             diff: false,
             emit_decision: None,
             emit_preview: None,
@@ -270,7 +268,6 @@ fn test_malformed_pre_json_returns_error_not_silent_normal_release() {
         VersionArgs {
             no_refresh_lockfiles: true,
             strict: false,
-            allow_empty_changesets: false,
             diff: false,
             emit_decision: None,
             emit_preview: None,
@@ -487,7 +484,6 @@ fn test_pre_mode_rerun_does_not_duplicate_changelog_entry() {
                 VersionArgs {
                     no_refresh_lockfiles: true,
                     strict: false,
-                    allow_empty_changesets: false,
                     diff: false,
                     emit_decision: None,
                     emit_preview: None,

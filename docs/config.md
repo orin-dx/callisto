@@ -62,7 +62,7 @@ preserve-npm-ranges = true
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `allow-empty-changesets` | bool | `false` | Allow `callisto version` to run with zero pending changesets (also settable per invocation via `--allow-empty-changesets`) |
+| `allow-empty-changesets` | bool | `false` | Allow `callisto version` to run with zero pending changesets |
 
 ## `[changelog]`
 

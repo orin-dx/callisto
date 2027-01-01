@@ -4,14 +4,6 @@ use serde::Serialize;
 
 use crate::cli::OutputFormat;
 
-/// Writes a JSON document that is not a report, such as the intent `release inspect` echoes, which carries its own
-/// version. A report goes through [`emit_report`], the only way to get the envelope and `schemaVersion`; this is
-/// crate-private so a command cannot bypass it.
-pub(crate) fn write_document<W: io::Write, S: Serialize + ?Sized>(w: &mut W, val: &S) -> io::Result<()> {
-    let text = serde_json::to_string_pretty(val)?;
-    writeln!(w, "{text}")
-}
-
 /// What a command prints on stdout with `--format json`: the report's fields plus `schemaVersion`, `command` and
 /// `dryRun`.
 // The shared keys come last so they replace any the report flattened in; `schema --type` derives from this type.

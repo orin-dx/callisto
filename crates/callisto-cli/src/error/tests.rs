@@ -279,7 +279,6 @@ fn retired_other_call_sites_now_carry_code_and_help() {
         },
         CliError::PreTagEmpty,
         CliError::PreAlreadyExited,
-        CliError::HelpUnknownCommand { name: "x".to_owned() },
         CliError::ReleasePrArgJsonInvalid {
             flag: "snapshot",
             detail: "x".to_owned(),

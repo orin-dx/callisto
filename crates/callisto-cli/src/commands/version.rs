@@ -58,17 +58,24 @@ fn open_checkpoint_tree<'g, 'r>(
 }
 
 pub fn handle(args: VersionArgs, global: &GlobalArgs) -> Result<ExitCode, CliError> {
-    if args.diff && !global.dry_run {
+    if args.diff && (!global.dry_run || global.format == OutputFormat::Json) {
         // Checked here rather than via clap `requires` so `--dry-run` works both before and after `version`.
         use clap::CommandFactory;
         let mut cmd = crate::cli::Cli::command();
         let sub = cmd
             .find_subcommand_mut("version")
             .expect("version subcommand is registered");
-        let err = sub.error(
-            clap::error::ErrorKind::MissingRequiredArgument,
-            "the following required arguments were not provided:\n  --dry-run",
-        );
+        let err = if global.dry_run {
+            sub.error(
+                clap::error::ErrorKind::ArgumentConflict,
+                "--diff prints text and cannot be used with --format json",
+            )
+        } else {
+            sub.error(
+                clap::error::ErrorKind::MissingRequiredArgument,
+                "the following required arguments were not provided:\n  --dry-run",
+            )
+        };
         crate::output::advise(&mut std::io::stderr(), format_args!("{err}"));
         return Ok(ExitCode::from(2));
     }
@@ -90,7 +97,7 @@ pub fn handle(args: VersionArgs, global: &GlobalArgs) -> Result<ExitCode, CliErr
     let inference = callisto_graph::infer::CommitInference;
     let opts = VersionOptions {
         strict: args.strict,
-        allow_empty_changesets: args.allow_empty_changesets,
+        allow_empty_changesets: false,
     };
 
     // An interrupted run left its inputs at the checkpoint (ADR 13): plan from them, or refuse if they changed.

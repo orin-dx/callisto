@@ -83,11 +83,7 @@ fn verify(args: ReleasePrVerifyArgs, global: &GlobalArgs) -> Result<ExitCode, Cl
         None => decision.verify_snapshot(&snapshot)?,
     }
     match global.format {
-        OutputFormat::Json => emit_report(
-            &mut crate::output::stdout(),
-            &ReleasePrVerifyReport { ok: true },
-            global.dry_run,
-        )?,
+        OutputFormat::Json => emit_report(&mut crate::output::stdout(), &ReleasePrVerifyReport {}, global.dry_run)?,
         OutputFormat::Text => emit_line("release PR decision still matches forge snapshot")?,
     }
     Ok(ExitCode::SUCCESS)
