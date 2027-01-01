@@ -27,8 +27,8 @@ pub use release::{
     ReleaseProviderSet, UncheckedName, ValidatedReleaseIntent,
 };
 pub use release_artifacts::{
-    require_sealed_publishes, seal_npm_tarballs, seal_python_distributions, verify_artifact_manifest,
-    VerifiedArtifactManifest,
+    artifact_manifest_entries, require_sealed_publishes, seal_npm_tarballs, seal_python_distributions,
+    verify_artifact_manifest, VerifiedArtifactManifest,
 };
 pub use release_decision::{
     derive_release_commit_decision, derive_release_decision, derive_selected_release_decision, pending_version_work,

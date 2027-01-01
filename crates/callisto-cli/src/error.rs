@@ -231,13 +231,6 @@ pub enum CliError {
     )]
     ReleaseArtifactNotRegularFile { asset: String, dir: String },
 
-    #[error("artifact `{asset}` resolves outside `{dir}`")]
-    #[diagnostic(
-        code(E222),
-        help("remove symlinks so every asset resolves inside the artifact directory")
-    )]
-    ReleaseArtifactEscapesDirectory { asset: String, dir: String },
-
     #[error("cannot create artifact manifest: {detail}")]
     #[diagnostic(
         code(E223),
