@@ -6,6 +6,9 @@ pub mod dry_run;
 pub mod git;
 pub mod locked;
 pub mod perf;
+mod runner;
+
+pub use runner::NoopRunner;
 
 /// Writes what an answer-free `callisto init` produces: a header-only
 /// `callisto.toml` and `.changeset/README.md`.

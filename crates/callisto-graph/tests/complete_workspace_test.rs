@@ -1,6 +1,7 @@
 //! A loaded workspace is complete or it is an error: a manifest the graph build cannot resolve must never shrink the
 //! release roster quietly.
 
+use callisto_fixtures::NoopRunner;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fs;
@@ -9,31 +10,7 @@ use std::path::{Path, PathBuf};
 use callisto_graph::locate::{IgnoreWalkLocator, LocateError, ProjectLocator};
 use callisto_graph::resolver::ManifestWalkResolver;
 use callisto_graph::{DependencyResolver, GraphError, Workspace};
-use callisto_model::{
-    CommandError, CommandOutput, CommandRunner, DiagnosticCode, DiagnosticSeverity, Ecosystem, PackageId, ProjectRoot,
-};
-
-struct NoopRunner;
-
-impl CommandRunner for NoopRunner {
-    fn run(&self, _program: &str, _args: &[&str], _cwd: &Path) -> Result<CommandOutput, CommandError> {
-        Ok(CommandOutput {
-            exit_code: Some(0),
-            stdout: String::new(),
-            stderr: String::new(),
-        })
-    }
-
-    fn run_with_stdin(
-        &self,
-        program: &str,
-        args: &[&str],
-        cwd: &std::path::Path,
-        _stdin: &[u8],
-    ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
-        self.run(program, args, cwd)
-    }
-}
+use callisto_model::{DiagnosticCode, DiagnosticSeverity, Ecosystem, PackageId, ProjectRoot};
 
 /// Reports fixed projects, as a locator would that raced with a change on disk.
 struct Fixed(Vec<ProjectRoot>);

@@ -2,35 +2,14 @@
 ///
 /// These are regression tests for the bug where `ResolvedConfig.packages` was always
 /// empty (`BTreeMap::new()`) because `load()` never populated it from `raw.package` entries.
+use callisto_fixtures::NoopRunner;
 use std::fs;
 use std::path::Path;
 
 use callisto_graph::locate::IgnoreWalkLocator;
 use callisto_graph::DependencyResolver;
 use callisto_graph::Workspace;
-use callisto_model::{CommandError, CommandOutput, CommandRunner, ReleaseTrigger};
-
-struct NoopRunner;
-
-impl CommandRunner for NoopRunner {
-    fn run(&self, _program: &str, _args: &[&str], _cwd: &Path) -> Result<CommandOutput, CommandError> {
-        Ok(CommandOutput {
-            exit_code: Some(0),
-            stdout: String::new(),
-            stderr: String::new(),
-        })
-    }
-
-    fn run_with_stdin(
-        &self,
-        program: &str,
-        args: &[&str],
-        cwd: &std::path::Path,
-        _stdin: &[u8],
-    ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
-        self.run(program, args, cwd)
-    }
-}
+use callisto_model::ReleaseTrigger;
 
 /// Write a minimal Cargo workspace with one member crate named `crate_name`
 /// at `crates/<crate_name>/`.

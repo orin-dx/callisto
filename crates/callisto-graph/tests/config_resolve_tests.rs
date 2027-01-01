@@ -4,34 +4,12 @@
 /// Regression test for the bug where `GroupTable::resolve()` was never called —
 /// `raw_groups` was validated syntactically but then dropped, and
 /// `ResolvedConfig.groups` was always set to `GroupTable::default()`.
+use callisto_fixtures::NoopRunner;
 use std::fs;
 use std::path::Path;
 
 use callisto_graph::locate::IgnoreWalkLocator;
 use callisto_graph::Workspace;
-use callisto_model::{CommandError, CommandOutput, CommandRunner};
-
-struct NoopRunner;
-
-impl CommandRunner for NoopRunner {
-    fn run(&self, _program: &str, _args: &[&str], _cwd: &Path) -> Result<CommandOutput, CommandError> {
-        Ok(CommandOutput {
-            exit_code: Some(0),
-            stdout: String::new(),
-            stderr: String::new(),
-        })
-    }
-
-    fn run_with_stdin(
-        &self,
-        program: &str,
-        args: &[&str],
-        cwd: &std::path::Path,
-        _stdin: &[u8],
-    ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
-        self.run(program, args, cwd)
-    }
-}
 
 /// Set up a minimal two-package Cargo workspace with git init.
 fn write_two_crate_workspace(root: &Path, crate_a: &str, crate_b: &str) {
