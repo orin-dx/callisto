@@ -65,21 +65,44 @@ impl ProjectLocator for IgnoreWalkLocator {
                     true
                 }
             })
-            .build();
+            .build_parallel();
 
+        // Directories are listed on several threads and then sorted, so everything below sees one order.
+        let (found, walked) = std::sync::mpsc::channel();
+        walker.run(|| {
+            let found = found.clone();
+            Box::new(move |entry| {
+                let directory = match entry {
+                    // The entry already knows its type (the target's, for a link), so nothing is read again.
+                    Ok(entry) if entry.file_type().is_some_and(|kind| kind.is_dir()) => Ok(entry.into_path()),
+                    Ok(_) => return ignore::WalkState::Continue,
+                    Err(error) => Err(error.to_string()),
+                };
+                // The receiver outlives the walk, so nothing is lost here.
+                drop(found.send(directory));
+                ignore::WalkState::Continue
+            })
+        });
+        drop(found);
         let mut directories = Vec::new();
-        for entry_res in walker {
-            let entry = entry_res.map_err(|e| LocateError::Walk {
-                path: self.root.clone(),
-                message: e.to_string(),
-            })?;
-            if entry.path().is_dir() {
-                directories.push(entry.into_path());
+        let mut failures = Vec::new();
+        for directory in walked {
+            match directory {
+                Ok(directory) => directories.push(directory),
+                Err(message) => failures.push(message),
             }
         }
+        // The smallest message, so a walk with several failures always reports the same one.
+        if let Some(message) = failures.into_iter().min() {
+            return Err(LocateError::Walk {
+                path: self.root.clone(),
+                message,
+            });
+        }
+        directories.sort();
 
         // Reading and parsing the manifests is independent per directory, so it runs on several threads. Everything
-        // that decides, reports or fails stays below, in walk order.
+        // that decides, reports or fails stays below, in path order.
         let first_pass = map_in_parallel(&directories, |directory| read_manifests(directory));
 
         for (path, (parsed, failures)) in directories.iter().map(PathBuf::as_path).zip(first_pass) {
