@@ -966,7 +966,7 @@ fn unreleased_product_artifact_diagnostic(
         ),
         package: callisto_model::PackageId::parse(&owner.to_string()).ok(),
         path: None,
-        escalated_by: None,
+        error_under_strict: false,
         governed_by: None,
     }
 }
@@ -984,7 +984,7 @@ fn unbound_product_artifact_diagnostic(
         ),
         package: Some(product.clone()),
         path: None,
-        escalated_by: None,
+        error_under_strict: false,
         governed_by: None,
     }
 }

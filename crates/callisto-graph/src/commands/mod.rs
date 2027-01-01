@@ -42,7 +42,7 @@ pub use version::{
 
 pub fn escalate(diagnostics: &mut [Diagnostic], strict: bool) {
     for d in diagnostics {
-        if strict && d.escalated_by == Some(callisto_model::StrictFlag::Strict) {
+        if strict && d.error_under_strict {
             d.severity = DiagnosticSeverity::Error;
         }
     }

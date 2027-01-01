@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use callisto_model::{Diagnostic, DiagnosticCode, DiagnosticSeverity, ManifestRole, StrictFlag};
+use callisto_model::{Diagnostic, DiagnosticCode, DiagnosticSeverity, ManifestRole};
 
 use crate::config::groups::GroupMember;
 use crate::config::{GroupDef, GroupTable};
@@ -108,7 +108,7 @@ pub fn napi_drift(group: &GroupDef, declared: &[String], root: &Path) -> Vec<Dia
             package: None,
             path: None,
             governed_by: None,
-            escalated_by: Some(StrictFlag::Strict),
+            error_under_strict: true,
         });
     }
 
@@ -140,7 +140,7 @@ pub fn napi_drift(group: &GroupDef, declared: &[String], root: &Path) -> Vec<Dia
                     package: None,
                     path: Some(abs_path),
                     governed_by: None,
-                    escalated_by: Some(StrictFlag::Strict),
+                    error_under_strict: true,
                 });
         }
     }

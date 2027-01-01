@@ -43,7 +43,7 @@ fn error_diagnostic() -> callisto_model::Diagnostic {
         package: None,
         path: None,
         governed_by: None,
-        escalated_by: None,
+        error_under_strict: false,
     }
 }
 

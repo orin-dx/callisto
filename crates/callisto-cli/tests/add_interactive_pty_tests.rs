@@ -844,7 +844,7 @@ fn init_picks_the_product_package_by_number() {
 }
 
 #[test]
-fn init_picks_the_product_package_by_its_bare_name_as_the_flag_does() {
+fn init_picks_the_product_package_by_its_bare_name() {
     let written = init_with_product_answers(|init| init.answer(1, "tool\r"));
     assert!(written.contains("product-package = \"cargo/tool\""), "{written}");
 }
@@ -994,7 +994,7 @@ fn a_name_with_a_comma_is_picked_by_its_row_and_declining_writes_nothing() {
     assert!(changesets(dir.path()).is_empty());
 }
 
-/// A bare name two workspace packages share is refused for the reason `--product-package` gives, then the id picks.
+/// A bare name two workspace packages share is refused with the reason, then the id picks.
 #[test]
 fn init_refuses_a_product_name_two_packages_share() {
     let dir = two_binaries();

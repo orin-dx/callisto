@@ -140,12 +140,12 @@
     },
     {
       "id": "WS-ID-12",
-      "criterion": "A package reference written in the colon form (`cargo:foo`) is rejected with E316 naming the slash form (`cargo/foo`) wherever a package is named: `--package` on `add`, `matrix` and `release`, changeset entries, `pre.json` keys, group members, `[[package]]` `match`, `product-package` and `[[release.artifact]] package`. The slash form is unaffected.",
+      "criterion": "A package reference written in the colon form (`cargo:foo`) is rejected with E316 naming the slash form (`cargo/foo`) wherever a package is named: `--package` on `add`, `matrix` and `release`, `init --product-package`, changeset entries, `pre.json` keys, group members, `[[package]]` `match`, `product-package` and `[[release.artifact]] package`. The slash form is unaffected.",
       "is_error_case": true
     },
     {
       "id": "WS-ID-13",
-      "criterion": "A package named in `callisto.toml` without its ecosystem, or with a prefix other than `cargo/`, `npm/` or `pypi/` (`go/foo`), is rejected with E317 showing the `<ecosystem>/<name>` form: group members (except the native name of a platform package), `[[package]]` `match`, `product-package` and `[[release.artifact]] package`, and likewise `add --package` and `matrix --package`. Changeset entries and `pre.json` keys keep their native names.",
+      "criterion": "A package named in `callisto.toml` without its ecosystem, or with a prefix other than `cargo/`, `npm/` or `pypi/` (`go/foo`), is rejected with E317 showing the `<ecosystem>/<name>` form: group members (except the native name of a platform package), `[[package]]` `match`, `product-package` and `[[release.artifact]] package`, and likewise `add --package`, `matrix --package` and `init --product-package`. Changeset entries and `pre.json` keys keep their native names.",
       "is_error_case": true
     },
     {

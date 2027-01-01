@@ -60,7 +60,7 @@ fn render_diagnostics_prints_lowercase_severity() {
         message: "no pending changesets".to_string(),
         package: None,
         path: None,
-        escalated_by: None,
+        error_under_strict: false,
         governed_by: None,
     }];
     let mut out = Vec::new();
@@ -139,7 +139,7 @@ fn render_matrix_renders_diagnostics_for_unrecognised_triple() {
             message: "package `native-mod` declares unrecognised platform triple `sparc64-unknown-linux-gnu` in `napi.targets`".to_string(),
             package: Some(PackageId::bare("native-mod").unwrap()),
             path: None,
-            escalated_by: None,
+            error_under_strict: false,
             governed_by: None,
         }],
     };
@@ -199,7 +199,7 @@ fn render_snapshot_surfaces_diagnostics_in_text_output() {
             package: Some(pkg("app")),
             path: Some(std::path::PathBuf::from("packages/app/package.json")),
             governed_by: None,
-            escalated_by: None,
+            error_under_strict: false,
         }],
     };
     let mut out = Vec::new();
@@ -292,7 +292,7 @@ fn render_version_prints_attribution_for_governed_bump_and_diagnostic() {
             message: "No pending changesets found in workspace".to_string(),
             package: None,
             path: None,
-            escalated_by: None,
+            error_under_strict: false,
             governed_by: Some(ConfigKey::VALIDATION_ALLOW_EMPTY_CHANGESETS),
         }],
     };

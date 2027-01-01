@@ -262,7 +262,8 @@ pub struct InitArgs {
     /// Ship the product's binaries as GitHub release assets for this Rust target triple (repeatable, comma-separated).
     #[arg(long = "artifact-target", value_name = "TRIPLE", value_delimiter = ',', value_parser = trimmed_triple)]
     pub artifact_targets: Vec<String>,
-    /// The package whose binaries ship, when several packages produce one.
+    /// The package whose binaries ship, when several packages produce one, by its ecosystem-qualified id, for
+    /// example `cargo/foo`.
     #[arg(long, value_name = "PACKAGE")]
     pub product_package: Option<String>,
     /// Generate `.github/workflows/callisto-release.yml`.

@@ -370,7 +370,7 @@ pub fn solve_cascade<D: DependencyResolver>(input: CascadeInput<'_, D>) -> Resul
                     package: Some(edge.from.clone()),
                     path: Some(edge.from_manifest.clone()),
                     governed_by: Some(ConfigKey::CASCADE_PRESERVE_NPM_RANGES),
-                    escalated_by: None,
+                    error_under_strict: false,
                 });
             }
 
@@ -587,7 +587,7 @@ pub(crate) fn snapshot_rewrites<D: DependencyResolver>(
                     package: Some(edge.from.clone()),
                     path: Some(edge.from_manifest.clone()),
                     governed_by: Some(ConfigKey::CASCADE_PRESERVE_NPM_RANGES),
-                    escalated_by: None,
+                    error_under_strict: false,
                 });
                 continue;
             }
@@ -704,7 +704,7 @@ pub(crate) fn rewrite_spec(
             package: None,
             path: None,
             governed_by: Some(ConfigKey::CASCADE_PRESERVE_NPM_RANGES),
-            escalated_by: None,
+            error_under_strict: false,
         }),
     }
 }

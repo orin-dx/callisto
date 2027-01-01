@@ -594,7 +594,7 @@ where
                     package: None,
                     path: Some(cs.path.clone()),
                     governed_by: None,
-                    escalated_by: None,
+                    error_under_strict: false,
                 });
             }
         }

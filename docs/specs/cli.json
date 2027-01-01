@@ -24,7 +24,7 @@
       "signature": "callisto status [--check] [--strict]",
       "description": "Shows each package's current version and planned bump, the pending package count, and diagnostics.",
       "error_conditions": [
-        "With --check, any error-level diagnostic exits 1. --strict makes the warnings that would break a release errors (those with `escalatedBy` in JSON), not every warning."
+        "With --check, any error-level diagnostic exits 1. --strict makes the warnings that would break a release errors (those with `errorUnderStrict` in JSON), not every warning."
       ]
     },
     {
@@ -51,7 +51,7 @@
       "description": "Sets every package's manifest version to a native-grammar snapshot without consuming changesets: 0.0.0-<TAG>-<short HEAD sha> for SemVer, 0.0.0.dev0+<TAG>.<short HEAD sha> for PEP 440.",
       "error_conditions": [
         "--tag missing (usage error, exit 2).",
-        "Error-level workspace graph diagnostics, which abort with or without --strict; --strict also aborts on the warnings that would break a release (those with `escalatedBy` in JSON)."
+        "Error-level workspace graph diagnostics, which abort with or without --strict; --strict also aborts on the warnings that would break a release (those with `errorUnderStrict` in JSON)."
       ]
     },
     {
@@ -188,7 +188,7 @@
     },
     {
       "id": "CLI-STATUS-06",
-      "criterion": "`status --strict` reports the warnings that would break a release (those with `escalatedBy` in JSON, including `platform-package-without-owner`) as errors, so `status --check --strict` exits 1 where `status --check` exits 0.",
+      "criterion": "`status --strict` reports the warnings that would break a release (those with `errorUnderStrict` in JSON, including `platform-package-without-owner`) as errors, so `status --check --strict` exits 1 where `status --check` exits 0.",
       "is_error_case": true
     },
     {
@@ -229,7 +229,7 @@
     },
     {
       "id": "CLI-INIT-02",
-      "criterion": "Interactive init asks only: versioning (independent or fixed), only when the workspace has more than one package; whether to ship Cargo binaries as GitHub release assets, only when a supported Cargo binary target exists; the product package, only when more than one Cargo package produces a binary; comma-separated target triples; whether to generate a workflow (default yes; not asked when the workflow file already exists, which is skipped with the note `--yes` prints); and whether to write callisto.toml (default yes). Without --versioning, packages version independently. The product question prints the binary packages once, numbered, and reads one typed line naming exactly one by number or name, as `add`'s package questions do, except that a name is resolved as --product-package resolves it: an `ecosystem/name` id, or a bare name only one workspace package has. A word naming any workspace package is a name, not a row number, and one that names a package that cannot be the product (ambiguous, not a binary) is asked again with the reason --product-package fails with; any other answer is asked again. When a listed id cannot be typed back exactly, the question picks by row number only, as `add`'s do. A bad --product-package or --artifact-target (no binary package, no GitHub origin, a duplicate or empty target) fails before any question."
+      "criterion": "Interactive init asks only: versioning (independent or fixed), only when the workspace has more than one package; whether to ship Cargo binaries as GitHub release assets, only when a supported Cargo binary target exists; the product package, only when more than one Cargo package produces a binary; comma-separated target triples; whether to generate a workflow (default yes; not asked when the workflow file already exists, which is skipped with the note `--yes` prints); and whether to write callisto.toml (default yes). Without --versioning, packages version independently. The product question prints the binary packages once, numbered, and reads one typed line naming exactly one by number or name, as `add`'s package questions do, except that a name is an `ecosystem/name` id, as --product-package takes, or a bare name only one workspace package has. A word naming any workspace package is a name, not a row number, and one that names a package that cannot be the product (ambiguous, not a binary) is asked again with the reason; any other answer is asked again. When a listed id cannot be typed back exactly, the question picks by row number only, as `add`'s do. A bad --product-package or --artifact-target (no binary package, no GitHub origin, a duplicate or empty target) fails before any question."
     },
     {
       "id": "CLI-INIT-03",
@@ -273,7 +273,7 @@
     },
     {
       "id": "CLI-INIT-12",
-      "criterion": "init exits without writing: 2 for an empty or repeated target triple (`E196`), a --product-package that is absent, a bare name more than one package has, or not a supported Cargo binary producer (`E189`), or --product-package given without --artifact-target (`E298`); 1 for --artifact-target when no supported Cargo package produces a binary (`E188`), and for shipping binaries, by flag or by answer, when `origin` is not a GitHub repository (`E198`). An npm `bin` or Python `[project.scripts]` product selected for an artifact fails with a typed unsupported-builder diagnostic; registry-only npm and PyPI releases remain valid.",
+      "criterion": "init exits without writing: 2 for an empty or repeated target triple (`E196`), a --product-package that is absent or not a supported Cargo binary producer (`E189`), one without its ecosystem (`E317`) or in the colon form (`E316`), or --product-package given without --artifact-target (`E298`); 1 for --artifact-target when no supported Cargo package produces a binary (`E188`), and for shipping binaries, by flag or by answer, when `origin` is not a GitHub repository (`E198`). An npm `bin` or Python `[project.scripts]` product selected for an artifact fails with a typed unsupported-builder diagnostic; registry-only npm and PyPI releases remain valid.",
       "is_error_case": true
     },
     {

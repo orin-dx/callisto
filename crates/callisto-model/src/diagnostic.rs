@@ -48,8 +48,9 @@ pub struct Diagnostic {
     pub package: Option<PackageId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<PathBuf>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub escalated_by: Option<StrictFlag>,
+    /// `--strict` makes this warning an error. Set whether or not `--strict` was passed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub error_under_strict: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub governed_by: Option<ConfigKey>,
 }
@@ -71,12 +72,6 @@ impl fmt::Display for DiagnosticSeverity {
             DiagnosticSeverity::Error => "error",
         })
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "kebab-case")]
-pub enum StrictFlag {
-    Strict,
 }
 
 /// Stable machine-readable identifier for one kind of [`Diagnostic`]. Serializes to

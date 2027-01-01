@@ -1,4 +1,4 @@
-use callisto_model::{Diagnostic, DiagnosticCode, DiagnosticSeverity, StrictFlag};
+use callisto_model::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
 
 use super::abort_on_graph_errors;
 
@@ -9,7 +9,7 @@ fn strict_diagnostic() -> Diagnostic {
         message: "graph warning a -> b".to_string(),
         package: None,
         path: None,
-        escalated_by: Some(StrictFlag::Strict),
+        error_under_strict: true,
         governed_by: None,
     }
 }

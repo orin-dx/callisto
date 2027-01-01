@@ -384,7 +384,7 @@ pub fn plan_version_dated<R: CommandRunner, D: DependencyResolver, I: SeverityIn
             message: "No pending changesets found in workspace".to_string(),
             package: None,
             path: None,
-            escalated_by: Some(callisto_model::StrictFlag::Strict),
+            error_under_strict: true,
             governed_by: Some(callisto_model::ConfigKey::VALIDATION_ALLOW_EMPTY_CHANGESETS),
         });
     }

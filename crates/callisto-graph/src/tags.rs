@@ -123,7 +123,7 @@ fn foreign_tag_diagnostic(id: &PackageId, tag: &str) -> Diagnostic {
         ),
         package: Some(id.clone()),
         path: None,
-        escalated_by: None,
+        error_under_strict: false,
         governed_by: None,
     }
 }

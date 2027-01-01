@@ -192,7 +192,7 @@ impl IdentityIndex {
                     ),
                     package: None,
                     path: None,
-                    escalated_by: None,
+                    error_under_strict: false,
                     governed_by: None,
                 });
                 None
