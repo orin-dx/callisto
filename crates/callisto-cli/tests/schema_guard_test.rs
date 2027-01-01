@@ -4,7 +4,7 @@ mod common;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use callisto_model::format::{parse_changeset, PreState};
+use callisto_model::format::PreState;
 use callisto_model::{
     ArtifactDigest, BumpReason, BumpRecord, CommitSha, ConfigKey, DepKind, Diagnostic, DiagnosticCode,
     DiagnosticSeverity, GitHubRepository, InitReport, LockfileRefreshResult, MatrixReport, OperationEvent,
