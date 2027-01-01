@@ -1,0 +1,224 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB9EH21GM96BWM82493MYDMT",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-01T20:19:52.779462Z",
+  "branch": "wp-retired-config-keys",
+  "checkpoints_count": 3,
+  "save_step_count": 1,
+  "files_touched": [
+    ".changeset/swift-bears-surge.md",
+    "crates/callisto-cli/tests/error_code_hygiene_tests.rs",
+    "crates/callisto-cli/tests/release_forge_repository_tests.rs",
+    "crates/callisto-graph/src/config/raw.rs",
+    "docs/errors.md",
+    "docs/specs/release.json"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-sonnet-5-6",
+  "turn_id": "9c1d412b6c5e",
+  "previous_checkpoint_id": "01MB9E72QXX31VBC1PEE84FPC9",
+  "checkpoint_transcript_start": 22850,
+  "transcript_lines_at_start": 22850,
+  "compact_transcript_start": 1577,
+  "token_usage": {
+    "input_tokens": 10,
+    "cache_creation_tokens": 9951,
+    "cache_read_tokens": 1124984,
+    "output_tokens": 4458,
+    "api_call_count": 5
+  },
+  "session_token_usage": {
+    "input_tokens": 2298,
+    "cache_creation_tokens": 6112023,
+    "cache_read_tokens": 264023218,
+    "output_tokens": 741255,
+    "api_call_count": 1149,
+    "subagent_tokens": {
+      "input_tokens": 2672,
+      "cache_creation_tokens": 4862394,
+      "cache_read_tokens": 135976981,
+      "output_tokens": 729069,
+      "api_call_count": 1320
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 762,
+    "layers": {
+      "betterleaks": 49,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 672,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01TXGzVNKDGyeCxYJnqKkSMN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5c869fe57b1b",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 14254,
+        "end": 14255,
+        "entry_ids": [
+          "fc1e3c2f-ef02-4125-9e9b-3a08188d9642"
+        ],
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:27:31.732284Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "bd713a226bb3",
+      "timestamp": "2026-12-31T17:27:31.732284Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:28:27.393926Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "0eda8fe047a0",
+      "timestamp": "2026-12-31T17:28:27.393926Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:29:50.669747Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "86c0a3ebb736",
+      "timestamp": "2026-12-31T17:29:50.669747Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01RNMxZnGjHnkwt6qvroDBCb",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:pr"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "b89977a4f95d",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 16572,
+        "end": 16573,
+        "entry_ids": [
+          "cb972072-e248-465f-bc07-39c36dec5fef"
+        ],
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:pr",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 131
+  },
+  "summary": {
+    "intent": "Finish a series of stacked branches by pushing and opening the last PR (#787), and complete a previously approved cleanup: removing parsing for the retired `package-set` and `forge-repository` config keys.",
+    "outcome": "PR #787 was opened as the last of the branches. Retired config key parsing was removed, with related tests, docs and a changeset updated, and gates were run, but the transcript does not show the CI or findings results.",
+    "learnings": {
+      "repo": [
+        "Config parsing for the retired keys lives in the callisto-graph crate (crates/callisto-graph/src/config/raw.rs).",
+        "Removing a config key touches several places: CLI tests (error_code_hygiene_tests.rs, release_forge_repository_tests.rs), docs/errors.md, docs/specs/release.json, and a changeset file.",
+        "The repo uses changesets (.changeset/*.md) to record user-facing changes.",
+        "Changes are gated by checks run before opening a PR, followed by checking CI and review findings."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-graph/src/config/raw.rs",
+          "finding": "Raw config types here held the retired `package-set` and `forge-repository` keys; parsing for them was removed. Exact line numbers are not given in the transcript."
+        }
+      ],
+      "workflow": [
+        "Re-check the list of approved items against the work done before declaring a branch series complete; a missed approved item was caught after the PR was pushed.",
+        "Locate the retired handling first, then read the types and their tests before removing them, and run gates afterward."
+      ]
+    },
+    "friction": [
+      "The approved removal of retired config key parsing was initially missed and had to be done after PR #787 was already pushed."
+    ],
+    "open_items": [
+      "CI status and review findings for #787 were checked, but the outcome is not shown and needs confirming.",
+      "Whether the retired-key removal landed in #787 or needs its own follow-up is unclear from the transcript."
+    ]
+  }
+}
