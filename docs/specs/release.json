@@ -69,7 +69,7 @@
         "Plan declares no slots and neither --seal-python nor --seal-npm is given: E219.",
         "--seal-python on a plan that publishes no Python package, or --seal-npm on one that publishes no npm package: E308.",
         "--seal-npm with a tarball missing from the directory: E306.",
-        "Asset missing, a symlink or not a regular file: E221."
+        "Asset a symlink or not a regular file: E221. Asset missing or unreadable: E213."
       ]
     },
     {

@@ -206,10 +206,6 @@ fn typed_release_errors_carry_code_and_help() {
             asset: "x".to_owned(),
             dir: "x".to_owned(),
         },
-        CliError::ReleaseArtifactEscapesDirectory {
-            asset: "x".to_owned(),
-            dir: "x".to_owned(),
-        },
         CliError::ReleaseManifestInvalid { detail: "x".to_owned() },
         CliError::ReleaseCommitInvalid {
             raw: "x".to_owned(),

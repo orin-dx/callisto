@@ -9,19 +9,18 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use callisto_graph::commands::{
-    build_release_intent, ci_release_route, derive_release_commit_decision, derive_selected_release_decision,
-    execute_release, origin_tag_probe, pending_releases, pending_version_work, plan_loaded_release,
-    require_sealed_publishes, seal_npm_tarballs, seal_python_distributions, validate_local_release_intent,
-    validate_release_intent, verify_artifact_manifest, LocalReleasePlan, LocalReleaseSource, ValidatedReleaseIntent,
-    VersionOptions,
+    artifact_manifest_entries, build_release_intent, ci_release_route, derive_release_commit_decision,
+    derive_selected_release_decision, execute_release, origin_tag_probe, pending_releases, pending_version_work,
+    plan_loaded_release, require_sealed_publishes, seal_npm_tarballs, seal_python_distributions,
+    validate_local_release_intent, validate_release_intent, verify_artifact_manifest, LocalReleasePlan,
+    LocalReleaseSource, ValidatedReleaseIntent, VersionOptions,
 };
 use callisto_graph::locate::IgnoreWalkLocator;
 use callisto_graph::GraphError;
 use callisto_model::{
-    ApplyPermit, ArtifactDigest, ArtifactManifestEntryV1, ArtifactManifestV1, CommitSha, GitHubArtifactAttestationV1,
-    PackageId, ReleaseArtifactManifestReport, ReleaseDryRunReport, ReleaseExecuteReport, ReleaseIntentV1,
-    ReleaseIntentV1Wire, ReleaseNothingReport, ReleasePackageId, ReleasePlanReport, ReleaseReceiptV1, ReleaseReport,
-    ReleaseRunEnvelopeV1,
+    ApplyPermit, ArtifactManifestV1, CommitSha, PackageId, ReleaseArtifactManifestReport, ReleaseDryRunReport,
+    ReleaseExecuteReport, ReleaseIntentV1, ReleaseIntentV1Wire, ReleaseNothingReport, ReleasePackageId,
+    ReleasePlanReport, ReleaseReceiptV1, ReleaseReport, ReleaseRunEnvelopeV1,
 };
 
 use crate::cli::{
@@ -607,50 +606,17 @@ fn artifact_manifest(args: ReleaseArtifactManifestArgs, global: &GlobalArgs) -> 
     ) {
         return Err(CliError::ReleaseManifestSourceNotGit);
     }
-    let mut entries = Vec::with_capacity(intent.artifact_slots().len());
-    for slot in intent.artifact_slots() {
-        let path = root.join(slot.asset_name());
-        let metadata = std::fs::symlink_metadata(&path).map_err(|source| CliError::Io {
-            source,
-            path: Some(path.clone()),
-        })?;
-        if metadata.file_type().is_symlink() || !metadata.is_file() {
-            return Err(CliError::ReleaseArtifactNotRegularFile {
-                asset: slot.asset_name().to_string(),
-                dir: root.display().to_string(),
-            });
-        }
-        let canonical = path.canonicalize().map_err(|source| CliError::Io {
-            source,
-            path: Some(path.clone()),
-        })?;
-        if !canonical.starts_with(&root) {
-            return Err(CliError::ReleaseArtifactEscapesDirectory {
-                asset: slot.asset_name().to_string(),
-                dir: root.display().to_string(),
-            });
-        }
-        let file = std::fs::File::open(&canonical).map_err(|source| CliError::Io {
-            source,
-            path: Some(canonical.clone()),
-        })?;
-        let (digest, byte_length) = ArtifactDigest::from_reader(file).map_err(|source| CliError::Io {
-            source,
-            path: Some(canonical),
-        })?;
-        entries.push(ArtifactManifestEntryV1 {
-            slot: slot.clone(),
-            digest: digest.clone(),
-            byte_length,
-            attestation: GitHubArtifactAttestationV1 {
-                repository: slot.attestation_policy.repository.clone(),
-                workflow_path: slot.attestation_policy.workflow_path().to_owned(),
-                workflow_commit: slot.attestation_policy.workflow_commit.clone(),
-                subject_digest: digest,
-                source_commit: slot.attestation_policy.workflow_commit.clone(),
-            },
-        });
-    }
+    let entries = artifact_manifest_entries(&intent, &root).map_err(|error| match error {
+        GraphError::UnsafeArtifactPath { path, .. } => CliError::ReleaseArtifactNotRegularFile {
+            asset: path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+            dir: root.display().to_string(),
+        },
+        GraphError::ArtifactRead { path, message } => CliError::Io {
+            source: std::io::Error::other(message),
+            path: Some(path),
+        },
+        other => other.into(),
+    })?;
     let mut distributions = Vec::new();
     if args.seal_python {
         distributions.extend(seal_python_distributions(&intent, &root)?);

@@ -10,7 +10,10 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-use callisto_model::{ArtifactManifestV1, CommandRunner, ReleaseIntentV1};
+use callisto_model::{
+    ArtifactDigest, ArtifactManifestEntryV1, ArtifactManifestV1, CommandRunner, GitHubArtifactAttestationV1,
+    ReleaseIntentV1,
+};
 
 use crate::GraphError;
 
@@ -201,6 +204,40 @@ impl<'a> VerifiedArtifactManifest<'a> {
                 detail: format!("verified artifact manifest has no entry for `{}`", slot.asset_name()),
             })
     }
+}
+
+/// Builds the manifest entry of every artifact slot in `intent` from the files in `root`, a canonical directory.
+///
+/// # Errors
+///
+/// Refuses an asset that is not a regular file directly in `root`, or that cannot be read.
+pub fn artifact_manifest_entries(
+    intent: &ReleaseIntentV1,
+    root: &Path,
+) -> Result<Vec<ArtifactManifestEntryV1>, GraphError> {
+    let mut entries = Vec::with_capacity(intent.artifact_slots().len());
+    for slot in intent.artifact_slots() {
+        let path = resolve_asset_path(root, slot.asset_name())?;
+        let read = |message: String| GraphError::ArtifactRead {
+            path: path.clone(),
+            message,
+        };
+        let file = File::open(&path).map_err(|error| read(error.to_string()))?;
+        let (digest, byte_length) = ArtifactDigest::from_reader(file).map_err(|error| read(error.to_string()))?;
+        entries.push(ArtifactManifestEntryV1 {
+            slot: slot.clone(),
+            digest: digest.clone(),
+            byte_length,
+            attestation: GitHubArtifactAttestationV1 {
+                repository: slot.attestation_policy.repository.clone(),
+                workflow_path: slot.attestation_policy.workflow_path().to_owned(),
+                workflow_commit: slot.attestation_policy.workflow_commit.clone(),
+                subject_digest: digest,
+                source_commit: slot.attestation_policy.workflow_commit.clone(),
+            },
+        });
+    }
+    Ok(entries)
 }
 
 /// Verifies every manifest entry against the exact artifact directory.

@@ -97,9 +97,7 @@ fn a_directory_in_place_of_an_asset_is_refused() {
 fn a_missing_asset_is_refused() {
     let product = product();
     fs::remove_file(product.artifacts.join(ASSET)).unwrap();
-    let out = manifest(&product, &product.artifacts);
-    assert!(!out.status.success());
-    assert!(!product.external.path().join("artifact-manifest.json").exists());
+    assert_refused(&product, &manifest(&product, &product.artifacts), "E213");
 }
 
 #[test]

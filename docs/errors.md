@@ -270,7 +270,6 @@ These codes come from hidden CI subcommands (`release plan`, `release artifact-m
 | E219 | Release intent declares no binary artifact slots; no artifact manifest can be created |
 | E220 | Artifact manifests require a Git commit release source |
 | E221 | Declared artifact is not a regular file directly in the artifact directory |
-| E222 | Declared artifact resolves outside the artifact directory |
 | E223 | Cannot create artifact manifest |
 | E224 | `--from-release-commit` value is not a valid merged release commit |
 | E225 | `--decision` file is outside `--source-root` |
