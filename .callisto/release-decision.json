@@ -3,7 +3,7 @@
   "entries": [
     {
       "package": "cargo/callisto-cli",
-      "targetVersion": "0.25.0",
+      "targetVersion": "0.25.1",
       "reasons": [
         {
           "kind": "changeset"
@@ -12,7 +12,7 @@
     },
     {
       "package": "cargo/callisto-fixtures",
-      "targetVersion": "0.25.0",
+      "targetVersion": "0.25.1",
       "reasons": [
         {
           "kind": "fixedGroup",
@@ -22,7 +22,7 @@
     },
     {
       "package": "cargo/callisto-graph",
-      "targetVersion": "0.25.0",
+      "targetVersion": "0.25.1",
       "reasons": [
         {
           "kind": "fixedGroup",
@@ -32,7 +32,7 @@
     },
     {
       "package": "cargo/callisto-manifests",
-      "targetVersion": "0.25.0",
+      "targetVersion": "0.25.1",
       "reasons": [
         {
           "kind": "fixedGroup",
@@ -42,7 +42,7 @@
     },
     {
       "package": "cargo/callisto-model",
-      "targetVersion": "0.25.0",
+      "targetVersion": "0.25.1",
       "reasons": [
         {
           "kind": "fixedGroup",
@@ -52,8 +52,13 @@
     }
   ],
   "consumedChangesets": [
-    ".changeset/noble-lions-bound.md",
-    ".changeset/silent-foxes-soar.md"
+    ".changeset/bright-bears-climb.md",
+    ".changeset/clever-falcons-sprint.md",
+    ".changeset/noble-owls-soar.md",
+    ".changeset/proud-dolphins-run.md",
+    ".changeset/radiant-falcons-race.md",
+    ".changeset/radiant-stags-swim.md",
+    ".changeset/swift-badgers-pounce.md"
   ],
-  "digest": "4ac54cae37efbd7b0354f450f4983f2c704077bd1f75305c3938739a1e4cedce"
+  "digest": "cae5db02ded4c29a748ec1866a2ede8ccde56dfe09b6392f3232bf4a8abf1153"
 }

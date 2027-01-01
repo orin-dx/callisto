@@ -1,5 +1,19 @@
 # callisto-cli
 
+## 0.25.1
+
+_2027-01-01 · [compare](https://github.com/orin-dx/callisto/compare/callisto@0.25.0...callisto@0.25.1)_
+
+### Patch Changes
+
+- **npm reads and lockfile refreshes no longer see the job's OIDC token.** Only the publish command receives `ACTIONS_ID_TOKEN_REQUEST_TOKEN` and `ACTIONS_ID_TOKEN_REQUEST_URL`, so trusted publishing and provenance work as before. npm tokens and config still reach every npm command that needs them. ([#769](https://github.com/orin-dx/callisto/pull/769))
+- **The validate and release actions no longer fail on a fresh runner that lacks your Rust toolchain.** Parallel `cargo` calls could each try to install it and fail with `the 'cargo' binary ... is not applicable`; the actions now install it once first. ([#773](https://github.com/orin-dx/callisto/pull/773))
+- **`callisto version` no longer hangs on a stuck lockfile refresh.** A package manager that never returns is stopped after 15 minutes with E025; changesets stay on disk, so rerun `callisto version` once it is fixed. ([#770](https://github.com/orin-dx/callisto/pull/770))
+- **Output from registries and package managers can no longer control your terminal or CI log.** Callisto strips terminal control sequences (colours are kept) and breaks `::command::` and `##[command]` lines in the tool output it shows. ([#775](https://github.com/orin-dx/callisto/pull/775))
+- **A repository's Cargo config can no longer run a program against your registry token.** When Callisto hands `cargo` a registry token, it also selects Cargo's built-in `cargo:token` provider for that registry, so a `credential-provider` in `.cargo/config.toml` is not run. To use another provider while a token is set, export `CARGO_REGISTRY_CREDENTIAL_PROVIDER` (or `CARGO_REGISTRIES_<NAME>_CREDENTIAL_PROVIDER`). ([#771](https://github.com/orin-dx/callisto/pull/771))
+- **Parallel publishes on macOS no longer fail with a pipe error.** A registry command could fail with "a descendant process still holds its output pipes open" when another publish started at the same moment; Callisto now starts child processes one at a time, which closes the gap. ([#768](https://github.com/orin-dx/callisto/pull/768))
+- **A release warns when a version it adopts is not the build it expected.** When a rerun finds an npm or crates.io version already published, Callisto compares its contents and prints a warning if they differ; the release still continues. ([#772](https://github.com/orin-dx/callisto/pull/772))
+
 ## 0.25.0
 
 _2026-12-31 · [compare](https://github.com/orin-dx/callisto/compare/callisto@0.24.0...callisto@0.25.0)_
