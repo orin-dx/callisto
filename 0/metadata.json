@@ -1,0 +1,224 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB7RS4NA36SZB2H1QXF66SQW",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-01T04:40:35.733049Z",
+  "branch": "wp-dead-error-codes",
+  "checkpoints_count": 10,
+  "save_step_count": 2,
+  "files_touched": [
+    "crates/callisto-cli/src/commands/release.rs",
+    "crates/callisto-cli/src/error.rs",
+    "crates/callisto-cli/src/error/tests.rs",
+    "docs/errors.md"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-sonnet-5-6",
+  "turn_id": "8b865bca3817",
+  "previous_checkpoint_id": "01MB7RJDBVCNHMXF757BTAEC4Y",
+  "checkpoint_transcript_start": 21505,
+  "transcript_lines_at_start": 21505,
+  "compact_transcript_start": 1483,
+  "token_usage": {
+    "input_tokens": 8,
+    "cache_creation_tokens": 6944,
+    "cache_read_tokens": 1301051,
+    "output_tokens": 2986,
+    "api_call_count": 4
+  },
+  "session_token_usage": {
+    "input_tokens": 2150,
+    "cache_creation_tokens": 5228780,
+    "cache_read_tokens": 248607341,
+    "output_tokens": 695858,
+    "api_call_count": 1075,
+    "subagent_tokens": {
+      "input_tokens": 2556,
+      "cache_creation_tokens": 4536914,
+      "cache_read_tokens": 129112498,
+      "output_tokens": 685408,
+      "api_call_count": 1262
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 731,
+    "layers": {
+      "betterleaks": 49,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 641,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01TXGzVNKDGyeCxYJnqKkSMN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5c869fe57b1b",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 14254,
+        "end": 14255,
+        "entry_ids": [
+          "fc1e3c2f-ef02-4125-9e9b-3a08188d9642"
+        ],
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:27:31.732284Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "bd713a226bb3",
+      "timestamp": "2026-12-31T17:27:31.732284Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:28:27.393926Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "0eda8fe047a0",
+      "timestamp": "2026-12-31T17:28:27.393926Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:29:50.669747Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "86c0a3ebb736",
+      "timestamp": "2026-12-31T17:29:50.669747Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01RNMxZnGjHnkwt6qvroDBCb",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:pr"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "b89977a4f95d",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 16572,
+        "end": 16573,
+        "entry_ids": [
+          "cb972072-e248-465f-bc07-39c36dec5fef"
+        ],
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:pr",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 123
+  },
+  "summary": {
+    "intent": "Clean up dead error codes in the callisto CLI by finding codes with no live code path (E220, E056, E211) and removing those that are truly unreachable, linking the work to an existing theme trail.",
+    "outcome": "Removed the E220 and E211 error variants (compiler and gates passed without them, confirming they were dead), updated tests and docs/errors.md, then committed, pushed, and linked to the theme trail. E056 was deliberately kept.",
+    "learnings": {
+      "repo": [
+        "The callisto-cli error codes are defined in crates/callisto-cli/src/error.rs, with tests in error/tests.rs and documentation in docs/errors.md; removing a code requires updating all three.",
+        "Some error codes are unreachable from the CLI but still serve the published library API. E056 is a guard in the library's `write_changeset`, so CLI reachability alone does not show a code is dead.",
+        "Work is tracked on 'trails' (e.g. #783 and a shared theme trail), and commits are linked to them after pushing."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-cli/src/error.rs",
+          "finding": "E220 and E211 variants were removed; the build and tests pass without them, proving they had no live path. E056 was kept because the library's `write_changeset` uses it."
+        },
+        {
+          "path": "crates/callisto-cli/src/commands/release.rs",
+          "finding": "Modified as part of the variant removal, likely dropping references to the dead error codes."
+        }
+      ],
+      "workflow": [
+        "Use the compiler plus the test and lint gates as proof of deadness: remove the variant and see whether everything still builds and passes, rather than relying on grep alone.",
+        "Before deleting a seemingly dead code, check whether it is part of a published library's public surface, since the CLI can't reach everything the library exposes.",
+        "Batch related cleanups (read the code, remove, run gates, commit, push, link to trail) in a single flow."
+      ]
+    },
+    "friction": [],
+    "open_items": [
+      "E056 remains in the codebase as unreachable from the CLI; it may deserve a comment or a library-level test documenting why it is retained.",
+      "Exact line numbers for the edits were not captured in the transcript."
+    ]
+  }
+}
