@@ -201,7 +201,6 @@ fn typed_release_errors_carry_code_and_help() {
         CliError::DryRunRefused {
             command: "release pack-npm",
         },
-        CliError::ReleaseManifestSourceNotGit,
         CliError::ReleaseArtifactNotRegularFile {
             asset: "x".to_owned(),
             dir: "x".to_owned(),

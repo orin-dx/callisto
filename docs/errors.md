@@ -2,7 +2,7 @@
 
 Every Callisto error carries a stable numeric code (`E####`) and prints a suggested fix (`help`) when it occurs. Codes are grouped below by the workflow where you are most likely to see them.
 
-Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E047, E050, E053, E054, E055, E106, E109, E161, E177, E187, E195, E199, E205, E206, E209, E212, E215, E216, E217, E218, E219, E221, E230, E234, E236, E237, E248, E253, E254, E257, E258, E262, E274, E276, E282, E284, E285, E286, E287, E288, E289, E290, E291, E292, E293, E294, E296, E310, E315, E318, E339.
+Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E047, E050, E053, E054, E055, E106, E109, E161, E177, E187, E195, E199, E205, E206, E209, E211, E212, E215, E216, E217, E218, E219, E220, E221, E222, E230, E234, E236, E237, E248, E253, E254, E257, E258, E262, E274, E276, E282, E284, E285, E286, E287, E288, E289, E290, E291, E292, E293, E294, E296, E310, E315, E318, E339.
 
 ## Setup & configuration
 
@@ -227,7 +227,6 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 | E172 | Release execution is incomplete: one or more operations lack verified terminal success |
 | E176 | Provider observation is indeterminate (network error, HTTP status, or timeout); Callisto stops without guessing |
 | E180 | Remote refused tag push: `GITHUB_TOKEN` cannot push a commit whose `.github/workflows/` differs from every branch tip |
-| E211 | Registry client error |
 | E213 | Filesystem I/O error |
 | E306 | Python build, `npm pack`, or artifact manifest did not produce the files required by the release plan |
 | E307 | PyPI already holds a file under the same filename with different bytes |
@@ -256,7 +255,6 @@ These codes come from hidden CI subcommands (`release plan`, `release artifact-m
 | E162 | Release package identifier is invalid |
 | E171 | Internal release invariant violated (a Callisto defect; report it) |
 | E178 | Release run envelope is not valid for this intent |
-| E220 | Artifact manifests require a Git commit release source |
 | E223 | Cannot create artifact manifest |
 | E224 | `--from-release-commit` value is not a valid merged release commit |
 | E225 | `--decision` file is outside `--source-root` |
