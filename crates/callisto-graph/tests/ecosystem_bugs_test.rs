@@ -8,6 +8,7 @@
 //!   `IdentityIndex::resolve_native` only looks up `(eco, name)` keyed by the
 //!   DECLARING package's ecosystem, so npm->cargo edges are never created.
 
+use callisto_fixtures::NoopRunner;
 use std::fs;
 use std::path::Path;
 
@@ -15,29 +16,7 @@ use callisto_graph::locate::IgnoreWalkLocator;
 use callisto_graph::DependencyResolver;
 use callisto_graph::Workspace;
 use callisto_model::NativeName;
-use callisto_model::{ApplyPermit, CommandError, CommandOutput, CommandRunner, Ecosystem, PackageId};
-
-struct NoopRunner;
-
-impl CommandRunner for NoopRunner {
-    fn run(&self, _program: &str, _args: &[&str], _cwd: &Path) -> Result<CommandOutput, CommandError> {
-        Ok(CommandOutput {
-            exit_code: Some(0),
-            stdout: String::new(),
-            stderr: String::new(),
-        })
-    }
-
-    fn run_with_stdin(
-        &self,
-        program: &str,
-        args: &[&str],
-        cwd: &std::path::Path,
-        _stdin: &[u8],
-    ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
-        self.run(program, args, cwd)
-    }
-}
+use callisto_model::{ApplyPermit, Ecosystem, PackageId};
 
 fn git_init(root: &Path) {
     callisto_fixtures::git::init_repo(root);

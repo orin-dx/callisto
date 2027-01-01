@@ -4,35 +4,13 @@
 //! `"cargo/pkg-*"` matches only Cargo packages, so matching must consider the ecosystem prefix, not just the name.
 //! A rule matching nothing at the walk-time call site must raise `DiagnosticCode::PackageRuleMatchedNothing`.
 
+use callisto_fixtures::NoopRunner;
 use std::fs;
-use std::path::Path;
 
 use callisto_graph::locate::IgnoreWalkLocator;
 use callisto_graph::DependencyResolver;
 use callisto_graph::Workspace;
-use callisto_model::{CommandError, CommandOutput, CommandRunner, DiagnosticCode};
-
-struct NoopRunner;
-
-impl CommandRunner for NoopRunner {
-    fn run(&self, _program: &str, _args: &[&str], _cwd: &Path) -> Result<CommandOutput, CommandError> {
-        Ok(CommandOutput {
-            exit_code: Some(0),
-            stdout: String::new(),
-            stderr: String::new(),
-        })
-    }
-
-    fn run_with_stdin(
-        &self,
-        program: &str,
-        args: &[&str],
-        cwd: &std::path::Path,
-        _stdin: &[u8],
-    ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
-        self.run(program, args, cwd)
-    }
-}
+use callisto_model::DiagnosticCode;
 
 /// An ecosystem-prefixed glob `[[package]]` rule that matches zero real
 /// packages in the workspace must surface a `PackageRuleMatchedNothing`
