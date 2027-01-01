@@ -1,3 +1,4 @@
+use callisto_fixtures::NoopRunner;
 use std::path::Path;
 
 use callisto_model::{
@@ -32,29 +33,6 @@ fn staging_a_written_path_named_with_a_glob_stages_only_that_path() {
         .run("git", &["diff", "--cached", "--name-only"], root)
         .unwrap();
     assert_eq!(staged.stdout, "p/odd*/a\n");
-}
-
-/// A no-op runner that always reports success for any git command.
-struct NoopRunner;
-
-impl CommandRunner for NoopRunner {
-    fn run(&self, _program: &str, _args: &[&str], _cwd: &Path) -> Result<CommandOutput, CommandError> {
-        Ok(CommandOutput {
-            exit_code: Some(0),
-            stdout: String::new(),
-            stderr: String::new(),
-        })
-    }
-
-    fn run_with_stdin(
-        &self,
-        program: &str,
-        args: &[&str],
-        cwd: &std::path::Path,
-        _stdin: &[u8],
-    ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
-        self.run(program, args, cwd)
-    }
 }
 
 type CallLog = std::sync::Arc<std::sync::Mutex<Vec<(String, Vec<String>)>>>;

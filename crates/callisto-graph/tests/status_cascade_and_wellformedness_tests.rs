@@ -1,6 +1,7 @@
 //! Pending severity is `plan_version`'s own cascade/fixed-group computation, not a per-package changeset scan,
 //! and `status` covers every well-formedness diagnostic of the removed `validate`.
 
+use callisto_fixtures::NoopRunner;
 use std::fs;
 use std::path::Path;
 
@@ -8,31 +9,7 @@ use callisto_graph::commands::{status, StatusOptions};
 use callisto_graph::infer::NoInference;
 use callisto_graph::locate::IgnoreWalkLocator;
 use callisto_graph::Workspace;
-use callisto_model::{
-    CommandError, CommandOutput, CommandRunner, DiagnosticCode, DiagnosticSeverity, PackageId, Severity,
-};
-
-struct NoopRunner;
-
-impl CommandRunner for NoopRunner {
-    fn run(&self, _program: &str, _args: &[&str], _cwd: &Path) -> Result<CommandOutput, CommandError> {
-        Ok(CommandOutput {
-            exit_code: Some(0),
-            stdout: String::new(),
-            stderr: String::new(),
-        })
-    }
-
-    fn run_with_stdin(
-        &self,
-        program: &str,
-        args: &[&str],
-        cwd: &std::path::Path,
-        _stdin: &[u8],
-    ) -> Result<callisto_model::CommandOutput, callisto_model::CommandError> {
-        self.run(program, args, cwd)
-    }
-}
+use callisto_model::{DiagnosticCode, DiagnosticSeverity, PackageId, Severity};
 
 fn git_init_with_commit(root: &Path) {
     callisto_fixtures::git::init_repo(root);
