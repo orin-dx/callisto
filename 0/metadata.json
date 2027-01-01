@@ -1,0 +1,239 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB7SYPGY39R78V07SQEJT1JF",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-01T05:01:07.23376Z",
+  "branch": "wp-settle-surface",
+  "checkpoints_count": 1,
+  "save_step_count": 2,
+  "files_touched": [
+    "crates/callisto-cli/tests/schema_guard_test.rs"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-sonnet-5-6",
+  "turn_id": "82bf9208b64d",
+  "previous_checkpoint_id": "01MB7SX0XJ9KT2CKJTWZGF89CP",
+  "checkpoint_transcript_start": 22391,
+  "transcript_lines_at_start": 22391,
+  "compact_transcript_start": 1537,
+  "token_usage": {
+    "input_tokens": 6,
+    "cache_creation_tokens": 9353,
+    "cache_read_tokens": 567497,
+    "output_tokens": 1994,
+    "api_call_count": 3,
+    "subagent_tokens": {
+      "input_tokens": 2,
+      "cache_creation_tokens": 526,
+      "cache_read_tokens": 159434,
+      "output_tokens": 1371,
+      "api_call_count": 1
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 2236,
+    "cache_creation_tokens": 5434895,
+    "cache_read_tokens": 258134502,
+    "output_tokens": 723680,
+    "api_call_count": 1118,
+    "subagent_tokens": {
+      "input_tokens": 2672,
+      "cache_creation_tokens": 4862394,
+      "cache_read_tokens": 135976981,
+      "output_tokens": 729069,
+      "api_call_count": 1320
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 756,
+    "layers": {
+      "betterleaks": 49,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 666,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01TXGzVNKDGyeCxYJnqKkSMN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5c869fe57b1b",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 14254,
+        "end": 14255,
+        "entry_ids": [
+          "fc1e3c2f-ef02-4125-9e9b-3a08188d9642"
+        ],
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:27:31.732284Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "bd713a226bb3",
+      "timestamp": "2026-12-31T17:27:31.732284Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:28:27.393926Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "0eda8fe047a0",
+      "timestamp": "2026-12-31T17:28:27.393926Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:29:50.669747Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "86c0a3ebb736",
+      "timestamp": "2026-12-31T17:29:50.669747Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01RNMxZnGjHnkwt6qvroDBCb",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:pr"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "b89977a4f95d",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 16572,
+        "end": 16573,
+        "entry_ids": [
+          "cb972072-e248-465f-bc07-39c36dec5fef"
+        ],
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:pr",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 127
+  },
+  "summary": {
+    "intent": "Remove unused keys from the `callisto matrix` output (delegated to a subagent), then push the branch and merge five branches locally to test them together.",
+    "outcome": "The subagent committed a signed removal of the unused matrix keys (runtimeVersions, per-group source, per-target platform/arch/abi) on branch `wp-matrix-keys`, with fmt, pre-push, doc-check and test gates passing. The assistant pushed it, then found the pushed commit lacked an unused-import fix in `schema_guard_test.rs` and committed and pushed that too. The integration merge of the five branches was started; its result is not shown.",
+    "learnings": {
+      "repo": [
+        "Matrix workflow template `matrix_workflow.tmpl` only reads kind, hostRunner, useCross, triple, artifactName, packageDir, packageName and manifestPath. `$slot.platform` comes from the release intent, not from matrix output, so removing the platform/arch/abi keys is safe for it.",
+        "Specs live in `docs/specs/matrix.json` and `docs/specs/INDEX.md`. Removed spec IDs (MX-DISC-03, MX-DISC-05) are not renumbered.",
+        "Changesets go in `.changeset/` and breaking changes need a **Breaking:** paragraph.",
+        "A git hook adds an `Entire-Checkpoint:` trailer to commits automatically.",
+        "`schemaVersion` is shared across package reports and was left unchanged; whether removing keys before 1.0 needs a bump is undecided.",
+        "Behavior change: a wrong-typed `engines.node` or `requires-python` no longer makes `matrix` fail, since those readers were removed.",
+        "`PlatformTargetKind::declared_in()` was added to supply the E203 error and warning text."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-cli/tests/schema_guard_test.rs",
+          "finding": "Had an unused import that was fixed after the matrix commit was staged, so the first push missed it and needed a follow-up commit."
+        }
+      ],
+      "workflow": [
+        "`just test` must run outside the sandbox because the PTY tests fail inside with `Operation not permitted`. `git fetch` (SSH key) and signed commits (gpg) also need to run outside it.",
+        "`$TMPDIR` outside the sandbox is shared between sessions, so one session's `test.log` was overwritten by another project's run. Writing logs to the worktree's `target/` avoids this.",
+        "Auto mode blocked a commit carrying a `Claude-Session:` trailer as sensitive information leakage, so the commit was made without it.",
+        "Changes made after staging are not in the commit. Verify the committed tree, not just the working tree, before pushing."
+      ]
+    },
+    "friction": [
+      "Auto mode blocked the first commit attempt over the session trailer.",
+      "Test logs in the shared `$TMPDIR` were clobbered by another project's run.",
+      "A checkout was aborted during the integration merge, which required checking the worktree state.",
+      "The push went out before the unused-import fix was committed, so a second commit and push were needed.",
+      "Several operations (fetch, test, gpg signing, reading logs) needed to run outside the sandbox."
+    ],
+    "open_items": [
+      "`just ci`, including the 90% coverage gate, has not been run.",
+      "The generated matrix workflow has not been run in CI; only the template was read.",
+      "GitHub signature verification of the pushed commits is unchecked.",
+      "Decide whether removing keys before 1.0 needs a `schemaVersion` bump.",
+      "Finish the integration merge and test of all five branches together."
+    ]
+  }
+}
