@@ -1,0 +1,224 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB9E72QXX31VBC1PEE84FPC9",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-01T20:14:27.402546Z",
+  "branch": "wp-settle-surface",
+  "checkpoints_count": 3,
+  "save_step_count": 1,
+  "files_touched": [
+    "crates/callisto-graph/src/error.rs"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-sonnet-5-6",
+  "turn_id": "9c1d412b6c5e",
+  "previous_checkpoint_id": "01MB80MBTPQ5EYST1QDQFZN44F",
+  "checkpoint_transcript_start": 22671,
+  "transcript_lines_at_start": 22671,
+  "compact_transcript_start": 1560,
+  "token_usage": {
+    "input_tokens": 22,
+    "cache_creation_tokens": 448642,
+    "cache_read_tokens": 1947697,
+    "output_tokens": 4721,
+    "api_call_count": 11
+  },
+  "session_token_usage": {
+    "input_tokens": 2288,
+    "cache_creation_tokens": 6102072,
+    "cache_read_tokens": 262898234,
+    "output_tokens": 736797,
+    "api_call_count": 1144,
+    "subagent_tokens": {
+      "input_tokens": 2672,
+      "cache_creation_tokens": 4862394,
+      "cache_read_tokens": 135976981,
+      "output_tokens": 729069,
+      "api_call_count": 1320
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 761,
+    "layers": {
+      "betterleaks": 49,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 671,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01TXGzVNKDGyeCxYJnqKkSMN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5c869fe57b1b",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 14254,
+        "end": 14255,
+        "entry_ids": [
+          "fc1e3c2f-ef02-4125-9e9b-3a08188d9642"
+        ],
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:27:31.732284Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "bd713a226bb3",
+      "timestamp": "2026-12-31T17:27:31.732284Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:28:27.393926Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "0eda8fe047a0",
+      "timestamp": "2026-12-31T17:28:27.393926Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:29:50.669747Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "86c0a3ebb736",
+      "timestamp": "2026-12-31T17:29:50.669747Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01RNMxZnGjHnkwt6qvroDBCb",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:pr"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "b89977a4f95d",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 16572,
+        "end": 16573,
+        "entry_ids": [
+          "cb972072-e248-465f-bc07-39c36dec5fef"
+        ],
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:pr",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 131
+  },
+  "summary": {
+    "intent": "Land a series of 1.0 cleanup PRs on trail 729 (duplicate error code merge, unused matrix key removal, command/flag surface change on branch wp-settle-surface) and get them merged sequentially.",
+    "outcome": "PRs #783 and #784 merged; #785 and #786 passed CI with no findings and the user then merged them. The last branch (wp-settle-surface) had main merged in, conflicts were resolved (touching crates/callisto-graph/src/error.rs) and gates were run, but the final PR was not confirmed opened in this transcript.",
+    "learnings": {
+      "repo": [
+        "Cleanup PRs on trail 729 are gated by pre-push, doc-check and test checks, plus Entire Gates and findings that need human approval.",
+        "Both the duplicate error code PR (#785) and the command/flag branch edit the same line in docs/errors.md, so they must be merged sequentially and the later branch needs main merged in and conflicts resolved.",
+        "just ci (coverage) and just test-real-tools are separate from the checks run on PRs and were not run during this session.",
+        "Release PR #781 (0.25.2) was open; merging it before the 1.0 cleanup PRs would ship only the faster package discovery, so breaking changes would go out together in 0.26.0."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-graph/src/error.rs",
+          "finding": "Modified while resolving merge conflicts after main was merged into wp-settle-surface, likely overlapping with the duplicate error code merge from #785."
+        }
+      ],
+      "workflow": [
+        "Stacking dependent PRs that touch the same lines is handled by pushing the later branch and opening it only after the earlier one merges.",
+        "Background watcher commands can time out (about eight hours here) while PRs wait on human approval, and need restarting or a re-check afterward.",
+        "Final status reports should list what was not verified (coverage, real-tools tests, matrix workflow in CI)."
+      ]
+    },
+    "friction": [
+      "PRs #785 and #786 sat unapproved for about eight hours, and the CI/merge watcher timed out without being restarted.",
+      "Merging main into wp-settle-surface before #785 merged produced conflicts, so the merge was aborted and had to be redone afterward.",
+      "Only Entire Gates remained pending on the PRs, requiring manual approval."
+    ],
+    "open_items": [
+      "Open the final PR for wp-settle-surface on trail 729 once gates pass.",
+      "Run just ci (coverage) and just test-real-tools, which were never run.",
+      "Confirm the generated matrix workflow runs correctly in CI.",
+      "Decide on and merge release PR #781, with breaking changes going out in 0.26.0."
+    ]
+  }
+}
