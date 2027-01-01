@@ -70,7 +70,7 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 | E316 | A package reference uses the colon form (`cargo:foo`); use the slash form (`cargo/foo`) instead |
 | E317 | A package named in `callisto.toml` or CLI flags has no ecosystem (`foo`) or an unsupported one (`go/foo`) |
 | E321 | A `[registries.<name>]` entry for a custom registry has no `kind` |
-| E325 | `callisto.toml` sets an unknown key, including the retired `[[package-set]]`, `[release] forge-repository` or `cratesIo` |
+| E325 | `callisto.toml` sets an unknown key, including `cratesIo` |
 | E326 | `callisto.toml` has a value that does not fit its key (wrong type, a required key missing, or a `[changelog] repository` that is not `owner/repo`) |
 | E330 | A `publish-to` entry in a `[[package]]` block is not a valid publish target |
 | E331 | A `release-trigger` in a `[[package]]` block is not `changeset` or `auto` |

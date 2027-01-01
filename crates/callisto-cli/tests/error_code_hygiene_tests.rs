@@ -50,13 +50,6 @@ fn config_unknown_key_reports_e325() {
 }
 
 #[test]
-fn the_retired_package_set_table_reports_e325_naming_package() {
-    let stderr = config_error("[[package-set]]\nmatch = \"cargo/*\"\n");
-    assert_only_code(&stderr, "E325");
-    assert!(stderr.contains("rename it to `[[package]]`"), "{stderr}");
-}
-
-#[test]
 fn config_syntax_error_reports_e111() {
     assert_only_code(&config_error("[changesets\n"), "E111");
 }
