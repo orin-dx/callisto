@@ -1,0 +1,240 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB7BN0YZTR7TNY7AKFADDX3D",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-01T00:51:15.103208Z",
+  "branch": "wp-artifact-entries",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    "crates/callisto-cli/src/commands/release.rs",
+    "crates/callisto-cli/src/error.rs",
+    "crates/callisto-cli/src/error/tests.rs",
+    "crates/callisto-cli/tests/release_artifact_manifest_tests.rs",
+    "crates/callisto-graph/src/commands/mod.rs",
+    "crates/callisto-graph/src/commands/release_artifacts.rs",
+    "docs/errors.md",
+    "docs/specs/release.json"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-sonnet-5-6",
+  "turn_id": "91c347a77d4f",
+  "previous_checkpoint_id": "01MB7AP6BWV19NTJNDRH9SDX1G",
+  "checkpoint_transcript_start": 20025,
+  "transcript_lines_at_start": 20025,
+  "compact_transcript_start": 1373,
+  "token_usage": {
+    "input_tokens": 34,
+    "cache_creation_tokens": 29531,
+    "cache_read_tokens": 2992394,
+    "output_tokens": 12454,
+    "api_call_count": 17
+  },
+  "session_token_usage": {
+    "input_tokens": 2024,
+    "cache_creation_tokens": 4806043,
+    "cache_read_tokens": 232402123,
+    "output_tokens": 652734,
+    "api_call_count": 1012,
+    "subagent_tokens": {
+      "input_tokens": 2458,
+      "cache_creation_tokens": 4142170,
+      "cache_read_tokens": 124705590,
+      "output_tokens": 648625,
+      "api_call_count": 1213
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 694,
+    "layers": {
+      "betterleaks": 47,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 606,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01TXGzVNKDGyeCxYJnqKkSMN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5c869fe57b1b",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 14254,
+        "end": 14255,
+        "entry_ids": [
+          "fc1e3c2f-ef02-4125-9e9b-3a08188d9642"
+        ],
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:27:31.732284Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "bd713a226bb3",
+      "timestamp": "2026-12-31T17:27:31.732284Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:28:27.393926Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "0eda8fe047a0",
+      "timestamp": "2026-12-31T17:28:27.393926Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:29:50.669747Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "86c0a3ebb736",
+      "timestamp": "2026-12-31T17:29:50.669747Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01RNMxZnGjHnkwt6qvroDBCb",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:pr"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "b89977a4f95d",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 16572,
+        "end": 16573,
+        "entry_ids": [
+          "cb972072-e248-465f-bc07-39c36dec5fef"
+        ],
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:pr",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 113
+  },
+  "summary": {
+    "intent": "Continue Callisto's wave-based work: speed up package discovery, track the 0.25.1 release PR, then start Wave 2C by giving the artifact manifest builder a single home in the graph crate.",
+    "outcome": "Opened PR #778 (parallel directory walk, status 0.32s to 0.11s and 1.30s to 0.30s on generated repos) and a Wave 2C PR moving manifest entry building from the CLI into callisto-graph. Gates passed; release PR #774 is still waiting on macOS tests and not yet merged.",
+    "learnings": {
+      "repo": [
+        "Quality gates are `just pre-push`, `just doc-check` and `just test`; pre-push fails on unused imports left behind after moving code between crates.",
+        "The CLI's `artifact_manifest` duplicated symlink and escape checks that the graph crate's `resolve_asset_path` already does; Wave 2C consolidates them in callisto-graph (`commands/release_artifacts.rs`).",
+        "Missing asset files emit E213 in code, but docs/specs/release.json said E221; the spec was corrected to match behaviour.",
+        "The macOS cache-warming CI job is conditional: it is skipped for docs/ADR-only merges and runs for CI changes.",
+        "Project decisions are tracked in memory files such as project_wave2_owner_decisions.md and work items are called trails with numbers (e.g. trail 709)."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-graph/src/commands/release_artifacts.rs",
+          "finding": "Now holds the manifest entry building moved from the CLI, alongside the graph's resolve_asset_path symlink/escape validation."
+        },
+        {
+          "path": "crates/callisto-cli/tests/release_artifact_manifest_tests.rs",
+          "finding": "An existing missing-asset test was tightened to assert E213 specifically."
+        },
+        {
+          "path": "docs/specs/release.json",
+          "finding": "Spec line for missing file corrected from E221 to E213 to match actual behaviour."
+        }
+      ],
+      "workflow": [
+        "Compare the error codes of duplicated implementations before consolidating so behaviour is preserved, and fix the spec rather than change behaviour.",
+        "Verify performance changes by diffing old and new binaries on edge-case workspaces (ignored, symlinked, looping, unreadable, broken manifests) as well as timing them.",
+        "A background job can watch CI on multiple PRs while work continues on the next item."
+      ]
+    },
+    "friction": [
+      "pre-push failed on three now-unused imports in the CLI after the builder was moved.",
+      "Release PR #774 checks restarted and were still running, blocking the 0.25.1 release.",
+      "Several bash calls were issued twice for the same step (builder/verifier reads and user lookups)."
+    ],
+    "open_items": [
+      "Merge release PR #774 once macOS tests pass to start the 0.25.1 release.",
+      "The #778 parallel walk has not been timed on Linux.",
+      "The riskier manifest-only package discovery rewrite was deferred as unnecessary for now.",
+      "Wave 2C PR and #778 still need CI to finish and review."
+    ]
+  }
+}
