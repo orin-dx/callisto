@@ -8,7 +8,7 @@ Each spec (`spec@1`) states current behavior as testable criteria, grouped by to
 | [`versioning.json`](versioning.json) | Changeset format, severity aggregation, cascade, groups, prerelease, snapshot, applying versions, changelogs, the release decision file |
 | [`release.json`](release.json) | `callisto release`, the CI route, decision authority, operation order, registry publish and observation, reruns, tags and GitHub releases, the managed release PR |
 | [`cli.json`](cli.json) | Command surface, output and exit codes, `status`, `add`, `init`, generated workflows, `pre`, `snapshot`, `completions`, `schema` |
-| [`matrix.json`](matrix.json) | `callisto matrix`: native build targets and runtime constraints for CI |
+| [`matrix.json`](matrix.json) | `callisto matrix`: native build targets for CI |
 
 `REQ-DX-V1.md` is the open v1 requirement; delete it when v1 ships.
 

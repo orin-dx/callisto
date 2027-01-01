@@ -145,28 +145,18 @@ pub fn render_init<W: io::Write>(report: &InitReport, w: &mut W) -> io::Result<(
 pub fn render_matrix<W: io::Write>(report: &callisto_model::MatrixReport, w: &mut W) -> io::Result<()> {
     writeln!(w, "Matrix:")?;
 
-    if report.platform_targets.is_empty() && report.runtime_versions.is_empty() {
-        writeln!(w, "  (no platform targets or runtime-version constraints declared)")?;
+    if report.platform_targets.is_empty() {
+        writeln!(w, "  (no platform targets declared)")?;
     }
 
     for (pkg, group) in &report.platform_targets {
-        writeln!(w, "  {pkg} [{} <- {}]:", group.kind, group.source)?;
+        writeln!(w, "  {pkg} [{}]:", group.kind)?;
         for t in &group.targets {
             writeln!(
                 w,
-                "    {:<32} abi={:<8} runner={:<14} cross={:<5} artifact={}",
-                t.triple,
-                t.abi.as_deref().unwrap_or("-"),
-                t.host_runner,
-                t.use_cross,
-                t.artifact_name
+                "    {:<32} runner={:<14} cross={:<5} artifact={}",
+                t.triple, t.host_runner, t.use_cross, t.artifact_name
             )?;
-        }
-    }
-
-    for (pkg, entries) in &report.runtime_versions {
-        for e in entries {
-            writeln!(w, "  {pkg} [{}] {} = {}", e.ecosystem, e.field, e.range)?;
         }
     }
 
