@@ -11,7 +11,7 @@ use miette::Diagnostic;
 ///   "command": "add",
 ///   "dryRun": false,
 ///   "error": {
-///     "code": "E211",
+///     "code": "E213",
 ///     "message": "human-readable error text",
 ///     "help": "optional guidance string or null",
 ///     "path": "optional filesystem path or null"
@@ -109,13 +109,6 @@ pub enum CliError {
     #[error(transparent)]
     #[diagnostic(transparent)]
     Command(#[from] CommandError),
-
-    #[error(transparent)]
-    #[diagnostic(
-        code(E211),
-        help("verify registry credentials/authentication and network connectivity, then retry")
-    )]
-    Registry(#[from] callisto_model::RegistryError),
 
     #[error(transparent)]
     #[diagnostic(transparent)]
@@ -219,10 +212,6 @@ pub enum CliError {
     #[error("{command} refuses --dry-run")]
     #[diagnostic(code(E309), help("re-run `callisto {command}` without --dry-run"))]
     DryRunRefused { command: &'static str },
-
-    #[error("artifact manifests require a Git commit release source")]
-    #[diagnostic(code(E220), help("plan the release from a Git commit source"))]
-    ReleaseManifestSourceNotGit,
 
     #[error("artifact `{asset}` must be a regular file directly in `{dir}`")]
     #[diagnostic(

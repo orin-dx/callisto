@@ -600,12 +600,6 @@ fn artifact_manifest(args: ReleaseArtifactManifestArgs, global: &GlobalArgs) -> 
         source,
         path: Some(artifact_dir.clone()),
     })?;
-    if !matches!(
-        intent.snapshot().source(),
-        callisto_model::SourceIdentity::GitCommit { .. }
-    ) {
-        return Err(CliError::ReleaseManifestSourceNotGit);
-    }
     let entries = artifact_manifest_entries(&intent, &root).map_err(|error| match error {
         GraphError::UnsafeArtifactPath { path, .. } => CliError::ReleaseArtifactNotRegularFile {
             asset: path.file_name().unwrap_or_default().to_string_lossy().into_owned(),

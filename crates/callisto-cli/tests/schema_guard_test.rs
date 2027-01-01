@@ -71,6 +71,13 @@ fn assert_nested_mutations_rejected(schema: &Value, payload: &Value, mutations: 
     }
 }
 
+/// `payload` as the command prints it, with the keys every JSON report carries.
+fn printed(mut payload: Value, command: &str) -> Value {
+    payload["command"] = json!(command);
+    payload["dryRun"] = json!(false);
+    payload
+}
+
 fn package() -> callisto_model::PackageId {
     callisto_model::PackageId::parse("npm/@example/widget").unwrap()
 }
@@ -105,23 +112,26 @@ fn bump() -> BumpRecord {
 
 #[test]
 fn status_schema_validates_nested_serialized_payload() {
-    let payload = serde_json::to_value(StatusReport {
-        schema_version: 1,
-        has_changesets: true,
-        pending: 1,
-        packages: vec![StatusPackageRecord {
-            package: package(),
-            current_version: Version::semver(1, 2, 3),
-            last_tag: Some(TagName::parse("widget@1.2.2").unwrap()),
-            last_released_version: Some(Version::semver(1, 2, 2)),
-            pending_severity: Some(Severity::Minor),
-            changed_since_last_tag: true,
-            release_trigger: ReleaseTrigger::Changeset,
-            pending_changesets: vec!["quiet-widget".into()],
-        }],
-        diagnostics: diagnostics(),
-    })
-    .unwrap();
+    let payload = printed(
+        serde_json::to_value(StatusReport {
+            schema_version: 1,
+            has_changesets: true,
+            pending: 1,
+            packages: vec![StatusPackageRecord {
+                package: package(),
+                current_version: Version::semver(1, 2, 3),
+                last_tag: Some(TagName::parse("widget@1.2.2").unwrap()),
+                last_released_version: Some(Version::semver(1, 2, 2)),
+                pending_severity: Some(Severity::Minor),
+                changed_since_last_tag: true,
+                release_trigger: ReleaseTrigger::Changeset,
+                pending_changesets: vec!["quiet-widget".into()],
+            }],
+            diagnostics: diagnostics(),
+        })
+        .unwrap(),
+        "status",
+    );
     assert_eq!(payload["packages"][0]["package"], "npm/@example/widget");
     assert_eq!(payload["packages"][0]["currentVersion"], "1.2.3");
     assert_nested_mutations_rejected(
@@ -140,23 +150,29 @@ fn status_schema_validates_nested_serialized_payload() {
 
 #[test]
 fn version_and_snapshot_schemas_validate_nested_serialized_payloads() {
-    let version = serde_json::to_value(VersionReport {
-        schema_version: 1,
-        bumps: vec![bump()],
-        lockfile_refresh_results: Some(vec![LockfileRefreshResult {
-            filename: "package-lock.json".into(),
-            refresh_command: "npm install --package-lock-only".into(),
-        }]),
-        diagnostics: diagnostics(),
-    })
-    .unwrap();
-    let snapshot = serde_json::to_value(SnapshotReport {
-        schema_version: 1,
-        snapshot_tag: "canary".into(),
-        bumps: vec![bump()],
-        diagnostics: diagnostics(),
-    })
-    .unwrap();
+    let version = printed(
+        serde_json::to_value(VersionReport {
+            schema_version: 1,
+            bumps: vec![bump()],
+            lockfile_refresh_results: Some(vec![LockfileRefreshResult {
+                filename: "package-lock.json".into(),
+                refresh_command: "npm install --package-lock-only".into(),
+            }]),
+            diagnostics: diagnostics(),
+        })
+        .unwrap(),
+        "version",
+    );
+    let snapshot = printed(
+        serde_json::to_value(SnapshotReport {
+            schema_version: 1,
+            snapshot_tag: "canary".into(),
+            bumps: vec![bump()],
+            diagnostics: diagnostics(),
+        })
+        .unwrap(),
+        "snapshot",
+    );
     for (target, payload) in [("version", &version), ("snapshot", &snapshot)] {
         assert_eq!(payload["bumps"][0]["to"], "1.3.0-beta.1");
         assert_nested_mutations_rejected(
@@ -181,15 +197,18 @@ fn version_and_snapshot_schemas_validate_nested_serialized_payloads() {
 
 #[test]
 fn init_schema_validates_nonempty_files_and_diagnostics() {
-    let payload = serde_json::to_value(InitReport {
-        schema_version: 1,
-        initialized: true,
-        config_path: "callisto.toml".into(),
-        config: "[workspace]\n".into(),
-        files: vec!["callisto.toml".into(), ".changeset/README.md".into()],
-        diagnostics: diagnostics(),
-    })
-    .unwrap();
+    let payload = printed(
+        serde_json::to_value(InitReport {
+            schema_version: 1,
+            initialized: true,
+            config_path: "callisto.toml".into(),
+            config: "[workspace]\n".into(),
+            files: vec!["callisto.toml".into(), ".changeset/README.md".into()],
+            diagnostics: diagnostics(),
+        })
+        .unwrap(),
+        "init",
+    );
     assert_nested_mutations_rejected(
         &run_schema("init"),
         &payload,
@@ -254,26 +273,29 @@ fn pre_state_schema_validates_native_version_strings() {
 
 #[test]
 fn matrix_schema_validates_a_nonempty_target_map() {
-    let payload = serde_json::to_value(MatrixReport {
-        schema_version: 1,
-        platform_targets: BTreeMap::from([(
-            "npm/@example/widget".into(),
-            PlatformTargetGroup {
-                kind: PlatformTargetKind::Napi,
-                targets: vec![PlatformTarget {
-                    triple: "x86_64-unknown-linux-gnu".into(),
-                    host_runner: "ubuntu-latest".into(),
-                    use_cross: true,
-                    artifact_name: "widget.node".into(),
-                    package_dir: "packages/widget".into(),
-                    package_name: "@example/widget".into(),
-                    manifest_path: Some("crates/widget/Cargo.toml".into()),
-                }],
-            },
-        )]),
-        diagnostics: diagnostics(),
-    })
-    .unwrap();
+    let payload = printed(
+        serde_json::to_value(MatrixReport {
+            schema_version: 1,
+            platform_targets: BTreeMap::from([(
+                "npm/@example/widget".into(),
+                PlatformTargetGroup {
+                    kind: PlatformTargetKind::Napi,
+                    targets: vec![PlatformTarget {
+                        triple: "x86_64-unknown-linux-gnu".into(),
+                        host_runner: "ubuntu-latest".into(),
+                        use_cross: true,
+                        artifact_name: "widget.node".into(),
+                        package_dir: "packages/widget".into(),
+                        package_name: "@example/widget".into(),
+                        manifest_path: Some("crates/widget/Cargo.toml".into()),
+                    }],
+                },
+            )]),
+            diagnostics: diagnostics(),
+        })
+        .unwrap(),
+        "matrix",
+    );
     assert_nested_mutations_rejected(
         &run_schema("matrix"),
         &payload,
@@ -464,10 +486,28 @@ fn decide_stdout_payload_matches_model_schema_and_verifies_unchanged() {
 fn report_struct_field_shapes_are_unchanged() {
     let status_schema = run_schema("status");
     let (req, props) = required_and_props(&status_schema);
-    assert_eq!(req, set(&["hasChangesets", "packages", "pending", "schemaVersion"]));
+    assert_eq!(
+        req,
+        set(&[
+            "command",
+            "dryRun",
+            "hasChangesets",
+            "packages",
+            "pending",
+            "schemaVersion"
+        ])
+    );
     assert_eq!(
         props,
-        set(&["diagnostics", "hasChangesets", "packages", "pending", "schemaVersion"])
+        set(&[
+            "command",
+            "diagnostics",
+            "dryRun",
+            "hasChangesets",
+            "packages",
+            "pending",
+            "schemaVersion"
+        ])
     );
 }
 
@@ -674,21 +714,27 @@ fn bump_reason_variants_in_version_and_status_reports_have_no_snake_case_keys() 
         record["reason"] = serde_json::to_value(reason).unwrap();
         records.push(record);
     }
-    let mut version = serde_json::to_value(VersionReport {
-        schema_version: 1,
-        bumps: vec![],
-        lockfile_refresh_results: None,
-        diagnostics: diagnostics(),
-    })
-    .unwrap();
+    let mut version = printed(
+        serde_json::to_value(VersionReport {
+            schema_version: 1,
+            bumps: vec![],
+            lockfile_refresh_results: None,
+            diagnostics: diagnostics(),
+        })
+        .unwrap(),
+        "version",
+    );
     version["bumps"] = Value::Array(records.clone());
-    let mut snapshot = serde_json::to_value(SnapshotReport {
-        schema_version: 1,
-        snapshot_tag: "canary".into(),
-        bumps: vec![],
-        diagnostics: diagnostics(),
-    })
-    .unwrap();
+    let mut snapshot = printed(
+        serde_json::to_value(SnapshotReport {
+            schema_version: 1,
+            snapshot_tag: "canary".into(),
+            bumps: vec![],
+            diagnostics: diagnostics(),
+        })
+        .unwrap(),
+        "snapshot",
+    );
     snapshot["bumps"] = Value::Array(records);
     assert_no_snake_case_keys("version report", &version);
     assert_no_snake_case_keys("snapshot report", &snapshot);
@@ -763,4 +809,36 @@ fn snake_case_key_guard_flags_a_nested_underscore() {
         assert_no_snake_case_keys("probe", &json!({"a": [{"kind": "x", "short_sha": "y"}]}));
     });
     assert!(caught.is_err());
+}
+
+#[test]
+fn published_report_schemas_describe_what_commands_print() {
+    for target in ["status", "version", "snapshot", "init", "matrix"] {
+        let (required, _) = required_and_props(&run_schema(target));
+        assert!(
+            required.is_superset(&set(&["command", "dryRun", "schemaVersion"])),
+            "{target}"
+        );
+    }
+    let workspace = tempfile::tempdir().unwrap();
+    callisto_fixtures::scaffold_callisto(workspace.path());
+    std::fs::write(
+        workspace.path().join("package.json"),
+        r#"{"name":"widget","version":"1.0.0"}"#,
+    )
+    .unwrap();
+    callisto_fixtures::git::fixture_command("git")
+        .current_dir(workspace.path())
+        .args(["init", "-q"])
+        .status()
+        .unwrap();
+    let out = callisto_fixtures::git::fixture_command(env!("CARGO_BIN_EXE_callisto"))
+        .current_dir(workspace.path())
+        .args(["--format", "json", "status"])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let payload: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(payload["command"], "status");
+    assert_schema_accepts(&run_schema("status"), &payload);
 }
