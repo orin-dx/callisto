@@ -1,0 +1,44 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB7AP6BWV19NTJNDRH9SDX1G",
+  "strategy": "manual-commit",
+  "branch": "wp-parallel-walk",
+  "checkpoints_count": 3,
+  "files_touched": [
+    ".changeset/silent-badgers-pounce.md",
+    "crates/callisto-graph/src/locate/ignore_walk.rs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 48,
+    "cache_creation_tokens": 35273,
+    "cache_read_tokens": 3461360,
+    "output_tokens": 17040,
+    "api_call_count": 24
+  },
+  "redaction": {
+    "replacements": 690,
+    "layers": {
+      "betterleaks": 47,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 602,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "2e5e9e1c03ea293c68c709d183b46db3b7a1e087"
+  ]
+}
