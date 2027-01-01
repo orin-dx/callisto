@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.classify.outputs.code }}
+      warm: ${{ steps.classify.outputs.warm }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,7 +31,7 @@ jobs:
           persist-credentials: false
       - id: classify
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
           EVENT: ${{ github.event_name }}
         run: bash .github/scripts/classify-changes.sh
 
@@ -149,8 +150,8 @@ jobs:
     name: Test Suite (macOS)
     needs: changes
     # macOS arm64 runners frequently hit capacity queue cancellations; Intel runs the same suite reliably.
-    # On main pushes it only compiles, so the cache PR runs restore is saved from main.
-    if: needs.changes.outputs.code == 'true'
+    # On main pushes it only compiles, to save the cache PR runs restore, and only when that cache's key can change.
+    if: needs.changes.outputs.code == 'true' && (github.event_name != 'push' || needs.changes.outputs.warm == 'true')
     runs-on: macos-15-intel
     timeout-minutes: 45
     env:
