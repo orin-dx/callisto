@@ -1,0 +1,14 @@
+{
+  "tool_use_id": "toolu_01C8kFTiGNiNSqV5sfDfaaXy",
+  "agent_id": "adfe49d9aa4791e12",
+  "task_description": "Merge duplicate error codes",
+  "token_usage": {
+    "input_tokens": 56,
+    "cache_creation_tokens": 181146,
+    "cache_read_tokens": 3319536,
+    "output_tokens": 21613,
+    "api_call_count": 28
+  },
+  "started_at": "2026-12-31T20:42:42.539046-08:00",
+  "completed_at": "2026-12-31T20:52:24.171981-08:00"
+}
