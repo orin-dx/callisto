@@ -83,11 +83,10 @@ fn build_matrix_report_empty_workspace_produces_empty_report() {
     let report = build_matrix_report(&[], None).unwrap();
     assert_eq!(report.schema_version, callisto_model::PACKAGE_REPORT_SCHEMA_VERSION);
     assert!(report.platform_targets.is_empty());
-    assert!(report.runtime_versions.is_empty());
     assert!(report.diagnostics.is_empty());
 }
 
-/// PlatformTargets and runtimeVersions keys are ordered
+/// PlatformTargets keys are ordered
 /// lexicographically by package name across 3+ packages.
 #[test]
 fn build_matrix_report_orders_packages_lexicographically() {
@@ -137,60 +136,6 @@ fn build_matrix_report_same_triple_two_packages_have_distinct_artifact_names() {
     assert_eq!(a, "pkg-a-darwin-arm64");
     assert_eq!(b, "pkg-b-darwin-arm64");
     assert_ne!(a, b);
-}
-
-/// A package with both engines.node and requires-python gets a
-/// two-element runtimeVersions array, npm before python, and this is not
-/// an error.
-#[test]
-fn build_matrix_report_dual_manifest_runtime_versions_npm_before_python() {
-    let tmp = tempfile::tempdir().unwrap();
-    let dir = tmp.path().join("dual-pkg");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("package.json"), r#"{"engines":{"node":">=20.0.0"}}"#).unwrap();
-    std::fs::write(dir.join("pyproject.toml"), "[project]\nrequires-python = \">=3.9\"\n").unwrap();
-
-    let report = build_matrix_report(&[input("dual-pkg", &dir)], None).unwrap();
-    let entries = report
-        .runtime_versions
-        .get("dual-pkg")
-        .expect("dual-pkg must have runtimeVersions entries");
-    assert_eq!(entries.len(), 2);
-    assert_eq!(entries[0].ecosystem, RuntimeEcosystem::Npm);
-    assert_eq!(entries[0].range, ">=20.0.0");
-    assert_eq!(entries[1].ecosystem, RuntimeEcosystem::Python);
-    assert_eq!(entries[1].range, ">=3.9");
-}
-
-/// `package.json` is parsed at most once per package and shared by the platformTargets and runtimeVersions
-/// paths, so one declaring both `napi.targets` and `engines.node` populates both report sections.
-#[test]
-fn build_matrix_report_single_file_serves_both_platform_and_runtime_extraction() {
-    let tmp = tempfile::tempdir().unwrap();
-    let dir = tmp.path().join("dual-field-pkg");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(
-        dir.join("package.json"),
-        r#"{"napi":{"targets":["aarch64-apple-darwin"]},"engines":{"node":">=20.0.0"}}"#,
-    )
-    .unwrap();
-
-    let report = build_matrix_report(&[input("dual-field-pkg", &dir)], None).unwrap();
-
-    let group = report
-        .platform_targets
-        .get("dual-field-pkg")
-        .expect("dual-field-pkg must have a platformTargets entry");
-    assert_eq!(group.targets.len(), 1);
-    assert_eq!(group.targets[0].triple, "aarch64-apple-darwin");
-
-    let entries = report
-        .runtime_versions
-        .get("dual-field-pkg")
-        .expect("dual-field-pkg must have a runtimeVersions entry");
-    assert_eq!(entries.len(), 1);
-    assert_eq!(entries[0].ecosystem, RuntimeEcosystem::Npm);
-    assert_eq!(entries[0].range, ">=20.0.0");
 }
 
 /// A package.json with napi.targets AND a pyproject.toml with
@@ -374,30 +319,18 @@ fn triple_host_runner_use_cross_unknown_triple_returns_none() {
     assert!(triple_host_runner_use_cross("sparc64-unknown-linux-gnu").is_none());
 }
 
-/// Mapping slice, with abi null on non-linux platforms:
-/// build_platform_target must combine triple_to_role's platform/arch/abi
-/// with the CI table's hostRunner/useCross/artifactName.
+/// build_platform_target must name the artifact from triple_to_role's platform/arch/abi and take
+/// hostRunner/useCross from the CI table.
 #[test]
 fn build_platform_target_combines_role_and_ci_table() {
     let t = build_platform_target("aarch64-apple-darwin", "packages/native-mod", "native-mod")
         .expect("aarch64-apple-darwin must be recognised");
     assert_eq!(t.triple, "aarch64-apple-darwin");
-    assert_eq!(t.platform, "darwin");
-    assert_eq!(t.arch, "arm64");
-    assert_eq!(t.abi, None, "darwin targets must serialize abi as null");
     assert_eq!(t.host_runner, "macos-15-intel");
     assert!(!t.use_cross);
     assert_eq!(t.artifact_name, "native-mod-darwin-arm64");
     assert_eq!(t.package_dir, "packages/native-mod");
     assert_eq!(t.package_name, "native-mod");
-}
-
-/// A linux triple must carry a non-null abi string.
-#[test]
-fn build_platform_target_linux_triple_has_non_null_abi() {
-    let t = build_platform_target("x86_64-unknown-linux-gnu", "pkg-dir", "pkg-name")
-        .expect("x86_64-unknown-linux-gnu must be recognised");
-    assert_eq!(t.abi, Some("gnu".to_string()));
 }
 
 /// An unrecognised triple must return None -- this is the hook the unrecognised-triple
@@ -407,23 +340,20 @@ fn build_platform_target_unrecognised_triple_returns_none() {
     assert!(build_platform_target("sparc64-unknown-linux-gnu", "dir", "name").is_none());
 }
 
-/// One triple per remaining platform family (win32, freebsd,
-/// android, wasi, and unknown/wasm32-unknown-unknown) must all carry a
-/// null abi -- extending the darwin/linux coverage above to the rest of
-/// the recognised triples' platform families.
+/// artifactName carries an abi part for linux triples only.
 #[test]
-fn build_platform_target_null_abi_families_table_driven() {
+fn build_platform_target_artifact_name_has_abi_for_linux_only() {
     let cases: &[(&str, &str)] = &[
-        ("x86_64-pc-windows-msvc", "win32"),
-        ("x86_64-unknown-freebsd", "freebsd"),
-        ("aarch64-linux-android", "android"),
-        ("wasm32-wasip1", "wasi"),
-        ("wasm32-unknown-unknown", "unknown"),
+        ("x86_64-unknown-linux-gnu", "name-linux-x64-gnu"),
+        ("x86_64-pc-windows-msvc", "name-win32-x64"),
+        ("x86_64-unknown-freebsd", "name-freebsd-x64"),
+        ("aarch64-linux-android", "name-android-arm64"),
+        ("wasm32-wasip1", "name-wasi-wasm32"),
+        ("wasm32-unknown-unknown", "name-unknown-wasm32"),
     ];
-    for &(triple, expected_platform) in cases {
+    for &(triple, expected) in cases {
         let t = build_platform_target(triple, "dir", "name").unwrap_or_else(|| panic!("{triple} must be recognised"));
-        assert_eq!(t.platform, expected_platform, "platform mismatch for `{triple}`");
-        assert_eq!(t.abi, None, "abi must be null for `{triple}`");
+        assert_eq!(t.artifact_name, expected, "artifactName mismatch for `{triple}`");
     }
 }
 
@@ -493,63 +423,6 @@ fn read_maturin_targets_non_array_value_is_error() {
         format!("{err}").contains(&path.display().to_string()),
         "error must name the malformed path: {err}"
     );
-}
-
-/// Engines.node reads as a raw string; absent is None.
-#[test]
-fn read_engines_node_reads_present_and_absent() {
-    let tmp = tempfile::tempdir().unwrap();
-    let present = tmp.path().join("present.json");
-    std::fs::write(&present, r#"{"engines":{"node":">=20.0.0"}}"#).unwrap();
-    let present_val = parse_package_json(&present).unwrap().unwrap();
-    assert_eq!(
-        read_engines_node(&present, &present_val).unwrap(),
-        Some(">=20.0.0".to_string())
-    );
-
-    let absent = tmp.path().join("absent.json");
-    std::fs::write(&absent, r#"{"name":"pkg"}"#).unwrap();
-    let absent_val = parse_package_json(&absent).unwrap().unwrap();
-    assert_eq!(read_engines_node(&absent, &absent_val).unwrap(), None);
-}
-
-/// Engines.node present but not a string (e.g. a number) is a
-/// hard error.
-#[test]
-fn read_engines_node_non_string_value_is_error() {
-    let tmp = tempfile::tempdir().unwrap();
-    let path = tmp.path().join("wrong_type.json");
-    std::fs::write(&path, r#"{"engines":{"node":20}}"#).unwrap();
-    let val = parse_package_json(&path).unwrap().unwrap();
-    assert!(read_engines_node(&path, &val).is_err());
-}
-
-/// Requires-python reads as a raw string; absent is None.
-#[test]
-fn read_requires_python_reads_present_and_absent() {
-    let tmp = tempfile::tempdir().unwrap();
-    let present = tmp.path().join("present.toml");
-    std::fs::write(&present, "[project]\nrequires-python = \">=3.9\"\n").unwrap();
-    let present_val = parse_pyproject_toml(&present).unwrap().unwrap();
-    assert_eq!(
-        read_requires_python(&present, &present_val).unwrap(),
-        Some(">=3.9".to_string())
-    );
-
-    let absent = tmp.path().join("absent.toml");
-    std::fs::write(&absent, "[project]\nname = \"pkg\"\n").unwrap();
-    let absent_val = parse_pyproject_toml(&absent).unwrap().unwrap();
-    assert_eq!(read_requires_python(&absent, &absent_val).unwrap(), None);
-}
-
-/// Requires-python present but not a string is a hard error.
-#[test]
-fn read_requires_python_non_string_value_is_error() {
-    let tmp = tempfile::tempdir().unwrap();
-    let path = tmp.path().join("wrong_type.toml");
-    std::fs::write(&path, "[project]\nrequires-python = 39\n").unwrap();
-    let val = parse_pyproject_toml(&path).unwrap().unwrap();
-    assert!(read_requires_python(&path, &val).is_err());
 }
 
 /// An unrecognised triple is excluded from targets[] and reported
@@ -650,7 +523,6 @@ fn assemble_platform_target_group_empty_array_is_present_not_absent() {
     .unwrap();
     let group = group.expect("an explicitly empty napi.targets must still produce a group");
     assert_eq!(group.kind, PlatformTargetKind::Napi);
-    assert_eq!(group.source, "napi.targets");
     assert!(group.targets.is_empty());
     assert!(diagnostics.is_empty());
 }
@@ -730,29 +602,20 @@ fn parse_package_json_and_pyproject_toml_tolerate_leading_utf8_bom() {
     let tmp = tempfile::tempdir().unwrap();
     let pkg_json = tmp.path().join("package.json");
     let pyproject = tmp.path().join("pyproject.toml");
-    std::fs::write(
-        &pkg_json,
-        "\u{FEFF}{\"engines\":{\"node\":\">=20\"},\"napi\":{\"targets\":[\"aarch64-apple-darwin\"]}}",
-    )
-    .unwrap();
+    std::fs::write(&pkg_json, "\u{FEFF}{\"napi\":{\"targets\":[\"aarch64-apple-darwin\"]}}").unwrap();
     std::fs::write(
         &pyproject,
-        "\u{FEFF}[project]\nrequires-python = \">=3.11\"\n[tool.maturin]\ntargets = [\"x86_64-unknown-linux-gnu\"]\n",
+        "\u{FEFF}[tool.maturin]\ntargets = [\"x86_64-unknown-linux-gnu\"]\n",
     )
     .unwrap();
 
     let pkg_val = parse_package_json(&pkg_json).unwrap().unwrap();
-    assert_eq!(read_engines_node(&pkg_json, &pkg_val).unwrap().as_deref(), Some(">=20"));
     assert_eq!(
         read_napi_targets(&pkg_json, &pkg_val).unwrap(),
         NapiTargetsField::Present(vec!["aarch64-apple-darwin".to_owned()])
     );
 
     let py_val = parse_pyproject_toml(&pyproject).unwrap().unwrap();
-    assert_eq!(
-        read_requires_python(&pyproject, &py_val).unwrap().as_deref(),
-        Some(">=3.11")
-    );
     assert_eq!(
         read_maturin_targets(&pyproject, &py_val).unwrap(),
         Some(vec!["x86_64-unknown-linux-gnu".to_owned()])

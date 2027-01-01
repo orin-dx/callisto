@@ -57,14 +57,14 @@ pub enum LocateError {
 
     #[error("failed to parse manifest `{}`: {message}", .path.display())]
     #[diagnostic(
-        code(E209),
+        code(E012),
         help("Fix the manifest's syntax; a workspace member's manifest is never skipped.")
     )]
     ManifestParseError { path: PathBuf, message: String },
 
     #[error("failed to read manifest `{}`: {message}", .path.display())]
     #[diagnostic(
-        code(E310),
+        code(E010),
         help("Make the manifest readable UTF-8 text; a workspace member's manifest is never skipped.")
     )]
     ManifestReadError { path: PathBuf, message: String },

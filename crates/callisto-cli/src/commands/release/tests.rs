@@ -55,7 +55,7 @@ fn sample() -> ReleaseIntentV1 {
 
 /// A persisted intent file whose operations were hand-edited into an invalid DAG
 /// (here, a duplicate operation id) must surface the domain-specific `ReleaseIntentError`
-/// code, not the generic `E236` a `serde` string error would report.
+/// code, not the generic `E238` a `serde` string error would report.
 #[test]
 fn read_intent_preserves_the_typed_release_intent_error_code() {
     let mut value = serde_json::to_value(sample()).expect("intent serializes");
@@ -78,7 +78,7 @@ fn read_intent_preserves_the_typed_release_intent_error_code() {
         ),
         "{err:?}"
     );
-    assert_eq!(err.code().map(|c| c.to_string()), Some("E290".to_string()));
+    assert_eq!(err.code().map(|c| c.to_string()), Some("E297".to_string()));
 }
 
 #[test]

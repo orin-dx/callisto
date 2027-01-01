@@ -169,9 +169,6 @@ fn matrix_napi_and_maturin_share_triple_derivation() {
     let maturin_group = &json["platformTargets"]["pypi/maturin-mod"];
     assert_eq!(napi_group["kind"], "napi");
     assert_eq!(maturin_group["kind"], "maturin");
-    assert_eq!(napi_group["source"], "napi.targets");
-    assert_eq!(maturin_group["source"], "[tool.maturin].targets");
-
     let napi_targets = napi_group["targets"].as_array().unwrap();
     let maturin_targets = maturin_group["targets"].as_array().unwrap();
     assert_eq!(napi_targets.len(), 2);
@@ -179,18 +176,21 @@ fn matrix_napi_and_maturin_share_triple_derivation() {
 
     for (n, m) in napi_targets.iter().zip(maturin_targets.iter()) {
         assert_eq!(n["triple"], m["triple"]);
-        assert_eq!(n["platform"], m["platform"]);
-        assert_eq!(n["arch"], m["arch"]);
-        assert_eq!(n["abi"], m["abi"]);
         assert_eq!(n["hostRunner"], m["hostRunner"]);
         assert_eq!(n["useCross"], m["useCross"]);
-
-        if n["triple"] == "aarch64-apple-darwin" {
-            assert!(n["abi"].is_null(), "darwin abi must serialize as null");
-        }
-        if n["triple"] == "x86_64-unknown-linux-gnu" {
-            assert!(n["abi"].is_string(), "linux abi must be a non-null string");
-        }
+        let mut keys: Vec<&str> = m.as_object().unwrap().keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(
+            keys,
+            [
+                "artifactName",
+                "hostRunner",
+                "packageDir",
+                "packageName",
+                "triple",
+                "useCross"
+            ]
+        );
     }
 }
 
@@ -241,7 +241,6 @@ fn matrix_lists_release_artifact_cargo_binaries_beside_napi_targets() {
     assert_eq!(json["platformTargets"]["cargo/napi-mod"]["kind"], "napi");
     let cargo = &json["platformTargets"]["cargo/tool"];
     assert_eq!(cargo["kind"], "cargo");
-    assert_eq!(cargo["source"], "[[release.artifact]]");
     let targets = cargo["targets"].as_array().unwrap();
     assert_eq!(targets.len(), 2, "{cargo}");
     assert_eq!(targets[0]["triple"], "aarch64-apple-darwin");
@@ -345,77 +344,7 @@ fn matrix_warns_on_a_release_artifact_with_an_unknown_package() {
     );
 }
 
-/// Npm-only, python-only, and dual-manifest
-/// packages each produce the exact runtimeVersions shape the spec pins.
-#[test]
-fn matrix_runtime_versions_npm_python_and_dual_manifest() {
-    let tmp = tempfile::TempDir::new().unwrap();
-    callisto_fixtures::git::init_repo(tmp.path());
-    let root = tmp.path();
-    std::fs::write(root.join("Cargo.toml"), "[workspace]\nmembers = []\nresolver = \"2\"\n").unwrap();
-    std::fs::write(root.join("callisto.toml"), "").unwrap();
-
-    let npm_dir = root.join("npm-only");
-    std::fs::create_dir_all(&npm_dir).unwrap();
-    std::fs::write(
-        npm_dir.join("package.json"),
-        r#"{"name":"npm-only","engines":{"node":">=20.0.0"}}"#,
-    )
-    .unwrap();
-
-    let py_dir = root.join("py-only");
-    std::fs::create_dir_all(&py_dir).unwrap();
-    std::fs::write(
-        py_dir.join("pyproject.toml"),
-        "[project]\nname = \"py-only\"\nversion = \"0.1.0\"\nrequires-python = \">=3.9\"\n",
-    )
-    .unwrap();
-
-    let dual_dir = root.join("dual-pkg");
-    std::fs::create_dir_all(&dual_dir).unwrap();
-    std::fs::write(
-        dual_dir.join("package.json"),
-        r#"{"name":"dual-pkg","engines":{"node":">=20.0.0"}}"#,
-    )
-    .unwrap();
-    std::fs::write(
-        dual_dir.join("pyproject.toml"),
-        "[project]\nname = \"dual-pkg\"\nversion = \"0.1.0\"\nrequires-python = \">=3.9\"\n",
-    )
-    .unwrap();
-
-    let bin = env!("CARGO_BIN_EXE_callisto");
-    let output = callisto_fixtures::git::fixture_command(bin)
-        .args(["--cwd", &root.to_string_lossy(), "--format", "json", "matrix"])
-        .output()
-        .expect("failed to spawn callisto binary");
-    assert!(
-        output.status.success(),
-        "stderr: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-
-    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-
-    assert_eq!(
-        json["runtimeVersions"]["npm/npm-only"],
-        serde_json::json!([{"ecosystem":"npm","field":"engines.node","range":">=20.0.0"}])
-    );
-    assert_eq!(
-        json["runtimeVersions"]["pypi/py-only"],
-        serde_json::json!([{"ecosystem":"python","field":"requires-python","range":">=3.9"}])
-    );
-    assert_eq!(
-        json["runtimeVersions"]["npm/dual-pkg"],
-        serde_json::json!([
-            {"ecosystem":"npm","field":"engines.node","range":">=20.0.0"},
-            {"ecosystem":"python","field":"requires-python","range":">=3.9"}
-        ])
-    );
-}
-
-/// --package restricts output to exactly one package's entries, in
-/// BOTH platformTargets and runtimeVersions. An unknown --package
+/// --package restricts output to exactly one package's entry. An unknown --package
 /// name exits 1 and names the package in stderr, never a structurally valid
 /// empty report on stdout.
 #[test]
@@ -431,9 +360,7 @@ fn matrix_package_filter_and_unknown_package_via_binary() {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join("package.json"),
-            format!(
-                r#"{{"name":"{name}","napi":{{"targets":["aarch64-apple-darwin"]}},"engines":{{"node":">=20.0.0"}}}}"#
-            ),
+            format!(r#"{{"name":"{name}","napi":{{"targets":["aarch64-apple-darwin"]}}}}"#),
         )
         .unwrap();
     }
@@ -458,14 +385,6 @@ fn matrix_package_filter_and_unknown_package_via_binary() {
     let json: serde_json::Value = serde_json::from_slice(&filtered.stdout).unwrap();
     assert!(json["platformTargets"].get("cargo/pkg-a").is_some());
     assert!(json["platformTargets"].get("cargo/pkg-b").is_none());
-    assert!(
-        json["runtimeVersions"].get("cargo/pkg-a").is_some(),
-        "runtimeVersions must include pkg-a"
-    );
-    assert!(
-        json["runtimeVersions"].get("cargo/pkg-b").is_none(),
-        "runtimeVersions must exclude pkg-b"
-    );
 
     let unknown = callisto_fixtures::git::fixture_command(bin)
         .args([
@@ -492,7 +411,7 @@ fn matrix_package_filter_and_unknown_package_via_binary() {
     );
 }
 
-/// PlatformTargets/runtimeVersions keys and each group's targets[]
+/// PlatformTargets keys and each group's targets[]
 /// are lexicographically ordered across 3+ packages. An explicitly
 /// empty napi.targets = [] still produces a present platformTargets entry.
 #[test]
@@ -564,7 +483,7 @@ fn matrix_orders_keys_lexicographically_across_three_packages() {
 }
 
 /// A workspace with no relevant manifests anywhere produces exactly
-/// {"schemaVersion":3,"platformTargets":{},"runtimeVersions":{}} with no
+/// {"schemaVersion":3,"platformTargets":{}} with no
 /// "diagnostics" key, and exits 0.
 #[test]
 fn matrix_empty_workspace_produces_exact_empty_report_shape() {
@@ -588,8 +507,7 @@ fn matrix_empty_workspace_produces_exact_empty_report_shape() {
             "schemaVersion": 3,
             "command": "matrix",
             "dryRun": false,
-            "platformTargets": {},
-            "runtimeVersions": {}
+            "platformTargets": {}
         })
     );
     assert!(
@@ -958,35 +876,12 @@ fn matrix_maturin_targets_wrong_type_exits_1() {
     assert_error_exit_no_report(&output);
 }
 
-/// engines.node present but a JSON number, not a
-/// string. The package.json carries a valid "name" field so it registers
-/// on its own.
-#[test]
-fn matrix_engines_node_wrong_type_exits_1() {
-    let tmp = base_workspace();
-    let dir = tmp.path().join("engines-wrong-type");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(
-        dir.join("package.json"),
-        r#"{"name":"engines-wrong-type","engines":{"node":20}}"#,
-    )
-    .unwrap();
-
-    let output = run_matrix_json(tmp.path());
-    assert_error_exit_no_report(&output);
-}
-
 /// MX-ERR-06: every wrong-typed declaration exits exactly 1 with E012 naming the manifest, and prints no report.
 /// A non-string entry inside an otherwise valid target list is wrong-typed too.
 #[test]
 fn matrix_wrong_typed_declarations_exit_1_with_e012_naming_the_manifest() {
-    let cases: [(&str, &str); 5] = [
+    let cases: [(&str, &str); 3] = [
         ("package.json", r#"{"name":"w","napi":{"targets":[1]}}"#),
-        ("package.json", r#"{"name":"w","engines":{"node":20}}"#),
-        (
-            "pyproject.toml",
-            "[project]\nname = \"w\"\nversion = \"0.1.0\"\nrequires-python = 3\n",
-        ),
         (
             "pyproject.toml",
             "[project]\nname = \"w\"\nversion = \"0.1.0\"\n\n[tool.maturin]\ntargets = [1]\n",
@@ -1011,7 +906,7 @@ fn matrix_wrong_typed_declarations_exit_1_with_e012_naming_the_manifest() {
     }
 }
 
-/// MX-DISC-02: a package declaring neither platform targets nor a runtime range has no entry in either map.
+/// MX-DISC-02: a package declaring no platform targets has no entry.
 #[test]
 fn matrix_package_declaring_nothing_has_no_entry() {
     let tmp = base_workspace();
@@ -1023,5 +918,4 @@ fn matrix_package_declaring_nothing_has_no_entry() {
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert!(report["platformTargets"].get("npm/plain").is_none(), "{report}");
-    assert!(report["runtimeVersions"].get("npm/plain").is_none(), "{report}");
 }

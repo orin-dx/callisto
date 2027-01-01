@@ -12,12 +12,12 @@ use crate::output::{write_stdout, Envelope};
 
 pub fn handle(args: SchemaArgs, _global: &GlobalArgs) -> Result<ExitCode, CliError> {
     let schema = match args.target_type.unwrap_or_default() {
-        SchemaReportType::Status => schema_for!(StatusReport),
-        SchemaReportType::Version => schema_for!(VersionReport),
-        SchemaReportType::Snapshot => schema_for!(SnapshotReport),
-        SchemaReportType::Init => schema_for!(InitReport),
+        SchemaReportType::Status => schema_for!(Envelope<StatusReport>),
+        SchemaReportType::Version => schema_for!(Envelope<VersionReport>),
+        SchemaReportType::Snapshot => schema_for!(Envelope<SnapshotReport>),
+        SchemaReportType::Init => schema_for!(Envelope<InitReport>),
         SchemaReportType::PreState => schema_for!(PreState),
-        SchemaReportType::Matrix => schema_for!(MatrixReport),
+        SchemaReportType::Matrix => schema_for!(Envelope<MatrixReport>),
         SchemaReportType::Release => schema_for!(Envelope<ReleaseReport>),
         SchemaReportType::ReleasePending => schema_for!(Envelope<ReleasePendingReport>),
     };

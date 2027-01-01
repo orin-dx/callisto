@@ -75,13 +75,11 @@ fn render_diagnostics_prints_lowercase_severity() {
 
 // QW-9: render_publish with empty plan should say "nothing to publish".
 /// Text-format output for a report with at least one platform
-/// target and one runtime-version entry must be non-empty and must not
+/// target must be non-empty and must not
 /// parse as JSON.
 #[test]
 fn render_matrix_produces_non_json_non_empty_output() {
-    use callisto_model::{
-        MatrixReport, PlatformTarget, PlatformTargetGroup, PlatformTargetKind, RuntimeEcosystem, RuntimeVersionEntry,
-    };
+    use callisto_model::{MatrixReport, PlatformTarget, PlatformTargetGroup, PlatformTargetKind};
     use std::collections::BTreeMap;
 
     let mut platform_targets = BTreeMap::new();
@@ -89,12 +87,8 @@ fn render_matrix_produces_non_json_non_empty_output() {
         "native-mod".to_string(),
         PlatformTargetGroup {
             kind: PlatformTargetKind::Napi,
-            source: "napi.targets".to_string(),
             targets: vec![PlatformTarget {
                 triple: "aarch64-apple-darwin".to_string(),
-                platform: "darwin".to_string(),
-                arch: "arm64".to_string(),
-                abi: None,
                 host_runner: "macos-15-intel".to_string(),
                 use_cross: false,
                 artifact_name: "native-mod-darwin-arm64".to_string(),
@@ -104,19 +98,9 @@ fn render_matrix_produces_non_json_non_empty_output() {
             }],
         },
     );
-    let mut runtime_versions = BTreeMap::new();
-    runtime_versions.insert(
-        "native-mod".to_string(),
-        vec![RuntimeVersionEntry {
-            ecosystem: RuntimeEcosystem::Npm,
-            field: "engines.node".to_string(),
-            range: ">=20.0.0".to_string(),
-        }],
-    );
     let report = MatrixReport {
         schema_version: 1,
         platform_targets,
-        runtime_versions,
         diagnostics: vec![],
     };
 
@@ -149,7 +133,6 @@ fn render_matrix_renders_diagnostics_for_unrecognised_triple() {
     let report = MatrixReport {
         schema_version: 1,
         platform_targets: BTreeMap::new(),
-        runtime_versions: BTreeMap::new(),
         diagnostics: vec![Diagnostic {
             code: DiagnosticCode::UnrecognisedPlatformTriple,
             severity: DiagnosticSeverity::Warning,
@@ -397,7 +380,6 @@ fn no_renderer_emits_schema_version_text() {
         &callisto_model::MatrixReport {
             schema_version: 7,
             platform_targets: Default::default(),
-            runtime_versions: Default::default(),
             diagnostics: vec![],
         },
         &mut out,

@@ -2,7 +2,7 @@
 
 Every Callisto error carries a stable numeric code (`E####`) and prints a suggested fix (`help`) when it occurs. Codes are grouped below by the workflow where you are most likely to see them.
 
-Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E047, E050, E053, E055, E106, E187, E195, E199, E205, E206, E216, E217, E218, E230, E234, E248, E253, E254, E257, E258, E262, E282, E283, E284, E318, E339.
+Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E047, E050, E053, E054, E055, E106, E109, E161, E177, E187, E195, E199, E205, E206, E209, E211, E212, E215, E216, E217, E218, E219, E220, E221, E222, E230, E234, E236, E237, E248, E253, E254, E257, E258, E262, E274, E276, E282, E283, E284, E285, E286, E287, E288, E289, E290, E291, E292, E293, E294, E296, E310, E315, E318, E339.
 
 ## Setup & configuration
 
@@ -18,7 +18,6 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 | E032 | Project path `<path>` is outside the workspace root `<root>` |
 | E033 | Git/VCS error during workspace location |
 | E058 | `<path>` is not inside a Git repository |
-| E310 | Failed to read manifest `<path>` |
 | E311 | Invalid workspace membership in `<path>` |
 | E312 | Package `<path>` is reached through a symbolic link, which Git cannot stage |
 | E313 | The workspace is incomplete: one or more manifests could not be resolved |
@@ -33,7 +32,7 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 | E009 | Manifest path has an unsupported format |
 | E010 | Failed to read a manifest file |
 | E011 | Failed to write a manifest file |
-| E012 | Manifest is not valid for its declared format |
+| E012 | Manifest is not valid for its declared format; a workspace member's manifest is never skipped |
 | E013 | Manifest is missing a required field |
 | E014 | Manifest's declared version string is invalid |
 | E015 | Manifest inherits a key from the workspace root; that key must be written on the root manifest instead |
@@ -42,7 +41,6 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 | E019 | Format-preserving write of a manifest would not round-trip |
 | E027 | Internal invariant violated while operating on a manifest path |
 | E028 | Manifest dependency has a TOML value that is neither a string nor a table; refusing to silently no-op the rewrite |
-| E209 | Failed to parse manifest `<path>` |
 
 ### `callisto.toml` & package rules
 
@@ -58,7 +56,7 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 | E197 | Invalid `[release]` product configuration |
 | E203 | Package declares platform targets and also ships `[[release.artifact]]` binaries; only one is allowed |
 | E204 | napi package needs exactly one napi `cdylib` crate matching its binary name, and none or more than one candidate exists |
-| E249 | Two different groups both list the same member |
+| E249 | Package is listed in more than one group |
 | E250 | One group lists the same member more than once |
 | E251 | Group has no members |
 | E252 | Duplicate group name |
@@ -122,14 +120,13 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 | E056 | Cannot write changeset: entries present but summary is empty or whitespace-only |
 | E057 | Changeset entry has an empty package name |
 | E210 | A `.changeset/*.md` file failed to parse |
-| E214 | Refusing to prompt interactively (needs a TTY on stdin/stderr and `--format text`); pass `--package` and `--summary` |
+| E214 | `add` needs flags it was not given: no terminal to prompt on (missing `--package` or `--summary`), or `--package` without `--summary` |
 | E268 | Changeset entry name cannot be serialized losslessly (contains `"`, CR/LF, is `_`, or repeats another entry) |
 | E269 | Interactive prompt failed |
 | E270 | `add --package` value is not a `name:severity` pair |
 | E271 | `add --package` severity is not `none`, `patch`, `minor`, or `major` |
 | E272 | `add` found no packages in the workspace to select from interactively |
 | E273 | `add` interactive wizard ended with no packages selected |
-| E274 | `add --package` was given without `--summary` in non-interactive mode |
 | E275 | `add --summary` is empty or whitespace-only |
 | E329 | `add --package` names the same package more than once |
 | E343 | Interactive prompt was cancelled with Esc or Ctrl-C; nothing was written (exit code `130`) |
@@ -139,9 +136,8 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 
 | Code | Meaning |
 | --- | --- |
-| E114 | Failed to parse `.changeset/pre.json` |
+| E114 | `.changeset/pre.json` is not valid: not JSON, a missing or wrong-typed field, or an unparsable version |
 | E115 | Failed to read `.changeset/pre.json` |
-| E212 | Invalid `.changeset/pre.json` JSON structure |
 | E243 | `pre enter` was run while workspace is already in prerelease mode |
 | E244 | `pre exit` was run with no `.changeset/pre.json` on disk |
 | E245 | `pre.json` records a bare name that now matches multiple packages |
@@ -172,7 +168,6 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 | E105 | Version cascade failed to converge after its iteration limit |
 | E107 | Group members use incompatible version grammars |
 | E108 | Group lists a member not found in the workspace |
-| E109 | Package is listed in more than one conflicting group |
 | E117 | Manifest's on-disk version does not match the version plan's expected from/to version |
 | E121 | On-disk or staged manifest version differs from `HEAD` while release inputs or staged version changes remain (interrupted `version` run) |
 | E122 | Filesystem operation failed while applying the version plan |
@@ -180,10 +175,8 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 | E208 | Lockfile refresh command exited non-zero while applying the version plan |
 | E246 | Version dependency edge connects packages with incompatible version grammars |
 | E247 | On-disk versions changed since the version plan was generated |
-| E276 | `version --emit-decision` or `--emit-preview` cannot be combined with `--dry-run` |
 | E277 | `--strict` escalated one or more workspace diagnostics to errors |
 | E314 | Preflight check found unwritable target files before applying the version plan; nothing was changed |
-| E315 | Commit-based version inference requires full Git history, but this repository is a shallow clone |
 | E319 | Out-of-range dependency requirement cannot be rewritten mechanically (edit the range manually and re-run) |
 | E340 | Interrupted `version` run cannot resume because recorded inputs changed since the checkpoint |
 | E341 | Another `version` run created the checkpoint concurrently |
@@ -205,7 +198,7 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 | E179 | An asset's owning package is not part of this release |
 | E239 | This workspace cannot release locally (has binary artifact slots or napi platform packages); release through CI |
 | E265 | Release trust requires a SHA-1 Git object format |
-| E266 | Release trust requires a complete, non-shallow Git repository |
+| E266 | Release trust and commit-based version inference require a complete, non-shallow Git repository |
 | E267 | Release trust requires a clean worktree |
 | E320 | Local release would tag a published version on a commit whose package files differ from the commit that set it |
 | E322 | First release version is already on the registry under a different repository |
@@ -226,7 +219,6 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 | E026 | Git commit walk failed |
 | E051 | Git command failed |
 | E052 | Git reference or tag was not found |
-| E054 | Model-level Git reference was not found |
 | E059 | Staged content no longer matches the Git index |
 | E157 | Registry reported a publish succeeded, but the version did not appear within `confirm-timeout` (default 6m for npm/PyPI, 2m for Cargo) |
 | E163 | Registry operation for a package failed (authentication, rate limit, or network error) |
@@ -235,7 +227,6 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 | E172 | Release execution is incomplete: one or more operations lack verified terminal success |
 | E176 | Provider observation is indeterminate (network error, HTTP status, or timeout); Callisto stops without guessing |
 | E180 | Remote refused tag push: `GITHUB_TOKEN` cannot push a commit whose `.github/workflows/` differs from every branch tip |
-| E211 | Registry client error |
 | E213 | Filesystem I/O error |
 | E306 | Python build, `npm pack`, or artifact manifest did not produce the files required by the release plan |
 | E307 | PyPI already holds a file under the same filename with different bytes |
@@ -254,22 +245,16 @@ These codes come from hidden CI subcommands (`release plan`, `release artifact-m
 | E125 | Cannot read a release input file |
 | E127 | Release execution state is invalid |
 | E136 | Artifact manifest is not authorized by this release intent |
-| E137 | Artifact path is unsafe (escapes the artifact directory or uses a symlink) |
+| E137 | Artifact path is unsafe, or a declared artifact is not a regular file directly in the artifact directory (no symlinks) |
 | E138 | Cannot read a build artifact |
 | E139 | Artifact does not match its manifest SHA-256 digest or byte length |
 | E140 | GitHub could not verify the artifact's provenance attestation |
 | E158 | Release intent could not be constructed |
 | E159 | Release operation could not be constructed |
 | E160 | Release decision could not be constructed |
-| E161 | Release input snapshot could not be constructed |
 | E162 | Release package identifier is invalid |
-| E171 | Internal release invariant violated |
-| E177 | Internal defect: release status check returned unexpected data |
+| E171 | Internal release invariant violated (a Callisto defect; report it) |
 | E178 | Release run envelope is not valid for this intent |
-| E215 | Release intent schema version does not match this Callisto build |
-| E219 | Release intent declares no binary artifact slots; no artifact manifest can be created |
-| E220 | Artifact manifests require a Git commit release source |
-| E221 | Declared artifact is not a regular file directly in the artifact directory |
 | E223 | Cannot create artifact manifest |
 | E224 | `--from-release-commit` value is not a valid merged release commit |
 | E225 | `--decision` file is outside `--source-root` |
@@ -281,24 +266,11 @@ These codes come from hidden CI subcommands (`release plan`, `release artifact-m
 | E232 | `--artifact-manifest`/`--artifact-dir` given, but the intent has no binary slots and seals no Python distributions or npm tarballs |
 | E233 | Intent has binary slots or seals Python distributions or npm tarballs, but `--artifact-manifest`/`--artifact-dir` are missing |
 | E235 | Cannot issue terminal release receipt |
-| E236 | Release intent file is invalid |
-| E237 | Artifact manifest file is invalid |
-| E238 | Release JSON file (intent, decision, snapshot, manifest, or preview) is not well-formed |
-| E285 | Release operation is not authorized by the embedded release decision |
-| E286 | Release intent repeats an artifact slot |
-| E287 | Release intent artifact slot's asset is built by a package outside the release |
-| E288 | Release intent artifact upload operations do not match its artifact slots |
-| E289 | Release intent operations are not in canonical order |
-| E290 | Release intent repeats a release operation |
-| E291 | Release intent operation prerequisites are not in canonical order |
-| E292 | Release intent operation requires an unknown prerequisite |
-| E293 | Release intent operation requires itself as a prerequisite |
-| E294 | Release intent operation DAG contains a cycle |
-| E295 | Unsupported release intent (or nested snapshot) wire schema version |
-| E296 | Release intent input snapshot packages are not canonical |
-| E297 | Release intent digest does not match its canonical content |
-| E308 | `release build-python`, `pack-npm`, `package-cargo`, or `--seal-*` called on an intent with no publishes for that ecosystem |
-| E309 | CI plumbing subcommand refused `--dry-run` |
+| E238 | Release JSON file (intent, decision, snapshot, manifest, or preview) is not well-formed or does not match its schema |
+| E295 | Unsupported release intent (or nested snapshot) schema version |
+| E297 | Release intent content is corrupt or hand-edited: operations, artifact slots, package order or digest are invalid |
+| E308 | The release intent has nothing for this command to do: no publishes for the ecosystem being built or sealed, or no binary artifact slots for an artifact manifest |
+| E309 | `--dry-run` is refused: a CI plumbing subcommand, or `version` with `--emit-decision` or `--emit-preview` |
 
 ### Release-PR protocol & Git plumbing
 

@@ -66,10 +66,10 @@
       "signature": "callisto release artifact-manifest --intent FILE --artifact-dir DIR [--seal-python] [--seal-npm] --out FILE",
       "description": "Hashes one regular file per declared artifact slot and writes the artifact manifest. With --seal-python it also records the name, size and sha256 of every built Python file of the plan, and with --seal-npm that of the tarball of every npm publish.",
       "error_conditions": [
-        "Plan declares no slots and neither --seal-python nor --seal-npm is given: E219.",
+        "Plan declares no slots and neither --seal-python nor --seal-npm is given: E308.",
         "--seal-python on a plan that publishes no Python package, or --seal-npm on one that publishes no npm package: E308.",
         "--seal-npm with a tarball missing from the directory: E306.",
-        "Asset a symlink or not a regular file: E221. Asset missing or unreadable: E213."
+        "Asset a symlink or not a regular file: E137. Asset missing or unreadable: E213."
       ]
     },
     {
@@ -173,7 +173,7 @@
     },
     {
       "id": "REL-AUTH-04",
-      "criterion": "An abbreviated or unknown `--from-release-commit` SHA, a non-40-hex `--orchestration-revision` for a source with `[release]`, or an `--intent` file with a different `schemaVersion` (`E215`, naming found and expected versions) fails before any output file is written or any effect runs.",
+      "criterion": "An abbreviated or unknown `--from-release-commit` SHA, a non-40-hex `--orchestration-revision` for a source with `[release]`, or an `--intent` file with a different `schemaVersion` (`E295`, naming found and expected versions) fails before any output file is written or any effect runs.",
       "is_error_case": true
     },
     {
@@ -369,7 +369,7 @@
     },
     {
       "id": "REL-GH-05",
-      "criterion": "`release artifact-manifest` requires, for each slot, a regular non-symlink file named `asset-name` directly in `--artifact-dir` (`E221` for a symlink or non-file, an I/O error when missing) and records its sha256 and byte length. With slots, or with a manifest that seals Python or npm files, `release execute` requires both `--artifact-manifest` and `--artifact-dir` (`E233`); otherwise it rejects either flag (`E232`). `--seal-python` records the wheel and sdist of every Python publish of the plan, and `--seal-npm` the one tarball of every npm publish (a registry publish or a platform package, under the published package's own name), each sealed all or none per ecosystem and named for its package and version, and `release execute` verifies each file's sha256 and byte length (`E139`) before any effect.",
+      "criterion": "`release artifact-manifest` requires, for each slot, a regular non-symlink file named `asset-name` directly in `--artifact-dir` (`E137` for a symlink or non-file, an I/O error when missing) and records its sha256 and byte length. With slots, or with a manifest that seals Python or npm files, `release execute` requires both `--artifact-manifest` and `--artifact-dir` (`E233`); otherwise it rejects either flag (`E232`). `--seal-python` records the wheel and sdist of every Python publish of the plan, and `--seal-npm` the one tarball of every npm publish (a registry publish or a platform package, under the published package's own name), each sealed all or none per ecosystem and named for its package and version, and `release execute` verifies each file's sha256 and byte length (`E139`) before any effect.",
       "is_error_case": true
     },
     {

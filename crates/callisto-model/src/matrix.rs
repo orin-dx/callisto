@@ -8,15 +8,13 @@ use crate::{Diagnostic, Report};
 
 /// Top-level report output from `callisto matrix --format json`.
 ///
-/// `platform_targets`/`runtime_versions` are keyed by each package's `ecosystem/name` identity, so a Cargo crate and
-/// an npm package sharing a name never collide on one entry. BTreeMap guarantees lexicographic key ordering by that
-/// id without a separate sort step.
+/// `platform_targets` is keyed by each package's `ecosystem/name` identity, so a Cargo crate and an npm package
+/// sharing a name never collide on one entry. BTreeMap orders the keys.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct MatrixReport {
     pub schema_version: u32,
     pub platform_targets: BTreeMap<String, PlatformTargetGroup>,
-    pub runtime_versions: BTreeMap<String, Vec<RuntimeVersionEntry>>,
 
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<Diagnostic>,
@@ -40,10 +38,6 @@ impl Report for MatrixReport {
 #[serde(rename_all = "camelCase")]
 pub struct PlatformTargetGroup {
     pub kind: PlatformTargetKind,
-    /// Raw manifest field name ("napi.targets", "[tool.maturin].targets", or
-    /// "[[release.artifact]]"),
-    /// used for audit output only -- not a filesystem path.
-    pub source: String,
     /// Sorted ascending by triple string before serialization.
     pub targets: Vec<PlatformTarget>,
 }
@@ -56,6 +50,17 @@ pub enum PlatformTargetKind {
     Maturin,
     /// A cargo binary configured as a `[[release.artifact]]`.
     Cargo,
+}
+
+impl PlatformTargetKind {
+    /// Where targets of this kind are declared, for messages.
+    pub fn declared_in(self) -> &'static str {
+        match self {
+            PlatformTargetKind::Napi => "napi.targets",
+            PlatformTargetKind::Maturin => "[tool.maturin].targets",
+            PlatformTargetKind::Cargo => "[[release.artifact]]",
+        }
+    }
 }
 
 impl fmt::Display for PlatformTargetKind {
@@ -74,9 +79,6 @@ impl fmt::Display for PlatformTargetKind {
 #[serde(rename_all = "camelCase")]
 pub struct PlatformTarget {
     pub triple: String,
-    pub platform: String,
-    pub arch: String,
-    pub abi: Option<String>,
     pub host_runner: String,
     pub use_cross: bool,
     /// For a cargo `[[release.artifact]]` entry, its configured asset name.
@@ -87,39 +89,6 @@ pub struct PlatformTarget {
     /// napi: the addon crate's workspace-relative `Cargo.toml` when it is not in `package_dir`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub manifest_path: Option<String>,
-}
-
-/// One package's runtime-version constraint, sourced from engines.node (npm)
-/// or requires-python (python/PyPI). `range` is the raw, unvalidated manifest
-/// string. No targetFrameworks field (dotnet-only, out of scope).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct RuntimeVersionEntry {
-    pub ecosystem: RuntimeEcosystem,
-    pub field: String,
-    pub range: String,
-}
-
-/// Which manifest field a [`RuntimeVersionEntry`] was read from. Exactly two variants —
-/// `callisto matrix` reads `engines.node` from `package.json` or `requires-python` from
-/// `pyproject.toml` and nothing else; a third ecosystem (e.g. a future `.NET`
-/// `TargetFramework` field) is deliberately out of scope, not merely unimplemented, so
-/// deserializing an unrecognized ecosystem string is a schema error rather than silently
-/// accepted.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum RuntimeEcosystem {
-    Npm,
-    Python,
-}
-
-impl fmt::Display for RuntimeEcosystem {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            RuntimeEcosystem::Npm => "npm",
-            RuntimeEcosystem::Python => "python",
-        })
-    }
 }
 
 #[cfg(test)]

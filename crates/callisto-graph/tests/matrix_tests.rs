@@ -39,8 +39,7 @@ fn napi_manifest_decl(name: &str) -> callisto_model::ManifestDecl {
     .unwrap()
 }
 
-/// --package restricts BOTH platformTargets AND runtimeVersions to
-/// exactly that one package's entries.
+/// --package restricts platformTargets to exactly that one package's entry.
 #[test]
 fn matrix_package_filter_restricts_to_one_package() {
     let tmp = tempfile::tempdir().unwrap();
@@ -50,7 +49,7 @@ fn matrix_package_filter_restricts_to_one_package() {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join("package.json"),
-            r#"{"napi":{"targets":["aarch64-apple-darwin"]},"engines":{"node":">=20.0.0"}}"#,
+            r#"{"napi":{"targets":["aarch64-apple-darwin"]}}"#,
         )
         .unwrap();
     }
@@ -92,13 +91,6 @@ fn matrix_package_filter_restricts_to_one_package() {
     assert_eq!(report.platform_targets.len(), 1);
     assert!(report.platform_targets.contains_key("npm/pkg-a"));
     assert!(!report.platform_targets.contains_key("npm/pkg-b"));
-
-    assert_eq!(report.runtime_versions.len(), 1);
-    assert!(
-        report.runtime_versions.contains_key("npm/pkg-a"),
-        "runtimeVersions must also be restricted to pkg-a"
-    );
-    assert!(!report.runtime_versions.contains_key("npm/pkg-b"));
 }
 
 /// An unknown --package name is a hard error naming the package,
@@ -316,5 +308,4 @@ fn matrix_package_filter_qualified_name_selects_only_that_ecosystem() {
 
     assert!(report.platform_targets.contains_key("cargo/shared"));
     assert!(!report.platform_targets.contains_key("npm/shared"));
-    assert!(!report.runtime_versions.contains_key("npm/shared"));
 }

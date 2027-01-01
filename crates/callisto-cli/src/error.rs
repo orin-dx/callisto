@@ -11,7 +11,7 @@ use miette::Diagnostic;
 ///   "command": "add",
 ///   "dryRun": false,
 ///   "error": {
-///     "code": "E211",
+///     "code": "E213",
 ///     "message": "human-readable error text",
 ///     "help": "optional guidance string or null",
 ///     "path": "optional filesystem path or null"
@@ -110,13 +110,6 @@ pub enum CliError {
     Command(#[from] CommandError),
 
     #[error(transparent)]
-    #[diagnostic(
-        code(E211),
-        help("verify registry credentials/authentication and network connectivity, then retry")
-    )]
-    Registry(#[from] callisto_model::RegistryError),
-
-    #[error(transparent)]
     #[diagnostic(transparent)]
     ChangesetWrite(#[from] callisto_model::format::WriteError),
 
@@ -155,13 +148,6 @@ pub enum CliError {
     )]
     Cancelled,
 
-    #[error(transparent)]
-    #[diagnostic(
-        code(E212),
-        help("Check that .changeset/pre.json is valid JSON and was not partially written.")
-    )]
-    PreJson(#[from] callisto_model::format::PreJsonError),
-
     #[error("I/O error{}", match &path {
         Some(p) => format!(" accessing `{}`", p.display()),
         None => String::new(),
@@ -188,7 +174,7 @@ pub enum CliError {
 
     #[error("release intent `{}` declares schema version {found}, but this build reads version {expected}", path.display())]
     #[diagnostic(
-        code(E215),
+        code(E295),
         help("re-run `callisto release plan` to derive a fresh intent: an intent is bound to one build's operation graph and is never reused across versions")
     )]
     ReleaseIntentSchemaUnsupported {
@@ -198,7 +184,7 @@ pub enum CliError {
     },
 
     #[error("release intent declares no binary artifact slots; no artifact manifest can be created")]
-    #[diagnostic(code(E219), help("plan the release with --orchestration-revision and --artifact-repository so the intent declares artifact slots"))]
+    #[diagnostic(code(E308), help("plan the release with --orchestration-revision and --artifact-repository so the intent declares artifact slots"))]
     ReleaseNoArtifactSlots,
 
     #[error("release intent publishes no {ecosystem} package; there is nothing to build or seal")]
@@ -219,13 +205,9 @@ pub enum CliError {
     #[diagnostic(code(E309), help("re-run `callisto {command}` without --dry-run"))]
     DryRunRefused { command: &'static str },
 
-    #[error("artifact manifests require a Git commit release source")]
-    #[diagnostic(code(E220), help("plan the release from a Git commit source"))]
-    ReleaseManifestSourceNotGit,
-
     #[error("artifact `{asset}` must be a regular file directly in `{dir}`")]
     #[diagnostic(
-        code(E221),
+        code(E137),
         help("place the built asset as a plain file (not a symlink or directory) directly in the artifact directory")
     )]
     ReleaseArtifactNotRegularFile { asset: String, dir: String },
@@ -295,11 +277,11 @@ pub enum CliError {
     ReleaseReceiptIssue { detail: String },
 
     #[error("invalid release intent {path}: {detail}")]
-    #[diagnostic(code(E236), help("re-run `callisto release plan` to derive a fresh intent"))]
+    #[diagnostic(code(E238), help("re-run `callisto release plan` to derive a fresh intent"))]
     ReleaseIntentInvalid { path: String, detail: String },
 
     #[error("invalid artifact manifest {path}: {detail}")]
-    #[diagnostic(code(E237), help("re-run `callisto release artifact-manifest` to regenerate it"))]
+    #[diagnostic(code(E238), help("re-run `callisto release artifact-manifest` to regenerate it"))]
     ArtifactManifestFileInvalid { path: String, detail: String },
 
     #[error("invalid JSON in {path}: {detail}")]
@@ -396,7 +378,7 @@ pub enum CliError {
     AddNoPackagesSelected,
 
     #[error("--summary is required when specifying packages via --package in non-interactive mode")]
-    #[diagnostic(code(E274), help("pass `--summary \"description\"` alongside `--package`"))]
+    #[diagnostic(code(E214), help("pass `--summary \"description\"` alongside `--package`"))]
     AddSummaryRequired,
 
     #[error("package `{package}` is listed more than once in `--package`")]
@@ -408,7 +390,7 @@ pub enum CliError {
     AddSummaryEmpty,
 
     #[error("--{flag} writes a file; remove --dry-run or drop --{flag}")]
-    #[diagnostic(code(E276), help("remove --dry-run, or drop --{flag}"))]
+    #[diagnostic(code(E309), help("remove --dry-run, or drop --{flag}"))]
     VersionEmitDryRun { flag: &'static str },
 
     #[error("--strict: workspace graph has error diagnostics:\n{}", .messages.join("\n"))]

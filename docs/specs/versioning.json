@@ -158,7 +158,7 @@
     },
     {
       "id": "VER-GRP-04",
-      "criterion": "A package claimed by two groups is rejected: E109 when the claims use different spellings of the same package, and a group-conflict error when they use the same spelling.",
+      "criterion": "A package claimed by two groups is rejected: E249, whether the claims use the same spelling of the package or different ones.",
       "is_error_case": true
     },
     {
@@ -249,7 +249,7 @@
     },
     {
       "id": "VER-READ-04",
-      "criterion": "Planning fails with E315 in a shallow clone when any package infers its bump from commits (`release-trigger = \"auto\"`), because the commit window would be shorter than the real one. Packages that take their bump from changesets alone are unaffected.",
+      "criterion": "Planning fails with E266 in a shallow clone when any package infers its bump from commits (`release-trigger = \"auto\"`), because the commit window would be shorter than the real one. Packages that take their bump from changesets alone are unaffected.",
       "is_error_case": true
     },
     {
@@ -287,7 +287,7 @@
     },
     {
       "id": "VER-APPLY-11",
-      "criterion": "`--emit-decision` or `--emit-preview` with `--dry-run` is rejected before any work (E276), and a plan with no bumps, or whose group members have different target versions, fails to produce a decision before any file is written.",
+      "criterion": "`--emit-decision` or `--emit-preview` with `--dry-run` is rejected before any work (E309), and a plan with no bumps, or whose group members have different target versions, fails to produce a decision before any file is written.",
       "is_error_case": true
     },
     {
