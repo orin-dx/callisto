@@ -36,7 +36,7 @@ pub fn handle(args: StatusArgs, global: &GlobalArgs) -> Result<ExitCode, CliErro
 
     match global.format {
         OutputFormat::Json => emit_report(&mut crate::output::stdout(), &report, global.dry_run)?,
-        OutputFormat::Text => render::render_status(&report, crate::color::enabled(), &mut crate::color::stdout())?,
+        OutputFormat::Text => render::render_status(&report, &mut crate::color::stdout())?,
     }
 
     // `status()` applies --strict escalation before returning, and --since only adds errors.

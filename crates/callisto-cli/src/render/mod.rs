@@ -1,7 +1,10 @@
 use std::io;
 
 use callisto_graph::config::ResolvedConfig;
-use callisto_model::{ComposePrBodyReport, InitReport, SnapshotReport, StatusReport, VersionReport};
+use callisto_model::{BumpReason, ComposePrBodyReport, InitReport, SnapshotReport, StatusReport, VersionReport};
+use clap::builder::styling::Style;
+
+use crate::style;
 
 pub mod attribution;
 pub mod diff;
@@ -17,67 +20,110 @@ pub fn render_diagnostics<W: io::Write>(
     w: &mut W,
 ) -> io::Result<()> {
     if !diagnostics.is_empty() {
-        writeln!(w, "\nDiagnostics:")?;
+        writeln!(w)?;
         for d in diagnostics {
-            writeln!(w, "  [{}] {}", d.severity, d.message)?;
+            writeln!(w, "{} {}", style::severity_label(d.severity), d.message)?;
             if let (Some(cfg), Some(key)) = (cfg, d.governed_by.as_ref()) {
-                writeln!(w, "    {}", attribution::attribution_line(key, cfg))?;
+                writeln!(
+                    w,
+                    "  {}",
+                    style::paint(style::DIM, attribution::attribution_line(key, cfg))
+                )?;
             }
         }
     }
     Ok(())
 }
 
-/// `use_color` is the one color/table decision ([`crate::color::enabled`]):
-/// box-drawing table formatting renders only alongside color, never independently.
-pub fn render_status<W: io::Write>(report: &StatusReport, use_color: bool, w: &mut W) -> io::Result<()> {
-    writeln!(w, "Status:")?;
-    if use_color {
-        render_status_table(report, w)?;
-    } else {
-        for pkg in &report.packages {
-            writeln!(
-                w,
-                "  {} {} (pending: {})",
+pub fn render_status<W: io::Write>(report: &StatusReport, w: &mut W) -> io::Result<()> {
+    let rows: Vec<_> = report
+        .packages
+        .iter()
+        .map(|pkg| {
+            let pending = pkg
+                .pending_severity
+                .map_or_else(|| "none".to_owned(), |s| s.to_string());
+            (
                 pkg.package.display_name(),
                 pkg.current_version.raw(),
-                status_severity_label(pkg)
-            )?;
-        }
+                pkg.pending_severity,
+                pending,
+            )
+        })
+        .collect();
+    let names = style::width(rows.iter().map(|row| row.0.as_ref()).chain(["Package"]));
+    let versions = style::width(rows.iter().map(|row| row.1).chain(["Version"]));
+    writeln!(
+        w,
+        "{}  {}  {}",
+        style::column(style::HEADING, "Package", names),
+        style::column(style::HEADING, "Version", versions),
+        style::paint(style::HEADING, "Pending"),
+    )?;
+    for (name, version, severity, pending) in &rows {
+        writeln!(
+            w,
+            "{}  {}  {}",
+            style::column(style::NAME, name, names),
+            style::column(Style::new(), version, versions),
+            style::paint(style::bump(*severity), pending),
+        )?;
     }
     // The exit code gates on errors only, so the summary line and the JSON `pending` count show pending state.
-    writeln!(w, "{} package(s) pending", report.pending)?;
+    writeln!(w, "\n{} package(s) pending", report.pending)?;
     render_diagnostics(&report.diagnostics, None, w)
 }
 
-fn status_severity_label(pkg: &callisto_model::StatusPackageRecord) -> String {
-    pkg.pending_severity
-        .map(|s| s.to_string())
-        .unwrap_or_else(|| "none".to_string())
+/// Why a package is bumped, in a few words.
+fn reason_text(reason: &BumpReason) -> String {
+    let count = |n: usize, what: &str| format!("{n} {what}{}", if n == 1 { "" } else { "s" });
+    match reason {
+        BumpReason::Changeset { changesets } => count(changesets.len(), "changeset"),
+        BumpReason::Inference { commits, remapped: _ } => count(*commits, "commit"),
+        BumpReason::FixedGroupUnion { group } => format!("fixed group {group}"),
+        BumpReason::LinkedGroupUnion { group } => format!("linked group {group}"),
+        BumpReason::Cascade { via, .. } => format!("depends on {}", via.display_name()),
+        BumpReason::PeerEscalation { via, .. } => format!("peer of {}", via.display_name()),
+        BumpReason::PreRelease { tag } => format!("pre mode {tag}"),
+        BumpReason::NewGroupMember { group } => format!("joins group {group}"),
+    }
 }
 
-fn render_status_table<W: io::Write>(report: &StatusReport, w: &mut W) -> io::Result<()> {
-    use comfy_table::{presets::UTF8_FULL, Cell, Color, Table};
-
-    let mut table = Table::new();
-    // Our `use_color` gate is the sole authority -- never let comfy-table's own
-    // TTY probe override it, so a forced/piped stdout still renders styled.
-    table.force_no_tty().enforce_styling();
-    table.load_style(UTF8_FULL);
-    table.set_header(vec!["Package", "Version", "Pending"]);
-    for pkg in &report.packages {
-        let severity = status_severity_label(pkg);
-        let cell = match pkg.pending_severity {
-            Some(_) => Cell::new(severity).fg(Color::Yellow),
-            None => Cell::new(severity).fg(Color::DarkGrey),
-        };
-        table.add_row(vec![
-            Cell::new(pkg.package.display_name()),
-            Cell::new(pkg.current_version.raw()),
-            cell,
-        ]);
+/// One aligned `name  from → to  reason` row per bump.
+fn render_bumps<W: io::Write>(bumps: &[callisto_model::BumpRecord], cfg: &ResolvedConfig, w: &mut W) -> io::Result<()> {
+    let rows: Vec<_> = bumps
+        .iter()
+        .map(|bump| (bump.package.display_name(), bump.from.raw(), bump))
+        .collect();
+    let names = style::width(rows.iter().map(|row| row.0.as_ref()));
+    let froms = style::width(rows.iter().map(|row| row.1));
+    let tos = style::width(rows.iter().map(|row| row.2.to.raw()));
+    for (name, from, bump) in &rows {
+        write!(
+            w,
+            "  {}  {} {} ",
+            style::column(style::NAME, name, names),
+            style::column(style::DIM, from, froms),
+            style::paint(style::DIM, "→"),
+        )?;
+        match bump.reason.as_ref() {
+            Some(reason) => writeln!(
+                w,
+                "{}  {}",
+                style::column(style::NEW, bump.to.raw(), tos),
+                style::paint(style::DIM, reason_text(reason)),
+            )?,
+            None => writeln!(w, "{}", style::paint(style::NEW, bump.to.raw()))?,
+        }
+        if let Some(key) = bump.governed_by.as_ref() {
+            writeln!(
+                w,
+                "    {}",
+                style::paint(style::DIM, attribution::attribution_line(key, cfg))
+            )?;
+        }
     }
-    writeln!(w, "{table}")
+    Ok(())
 }
 
 /// `cfg` is the resolved config that produced `report`: callisto prints the attribution line ("governed by ...") beneath any bump or
@@ -86,33 +132,23 @@ fn render_status_table<W: io::Write>(report: &StatusReport, w: &mut W) -> io::Re
 /// that line needs (`callisto-graph` deliberately carries only the `ConfigKey`
 /// in the report itself; see `render::attribution`).
 pub fn render_version<W: io::Write>(report: &VersionReport, cfg: &ResolvedConfig, w: &mut W) -> io::Result<()> {
-    writeln!(w, "Version Plan:")?;
-    for bump in &report.bumps {
-        writeln!(
-            w,
-            "  {} {} → {}",
-            bump.package.display_name(),
-            bump.from.raw(),
-            bump.to.raw()
-        )?;
-        if let Some(key) = bump.governed_by.as_ref() {
-            writeln!(w, "    {}", attribution::attribution_line(key, cfg))?;
-        }
+    if report.bumps.is_empty() {
+        writeln!(w, "No version changes.")?;
+    } else {
+        writeln!(w, "{}\n", style::paint(style::HEADING, "Version plan"))?;
+        render_bumps(&report.bumps, cfg, w)?;
     }
     render_diagnostics(&report.diagnostics, Some(cfg), w)
 }
 
 pub fn render_snapshot<W: io::Write>(report: &SnapshotReport, cfg: &ResolvedConfig, w: &mut W) -> io::Result<()> {
-    writeln!(w, "Snapshot Tag: {}", report.snapshot_tag)?;
-    for bump in &report.bumps {
-        writeln!(
-            w,
-            "  {} {} → {}",
-            bump.package.display_name(),
-            bump.from.raw(),
-            bump.to.raw()
-        )?;
-    }
+    writeln!(
+        w,
+        "{} {}\n",
+        style::paint(style::HEADING, "Snapshot"),
+        report.snapshot_tag
+    )?;
+    render_bumps(&report.bumps, cfg, w)?;
     render_diagnostics(&report.diagnostics, Some(cfg), w)
 }
 
@@ -143,7 +179,7 @@ pub fn render_init<W: io::Write>(report: &InitReport, w: &mut W) -> io::Result<(
 }
 
 pub fn render_matrix<W: io::Write>(report: &callisto_model::MatrixReport, w: &mut W) -> io::Result<()> {
-    writeln!(w, "Matrix:")?;
+    writeln!(w, "{}\n", style::paint(style::HEADING, "Matrix"))?;
 
     if report.platform_targets.is_empty() {
         writeln!(w, "  (no platform targets declared)")?;

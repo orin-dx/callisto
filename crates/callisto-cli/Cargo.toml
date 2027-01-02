@@ -35,7 +35,6 @@ thiserror = { workspace = true }
 indexmap = { workspace = true }
 miette = { workspace = true }
 anstream = "1.0"
-comfy-table = "8"
 similar = { version = "3", features = ["inline"] }
 schemars = { workspace = true }
 dunce = { workspace = true }

@@ -249,13 +249,13 @@ pub fn handle(args: VersionArgs, global: &GlobalArgs) -> Result<ExitCode, CliErr
     let report = plan.to_report(&ws.report_ids(), outcome.lockfile_refresh_results);
 
     if global.dry_run && global.format == OutputFormat::Text {
-        emit_line("[DRY-RUN] Version Plan Calculated (no files modified):")?;
+        emit_line("[DRY-RUN] No files modified.\n")?;
     }
 
     match global.format {
         OutputFormat::Json => emit_report(&mut crate::output::stdout(), &report, global.dry_run)?,
         OutputFormat::Text => {
-            render::render_version(&report, &ws.config, &mut crate::output::stdout())?;
+            render::render_version(&report, &ws.config, &mut crate::color::stdout())?;
             if let Some(diffs) = planned_diffs.filter(|diffs| !diffs.is_empty()) {
                 use std::io::Write;
                 let mut out = crate::color::stdout();

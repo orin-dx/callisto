@@ -13,6 +13,7 @@ pub mod io;
 pub mod output;
 pub mod render;
 pub mod runner;
+mod style;
 pub mod tty;
 pub mod workspace;
 

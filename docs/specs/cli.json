@@ -167,7 +167,7 @@
     },
     {
       "id": "CLI-STATUS-01",
-      "criterion": "`callisto status`, with or without a callisto.toml, prints one row per package with its name, current version and planned bump (or `none`), then `<N> package(s) pending`, then a `Diagnostics:` section when any exist."
+      "criterion": "`callisto status`, with or without a callisto.toml, prints one row per package with its name, current version and planned bump (or `none`), then `<N> package(s) pending`, then any diagnostics, each starting `error:`, `warning:` or `info:`. Columns align the same with and without colour."
     },
     {
       "id": "CLI-STATUS-02",
