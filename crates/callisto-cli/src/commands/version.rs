@@ -172,6 +172,9 @@ pub fn handle(args: VersionArgs, global: &GlobalArgs) -> Result<ExitCode, CliErr
         }
     }
 
+    // After the identity check: a resume whose tags changed must be told how to give up its checkpoint.
+    callisto_graph::commands::check_versions_untagged(plan_ws, &plan)?;
+
     // It must also hold some of the interrupted run's own writes. The plan is applied in the checkpoint's scratch
     // worktree to learn what a finished run leaves, which takes the run's own permit and writes only there; a dry run
     // has no permit, so it reports the plan without verifying the files.
