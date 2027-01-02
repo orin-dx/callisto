@@ -1,7 +1,7 @@
 use std::io;
 
 use callisto_graph::config::ResolvedConfig;
-use callisto_model::{ComposePrBodyReport, InitReport, SnapshotReport, StatusReport, VersionReport};
+use callisto_model::{BumpReason, ComposePrBodyReport, InitReport, SnapshotReport, StatusReport, VersionReport};
 use clap::builder::styling::Style;
 
 use crate::style;
@@ -74,7 +74,22 @@ pub fn render_status<W: io::Write>(report: &StatusReport, w: &mut W) -> io::Resu
     render_diagnostics(&report.diagnostics, None, w)
 }
 
-/// One aligned `name  from → to` row per bump.
+/// Why a package is bumped, in a few words.
+fn reason_text(reason: &BumpReason) -> String {
+    let count = |n: usize, what: &str| format!("{n} {what}{}", if n == 1 { "" } else { "s" });
+    match reason {
+        BumpReason::Changeset { changesets } => count(changesets.len(), "changeset"),
+        BumpReason::Inference { commits, remapped: _ } => count(*commits, "commit"),
+        BumpReason::FixedGroupUnion { group } => format!("fixed group {group}"),
+        BumpReason::LinkedGroupUnion { group } => format!("linked group {group}"),
+        BumpReason::Cascade { via, .. } => format!("depends on {}", via.display_name()),
+        BumpReason::PeerEscalation { via, .. } => format!("peer of {}", via.display_name()),
+        BumpReason::PreRelease { tag } => format!("pre mode {tag}"),
+        BumpReason::NewGroupMember { group } => format!("joins group {group}"),
+    }
+}
+
+/// One aligned `name  from → to  reason` row per bump.
 fn render_bumps<W: io::Write>(bumps: &[callisto_model::BumpRecord], cfg: &ResolvedConfig, w: &mut W) -> io::Result<()> {
     let rows: Vec<_> = bumps
         .iter()
@@ -82,15 +97,24 @@ fn render_bumps<W: io::Write>(bumps: &[callisto_model::BumpRecord], cfg: &Resolv
         .collect();
     let names = style::width(rows.iter().map(|row| row.0.as_ref()));
     let froms = style::width(rows.iter().map(|row| row.1));
+    let tos = style::width(rows.iter().map(|row| row.2.to.raw()));
     for (name, from, bump) in &rows {
-        writeln!(
+        write!(
             w,
-            "  {}  {} {} {}",
+            "  {}  {} {} ",
             style::column(style::NAME, name, names),
             style::column(style::DIM, from, froms),
             style::paint(style::DIM, "→"),
-            style::paint(style::NEW, bump.to.raw()),
         )?;
+        match bump.reason.as_ref() {
+            Some(reason) => writeln!(
+                w,
+                "{}  {}",
+                style::column(style::NEW, bump.to.raw(), tos),
+                style::paint(style::DIM, reason_text(reason)),
+            )?,
+            None => writeln!(w, "{}", style::paint(style::NEW, bump.to.raw()))?,
+        }
         if let Some(key) = bump.governed_by.as_ref() {
             writeln!(
                 w,

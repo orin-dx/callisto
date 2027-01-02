@@ -392,3 +392,40 @@ fn no_renderer_emits_schema_version_text() {
     .unwrap();
     assert!(!schema_v_regex(&plain(out)));
 }
+
+#[test]
+fn render_version_says_why_each_package_bumps() {
+    let bump = |name: &str, reason| callisto_model::BumpRecord {
+        package: pkg(name),
+        from: v1(),
+        to: v1(),
+        severity: Severity::Patch,
+        governed_by: None,
+        reason: Some(reason),
+    };
+    let report = callisto_model::VersionReport {
+        schema_version: callisto_model::SCHEMA_VERSION,
+        bumps: vec![
+            bump(
+                "crate-a",
+                callisto_model::BumpReason::Changeset {
+                    changesets: vec!["one".into()],
+                },
+            ),
+            bump("crate-b", callisto_model::BumpReason::PreRelease { tag: "rc".into() }),
+        ],
+        lockfile_refresh_results: None,
+        diagnostics: vec![],
+    };
+    let tmp = tempfile::tempdir().unwrap();
+    let cfg = callisto_graph::config::load(tmp.path()).unwrap();
+    let mut out = Vec::new();
+    render_version(&report, &cfg, &mut out).unwrap();
+    let text = plain(out);
+    let reasons: Vec<&str> = text
+        .lines()
+        .skip(2)
+        .map(|line| line.rsplit("  ").next().unwrap())
+        .collect();
+    assert_eq!(reasons, ["1 changeset", "pre mode rc"], "got:\n{text}");
+}
