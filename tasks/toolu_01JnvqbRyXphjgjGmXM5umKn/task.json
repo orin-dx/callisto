@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01JnvqbRyXphjgjGmXM5umKn",
+  "agent_id": "a0b86c3f88768e21c",
+  "subagent_type": "general-purpose",
+  "task_description": "Give each base branch its release PR",
+  "token_usage": {
+    "input_tokens": 34,
+    "cache_creation_tokens": 128636,
+    "cache_read_tokens": 1567576,
+    "output_tokens": 15447,
+    "api_call_count": 17
+  },
+  "started_at": "2027-01-01T20:09:37.181017-08:00",
+  "completed_at": "2027-01-01T20:17:08.868499-08:00"
+}
