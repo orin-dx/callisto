@@ -162,6 +162,10 @@ git commit -m "chore: revert stale release payload"
 
 Open and merge that PR; the next push rebuilds the Release PR cleanly.
 
+### A hotfix merged back early
+
+Release a hotfix before merging it back. If it was merged first, the merge counts as an unreleased release and fails with `E165`. Do not revert it. Check out the hotfix commit and run `callisto release`; once its tags exist, `release pending` no longer lists the merge.
+
 ### Recovering an older release
 
 When recovering a release commit that is no longer the branch tip:

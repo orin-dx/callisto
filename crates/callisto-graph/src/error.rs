@@ -555,7 +555,8 @@ pub enum GraphError {
              this commit claims to release. Reconcile the commit's contents with its release \
              decision instead of regenerating the intent. If a stale release PR merged without \
              deleting the changesets it recorded, revert its release payload; see 'A stale release PR' in \
-             docs/releasing.md."
+             docs/releasing.md. A hotfix merged back before it was released fails this way too: release it instead \
+             of reverting; see 'A hotfix merged back early' there."
         )
     )]
     ReleaseCommitVerificationFailed {
