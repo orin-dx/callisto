@@ -365,9 +365,12 @@ pub struct ReleasePrDecideArgs {
     /// Configured base branch for the managed release PR.
     #[arg(long)]
     pub base_branch: String,
-    /// Canonical branch managed for the release PR.
+    /// Branch managed for the release PR; derived from the base and default branches when omitted.
     #[arg(long)]
-    pub release_branch: String,
+    pub release_branch: Option<String>,
+    /// The repository's default branch.
+    #[arg(long, required_unless_present = "release_branch")]
+    pub default_branch: Option<String>,
 }
 
 #[derive(Args, Clone, Debug)]

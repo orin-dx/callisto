@@ -49,6 +49,17 @@ impl ReleasePrConfigV1 {
         })
     }
 
+    /// The release branch of a base branch: one per base, so a run for one cannot overwrite another's.
+    pub fn release_branch_for(base_branch: &str, default_branch: &str) -> Result<String, ReleasePrDecisionError> {
+        validate_branch("default branch", default_branch)?;
+        Ok(if base_branch == default_branch {
+            "callisto/version-packages".to_string()
+        } else {
+            // Not under `version-packages/` (Git cannot hold both) or `--` (the default branch's managed shape).
+            format!("callisto/version-packages-for/{base_branch}")
+        })
+    }
+
     /// The deterministic staging branch this config's release branch commits
     /// through before any managed-branch ref is moved.
     pub fn staging_branch(&self) -> String {

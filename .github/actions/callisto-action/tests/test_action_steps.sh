@@ -94,7 +94,7 @@ for a in "$@"; do
 done
 printf '%s\n' "$receipt"
 """
-FAKE_GH = "#!/usr/bin/env bash\nprintf 'gh %s\\n' \"$*\" >> \"$CAPTURE\"\n[[ \"$1 $2\" == 'pr list' ]] && echo '[]'\nexit 0\n"
+FAKE_GH = "#!/usr/bin/env bash\nprintf 'gh %s\\n' \"$*\" >> \"$CAPTURE\"\n[[ \"$1 $2\" == 'pr list' ]] && echo '[]'\n[[ \"$1 $2\" == 'api repos/orin-dx/callisto' ]] && echo main\nexit 0\n"
 FAKE_GIT = "#!/usr/bin/env bash\n[[ \"$1\" == rev-parse ]] && echo 0123456789abcdef0123456789abcdef01234567\nexit 0\n"
 
 failures = []
@@ -135,10 +135,17 @@ def case(label, inputs, expect_code, expect_calls, expect_outputs):
 
 
 case(
-    "mode version-pr runs the release-PR script with the configured branches",
-    {"setup_callisto": "false"},
+    "mode version-pr leaves naming the release branch to Callisto",
+    {"setup_callisto": "false", "branch": "release/1.0"},
     0,
-    [r"(?m)^--format json release-pr decide .*--base-branch main --release-branch callisto/version-packages$"],
+    [r"(?m)^--format json release-pr decide .*--base-branch release/1\.0 --default-branch main$"],
+    {"hasChangesets": "false", "published": "false", "publishedPackages": "[]"},
+)
+case(
+    "mode version-pr passes a configured release branch through",
+    {"setup_callisto": "false", "release_branch": "my/release"},
+    0,
+    [r"(?m)^--format json release-pr decide .*--base-branch main --release-branch my/release$"],
     {"hasChangesets": "false", "published": "false", "publishedPackages": "[]"},
 )
 case(
