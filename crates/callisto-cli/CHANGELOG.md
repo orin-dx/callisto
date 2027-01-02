@@ -1,5 +1,67 @@
 # callisto-cli
 
+## 0.26.0
+
+_2027-01-02 · [compare](https://github.com/orin-dx/callisto/compare/callisto@0.25.1...callisto@0.26.0)_
+
+### Minor Changes
+
+- **Two JSON keys are renamed before 1.0.** Each now says what it holds. ([#789](https://github.com/orin-dx/callisto/pull/789))
+
+  **Breaking:** `callisto --format json release pending` lists unfinished releases under `commits` (was `pending`), and each entry of `lockfileRefreshResults` in `callisto --format json version` names the lockfile as `path` (was `filename`). Update any script that reads the old keys. The `pending` count in `status` is unchanged.
+
+  **Action:** When you move a generated release workflow to this version, regenerate it or change `.pending[0].source` to `.commits[0].source` in the same commit that changes the pinned Callisto version. A workflow left with the old query finds nothing to release and does not fail.
+- **JSON diagnostics say `errorUnderStrict` instead of `escalatedBy`.** A script can now tell which warnings `--strict` turns into errors without reading the key as proof that `--strict` was passed. ([#790](https://github.com/orin-dx/callisto/pull/790))
+
+  **Breaking:** diagnostics in `--format json` output carried `"escalatedBy": "strict"`, with or without `--strict`. They now carry `"errorUnderStrict": true`, omitted when false. Replace reads of `escalatedBy` with `errorUnderStrict`.
+- **Fewer error codes.** Errors that mean the same thing and have the same fix now share one code, so there is less to look up or match on. ([#785](https://github.com/orin-dx/callisto/pull/785))
+
+  **Breaking:** these error codes are retired; match the new code instead: E315 -> E266, E212 -> E114, E054 -> E052, E209 -> E012, E310 -> E010, E109 -> E249, E274 -> E214, E276 -> E309, E236 and E237 -> E238, E285-E294 and E296 -> E297, E221 -> E137, E215 -> E295, E219 -> E308, E161 and E177 -> E171.
+- **`callisto matrix` output is smaller.** It now lists only what a build workflow uses to plan its jobs. ([#786](https://github.com/orin-dx/callisto/pull/786))
+
+  **Breaking:** `callisto matrix` no longer prints `runtimeVersions`, `platformTargets.*.source`, or the `platform`, `arch` and `abi` of each target. It also no longer reads `engines.node` or `requires-python`, so a wrong type there no longer fails the command. Scripts that read these keys should use `kind` for the declaring field, `triple` for the platform, and read runtime ranges from `package.json` or `pyproject.toml`. Generated workflows need no change.
+- **Command output is easier to read.** Reports align in columns, with colour for package names, new versions, bump size and warnings. ([#791](https://github.com/orin-dx/callisto/pull/791))
+
+  - The version plan says why each package bumps: its changesets, its group, or the dependency that moved.
+  - Colour follows `NO_COLOR`, `FORCE_COLOR` and whether output is a terminal; layout is the same either way.
+  - `callisto init` ends with numbered next steps.
+
+  **Scripting:** text output is for people and its wording changed (boxed tables are gone, `[warning]` is now `warning:`). Use `--format json` in scripts.
+- **Commands and flags are tidied before 1.0.** Several options did nothing or duplicated another, and now either work or are gone. ([#787](https://github.com/orin-dx/callisto/pull/787))
+
+  **Breaking:** `callisto status --strict` and `--since` now exit 1 when they report an error, without `--check`. Drop them from a job that must not fail.
+
+  **Breaking:** `version --diff --format json` is a usage error; the flag printed nothing there.
+
+  **Breaking:** `version --allow-empty-changesets`, `release inspect` and `help` are removed. Set `[validation] allow-empty-changesets = true`, read the JSON file directly, and use `--help`.
+
+  **Breaking:** `schema --type release-receipt` is now `schema --type release`, and `--type changeset` is removed. `release-pr verify` no longer prints `ok`: its exit status says whether the decision verified.
+- **`init --product-package` takes an `ecosystem/name` id.** It now names packages the same way every other package argument does. ([#790](https://github.com/orin-dx/callisto/pull/790))
+
+  **Breaking:** `init --product-package` accepted a bare name such as `tool`. It now fails with `E317` (`E316` for `cargo:tool`) and exits 2. Write `cargo/tool`. The interactive product question still takes a row number or a bare name only one package has.
+- **The migration hints for two old config keys are gone.** `[[package-set]]` and `[release] forge-repository` are now reported as unknown keys (E325) like any other. ([#788](https://github.com/orin-dx/callisto/pull/788))
+
+  **Action:** if you upgrade from before they moved, rename `[[package-set]]` to `[[package]]`, and `forge-repository` to `[changelog] repository`.
+
+### Patch Changes
+
+- **JSON output is one line when a program reads it.** `--format json` is indented only on a terminal, so scripts and agents read about a quarter to a third less for the same data. ([#792](https://github.com/orin-dx/callisto/pull/792))
+- **Errors are short and copyable.** Each prints as `error[CODE]: message` with its help on the next line, never hard-wrapped, so a suggested command pastes whole. ([#793](https://github.com/orin-dx/callisto/pull/793))
+
+  **Scripting:** the boxed error layout is gone. Use `--format json` to read errors in scripts.
+- **`callisto schema` now describes what commands print.** The `status`, `version`, `snapshot`, `init` and `matrix` schemas include the `command` and `dryRun` keys their JSON output carries. ([#783](https://github.com/orin-dx/callisto/pull/783))
+- **Clearer errors for an empty repository and unknown package names.** Each now says what is wrong and what to do next. ([#794](https://github.com/orin-dx/callisto/pull/794))
+
+  - `release` and `release --dry-run` in a repository with no commits tell you to commit first instead of showing a failed git command.
+  - An unknown package name with no close match lists the packages in your workspace.
+  - `version` no longer says there are no pending changesets when it skipped one that names an unknown package.
+- **`callisto init` gives commands you can paste.** Its next steps list `gh secret set` for each secret, link your repository's Actions settings, and say which tokens to leave unset with trusted publishing. ([#794](https://github.com/orin-dx/callisto/pull/794))
+- **Commands start faster in large repositories.** Finding packages now lists directories on several threads and no longer checks each file twice; on a generated repository of 220,000 files that step fell from 1.1s to 0.16s on macOS. ([#778](https://github.com/orin-dx/callisto/pull/778))
+- Dependency updates
+  - `callisto-graph` → `0.26.0`
+  - `callisto-manifests` → `0.26.0`
+  - `callisto-model` → `0.26.0`
+
 ## 0.25.1
 
 _2027-01-01 · [compare](https://github.com/orin-dx/callisto/compare/callisto@0.25.0...callisto@0.25.1)_

@@ -1,6 +1,6 @@
 [package]
 name = "callisto-fixtures"
-version = "0.25.1"
+version = "0.26.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -12,7 +12,7 @@ publish = false
 workspace = true
 
 [dependencies]
-callisto-model = { path = "../callisto-model", version = "0.25.1" }
+callisto-model = { path = "../callisto-model", version = "0.26.0" }
 
 [dev-dependencies]
 tempfile = { workspace = true }

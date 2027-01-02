@@ -3,7 +3,7 @@
   "entries": [
     {
       "package": "cargo/callisto-cli",
-      "targetVersion": "0.25.1",
+      "targetVersion": "0.26.0",
       "reasons": [
         {
           "kind": "changeset"
@@ -12,7 +12,7 @@
     },
     {
       "package": "cargo/callisto-fixtures",
-      "targetVersion": "0.25.1",
+      "targetVersion": "0.26.0",
       "reasons": [
         {
           "kind": "fixedGroup",
@@ -22,7 +22,7 @@
     },
     {
       "package": "cargo/callisto-graph",
-      "targetVersion": "0.25.1",
+      "targetVersion": "0.26.0",
       "reasons": [
         {
           "kind": "fixedGroup",
@@ -32,7 +32,7 @@
     },
     {
       "package": "cargo/callisto-manifests",
-      "targetVersion": "0.25.1",
+      "targetVersion": "0.26.0",
       "reasons": [
         {
           "kind": "fixedGroup",
@@ -42,7 +42,7 @@
     },
     {
       "package": "cargo/callisto-model",
-      "targetVersion": "0.25.1",
+      "targetVersion": "0.26.0",
       "reasons": [
         {
           "kind": "fixedGroup",
@@ -52,13 +52,20 @@
     }
   ],
   "consumedChangesets": [
-    ".changeset/bright-bears-climb.md",
-    ".changeset/clever-falcons-sprint.md",
-    ".changeset/noble-owls-soar.md",
-    ".changeset/proud-dolphins-run.md",
-    ".changeset/radiant-falcons-race.md",
-    ".changeset/radiant-stags-swim.md",
-    ".changeset/swift-badgers-pounce.md"
+    ".changeset/calm-cobras-soar.md",
+    ".changeset/eager-badgers-strut.md",
+    ".changeset/jolly-hawks-spin.md",
+    ".changeset/keen-tigers-dash.md",
+    ".changeset/lively-hawks-sprint.md",
+    ".changeset/lively-stags-run.md",
+    ".changeset/noble-dolphins-fly.md",
+    ".changeset/noble-ravens-bound.md",
+    ".changeset/proud-foxes-roar.md",
+    ".changeset/quick-otters-dash.md",
+    ".changeset/sharp-cheetahs-strut.md",
+    ".changeset/silent-badgers-pounce.md",
+    ".changeset/silent-tigers-climb.md",
+    ".changeset/swift-bears-surge.md"
   ],
-  "digest": "cae5db02ded4c29a748ec1866a2ede8ccde56dfe09b6392f3232bf4a8abf1153"
+  "digest": "9c8a84fe0d2ed4e2f274dda05f080c4c082ae243f850a818e4cf77a15e56770f"
 }
