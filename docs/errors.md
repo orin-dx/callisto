@@ -171,7 +171,7 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 | E117 | Manifest's on-disk version does not match the version plan's expected from/to version |
 | E121 | On-disk or staged manifest version differs from `HEAD` while release inputs or staged version changes remain (interrupted `version` run) |
 | E122 | Filesystem operation failed while applying the version plan |
-| E207 | Computed bump for a package would move its version backwards |
+| E207 | Computed bump for a package would move its version backwards, or onto a version that is already tagged |
 | E208 | Lockfile refresh command exited non-zero while applying the version plan |
 | E246 | Version dependency edge connects packages with incompatible version grammars |
 | E247 | On-disk versions changed since the version plan was generated |

@@ -177,6 +177,16 @@ pub enum GraphError {
         to: callisto_model::Version,
     },
 
+    #[error("these versions are already tagged, so `release` would skip them and nothing was changed: {}", .taken.join(", "))]
+    #[diagnostic(
+        code(E207),
+        help(
+            "Merge the branch that released them into this one, or commit the tagged version to each package's \
+             manifest, then run `callisto version` again. Delete a tag only if its version was never released."
+        )
+    )]
+    VersionAlreadyTagged { taken: Vec<String> },
+
     #[error("package `{package}` is listed in multiple conflicting groups: {}", .groups.iter().map(|g| g.as_str()).collect::<Vec<_>>().join(", "))]
     #[diagnostic(code(E249), help("List the package in only one fixed or linked group."))]
     ConflictingGroupMembership { package: PackageId, groups: Vec<GroupName> },

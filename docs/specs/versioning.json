@@ -326,6 +326,11 @@
       "id": "VER-APPLY-20",
       "criterion": "A run that finds the checkpoint refuses with E340 and writes nothing when `HEAD`, the tags or the Callisto version changed since it was recorded, when the checkpoint belongs to another workspace of the worktree, when the plan was made from a directory of the checkpoint whose recorded tree is not this workspace's, or when a file the plan was derived from (a manifest the loader opened, `callisto.toml`, a changeset) or a file it writes is on disk neither as recorded nor as the tree a finished run would leave (the plan applied to the recorded tree without a lockfile refresh, plus the files `--emit-decision` and `--emit-preview` write), compared through Git's line-ending filters; a file the expected tree lacks counts as the run's deletion only when the index lacks it too. A dry run reports the plan without this check. The planning date and the commit history come from the recorded run. A run that cannot start (its preflight or workspace resolution fails) leaves no checkpoint. A run that cannot create the checkpoint because another run created it first fails with E341. The checkpoint belongs to one worktree. The error names the way out: delete the checkpoint ref and follow the E121 steps.",
       "is_error_case": true
+    },
+    {
+      "id": "VER-APPLY-22",
+      "criterion": "`version` and `version --dry-run` refuse with E207, before writing or consuming anything, when the planned version of a package that publishes somewhere already has its tag (under its tag template, or as its highest tag), whether that tag's commit is `HEAD`, reachable from it or on another branch. The error names every such package, version and tag. It applies to every bump, including fixed-group, linked-group and cascade ones, and in prerelease mode. It reads the tags already listed for planning, so it starts no extra git process.",
+      "is_error_case": true
     }
   ],
   "spec_file_path": "docs/specs/versioning.json"

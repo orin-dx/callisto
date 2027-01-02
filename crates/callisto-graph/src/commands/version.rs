@@ -429,6 +429,39 @@ pub fn plan_version_dated<R: CommandRunner, D: DependencyResolver, I: SeverityIn
     })
 }
 
+/// Refuses a plan that releases an already tagged version, on any commit: `release` takes the tag as the release and
+/// the consumed changesets would never ship. Answers from the tag index, so it starts no git process.
+pub fn check_versions_untagged<R: CommandRunner, D: DependencyResolver>(
+    ws: &Workspace<'_, R, D>,
+    plan: &VersionPlan,
+) -> Result<(), GraphError> {
+    let tags = ws.tags()?;
+    let released: HashSet<_> = ws
+        .graph
+        .packages()
+        .filter(|package| package.is_release_point())
+        .map(|package| &package.id)
+        .collect();
+    let taken: Vec<String> = plan
+        .bumps
+        .iter()
+        .filter(|bump| released.contains(&bump.package))
+        .filter_map(|bump| {
+            let tag = crate::commands::release_decision::tag_of_version(tags, &bump.package, &bump.to)?;
+            Some(format!(
+                "{} {} (tag `{tag}`)",
+                bump.package.display_name(),
+                bump.to.render()
+            ))
+        })
+        .collect();
+    if taken.is_empty() {
+        Ok(())
+    } else {
+        Err(GraphError::VersionAlreadyTagged { taken })
+    }
+}
+
 /// What differs between an interrupted run and this one, so a resume (or a dry run predicting one) must refuse (ADR 13).
 ///
 /// `HEAD`, the tags, the Callisto version and the workspace must match, and `scratch`, the workspace loaded from the
