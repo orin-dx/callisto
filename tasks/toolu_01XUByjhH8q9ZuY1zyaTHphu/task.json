@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01XUByjhH8q9ZuY1zyaTHphu",
+  "agent_id": "a92a9c51260b6d5a2",
+  "subagent_type": "general-purpose",
+  "task_description": "Show progress during release",
+  "token_usage": {
+    "input_tokens": 44,
+    "cache_creation_tokens": 139613,
+    "cache_read_tokens": 2420348,
+    "output_tokens": 19858,
+    "api_call_count": 22
+  },
+  "started_at": "2027-01-01T20:38:26.960037-08:00",
+  "completed_at": "2027-01-01T20:50:23.230872-08:00"
+}
