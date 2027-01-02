@@ -24,10 +24,8 @@ fn main() -> ExitCode {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(source) => {
                     let error = callisto_cli::error::CliError::from(source);
-                    advise(
-                        &mut std::io::stderr(),
-                        format_args!("{:?}\n", miette::Report::new(error)),
-                    );
+                    let text = callisto_cli::error::format_error_text(&error);
+                    advise(&mut std::io::stderr(), callisto_cli::color::for_stderr(&text));
                     ExitCode::FAILURE
                 }
             };
@@ -73,7 +71,8 @@ fn main() -> ExitCode {
                     miette::Diagnostic::code(&err).map(|code| code.to_string()).as_deref(),
                     Some("E157" | "E176")
                 );
-                advise(stderr, format_args!("{:?}\n", miette::Report::new(err)));
+                let text = callisto_cli::error::format_error_text(&err);
+                advise(stderr, callisto_cli::color::for_stderr(&text));
                 if let Some(summary) = indeterminate.then(callisto_cli::runner::last_failed_command).flatten() {
                     advise(
                         stderr,

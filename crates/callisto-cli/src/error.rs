@@ -46,6 +46,41 @@ pub fn format_error_json(command: &str, dry_run: bool, err: &CliError) -> serde_
     })
 }
 
+/// An error as a person or a program reads it: `error[CODE]: message`, then its causes and its fix, one line each and
+/// never hard-wrapped, so a command in the help text copies whole.
+pub fn format_error_text(err: &CliError) -> String {
+    use crate::style;
+
+    let label = match err.code() {
+        Some(code) => format!("error[{code}]:"),
+        None => "error:".to_owned(),
+    };
+    let mut out = format!("{} {}\n", style::paint(style::ERROR, label), indented(&err.to_string()));
+    let mut said = err.to_string();
+    let mut cause = std::error::Error::source(err);
+    while let Some(source) = cause {
+        let text = source.to_string();
+        if !said.contains(&text) {
+            out.push_str(&format!("  cause: {}\n", indented(&text)));
+            said.push_str(&text);
+        }
+        cause = source.source();
+    }
+    if let Some(help) = err.help() {
+        out.push_str(&format!(
+            "  {} {}\n",
+            style::paint(style::NAME, "help:"),
+            indented(&help.to_string())
+        ));
+    }
+    out
+}
+
+/// Continuation lines sit under the line that starts them.
+fn indented(text: &str) -> String {
+    text.trim_end().replace('\n', "\n    ")
+}
+
 impl From<inquire::InquireError> for CliError {
     fn from(error: inquire::InquireError) -> Self {
         match error {
