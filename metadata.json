@@ -1,0 +1,51 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MBAA3BY2F1TFNX0QZBJFJJNV",
+  "strategy": "manual-commit",
+  "branch": "wp-taken-version",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "crates/callisto-graph/src/error.rs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 6,
+    "cache_creation_tokens": 14403,
+    "cache_read_tokens": 983064,
+    "output_tokens": 2107,
+    "api_call_count": 3,
+    "subagent_tokens": {
+      "input_tokens": 10,
+      "cache_creation_tokens": 11935,
+      "cache_read_tokens": 830205,
+      "output_tokens": 1400,
+      "api_call_count": 5
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 863,
+    "layers": {
+      "betterleaks": 61,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 761,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "0e418d0c2e7f6b375d81966851dcd609445e8117"
+  ]
+}
