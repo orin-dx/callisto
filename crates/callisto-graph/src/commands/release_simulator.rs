@@ -26,7 +26,7 @@ use callisto_model::{
 
 use crate::commands::release::provider::preflight_from_observation;
 use crate::commands::release_artifacts::VerifiedArtifactManifest;
-use crate::commands::release_execution::{execute_release, operation_dag};
+use crate::commands::release_execution::{execute_release, operation_dag, OperationStep};
 use crate::commands::release_test_support::{envelope, evidence_for};
 use crate::commands::{ReleasePreflight, ReleaseProviderSet};
 use crate::error::{CommandFailure, RemoteConflict};
@@ -322,6 +322,8 @@ struct SimWorld {
     deferring: bool,
     /// How often the executor waited for an issued publish to show.
     pauses: Cell<usize>,
+    /// What the executor reported, in order.
+    steps: RefCell<Vec<(ReleaseOperationId, OperationStep)>>,
     /// The simulated clock: where it started, and how far waiting and looking have moved it.
     started: std::time::Instant,
     elapsed: Cell<Duration>,
@@ -355,6 +357,7 @@ impl SimWorld {
             lying_provider,
             deferring: false,
             pauses: Cell::new(0),
+            steps: RefCell::new(Vec::new()),
             started: std::time::Instant::now(),
             elapsed: Cell::new(Duration::ZERO),
             look_cost: Cell::new(Duration::ZERO),
@@ -799,8 +802,14 @@ enum RunFailure {
 fn execute_and_receipt(world: &SimWorld, manifest: &ArtifactManifestV1) -> Result<ReleaseReceiptV1, RunFailure> {
     let permit = ApplyPermit::force_for_tests();
     let artifacts = VerifiedArtifactManifest::for_tests(manifest, PathBuf::from("/simulated"));
-    let state = execute_release(world, &permit, &envelope(&world.intent), Some(&artifacts))
-        .map_err(|error| RunFailure::Execution(Box::new(error)))?;
+    let state = execute_release(
+        world,
+        &permit,
+        &envelope(&world.intent),
+        Some(&artifacts),
+        &mut |id, step| world.steps.borrow_mut().push((id.clone(), step)),
+    )
+    .map_err(|error| RunFailure::Execution(Box::new(error)))?;
     let calls = world.provider_calls.get();
     let receipt =
         ReleaseReceiptV1::from_state(&world.intent, &state).map_err(|error| RunFailure::Receipt(Box::new(error)))?;
@@ -1411,6 +1420,20 @@ fn deferred_registry_publishes_are_all_issued_before_the_first_tag() {
         .map(|(position, _)| position)
         .collect::<Vec<_>>();
     assert_eq!(registry_effects.len(), 3, "alpha, the beta platform package and beta");
+    let steps = run.world.steps.borrow();
+    for operation in intent.operations() {
+        let reported: Vec<_> = steps
+            .iter()
+            .filter(|(id, _)| id == operation.id())
+            .map(|(_, step)| *step)
+            .collect();
+        let expected: &[_] = if is_registry(&operation.id().role) {
+            &[OperationStep::Sent, OperationStep::Done]
+        } else {
+            &[OperationStep::Done]
+        };
+        assert_eq!(reported, expected, "{:?}", operation.id());
+    }
     assert!(
         registry_effects.iter().all(|position| *position < first_tag),
         "a registry publish waited behind a tag:\n{}",

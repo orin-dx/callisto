@@ -348,6 +348,7 @@ fn an_observation_that_errors_never_reaches_the_effect() {
         &callisto_model::ApplyPermit::force_for_tests(),
         &envelope,
         None,
+        &mut |_, _| {},
     );
 
     assert!(

@@ -1268,6 +1268,59 @@ fn a_rerun_after_a_failed_tag_push_completes_the_release() {
     assert_eq!(String::from_utf8_lossy(&again.stdout), "Nothing to release.\n");
 }
 
+/// Each operation is reported on stderr as it finishes; a failed run says what landed, and the rerun says what it
+/// found already there. stdout carries none of it, and under `--format json` the error envelope stays last.
+#[test]
+fn release_reports_each_operation_and_what_a_failed_run_left_behind() {
+    let (dir, release_commit) = on_branch();
+    let root = dir.path();
+    let rig = Rig::new(&release_commit);
+    let gh = rig.bin.join("gh");
+    let working = fs::read_to_string(&gh).unwrap();
+    let broken = working.replacen(
+        "#!/bin/sh\n",
+        "#!/bin/sh\ncase \" $* \" in *\" release create \"*) exit 1 ;; esac\n",
+        1,
+    );
+    fs::write(&gh, broken).unwrap();
+
+    let failed = rig.run(root, &["release", "--format", "json"]);
+    let log = stderr(&failed);
+    assert!(!failed.status.success(), "{log}");
+    assert!(failed.stdout.is_empty(), "{}", output_text(&failed));
+    assert!(
+        log.contains("done: cargo/core-crate 0.2.0, publish to crates.io\n"),
+        "{log}"
+    );
+    assert!(log.contains("done: cargo/core-crate 0.2.0, create git tag\n"), "{log}");
+    assert!(
+        log.contains("note: 2 of 4 operations landed or were sent before this failure (listed above); rerunning"),
+        "{log}"
+    );
+    let envelope = log.trim_end().lines().last().unwrap();
+    let envelope: serde_json::Value = serde_json::from_str(envelope).unwrap();
+    assert!(envelope["error"]["code"].is_string(), "{log}");
+
+    fs::write(&gh, working).unwrap();
+    let rerun = rig.run(root, &["release"]);
+    let log = stderr(&rerun);
+    assert!(rerun.status.success(), "{log}");
+    assert!(
+        log.contains("warning: cargo/core-crate 0.2.0 is already published; skipping\n"),
+        "{log}"
+    );
+    assert!(
+        log.contains("already there: cargo/core-crate 0.2.0, create git tag\n"),
+        "{log}"
+    );
+    assert!(
+        log.contains("done: cargo/core-crate 0.2.0, publish GitHub release\n"),
+        "{log}"
+    );
+    assert!(!log.contains("operations landed"), "{log}");
+    assert_eq!(String::from_utf8_lossy(&rerun.stdout), "Released 1 package(s)\n");
+}
+
 /// A tag made here that never reached `origin` is a release that may not have finished; `release` says so even when
 /// it has nothing to plan, and stops saying so once the tag is pushed.
 #[test]

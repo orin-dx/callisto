@@ -18,17 +18,30 @@ use super::release::{ReleasePreflight, ReleaseProviderSet};
 use super::release_artifacts::VerifiedArtifactManifest;
 use crate::error::ReleasePreconditionRequirement;
 
+/// What the executor just did with one operation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OperationStep {
+    /// The exact effect was already there, so nothing was issued.
+    Adopted,
+    /// A registry publish was issued and the registry has not shown it yet; `Done` follows if it does.
+    Sent,
+    /// This run issued the effect and saw it land.
+    Done,
+}
+
 /// Executes eligible operations one at a time.
 ///
 /// The run `envelope` was created and validated before this call. Each
 /// operation is observed once before any effect: an exact observation is
 /// adopted as already satisfied, an absent one is published and confirmed,
-/// and anything else stops the run before an effect is issued.
+/// and anything else stops the run before an effect is issued. `progress` hears of
+/// each step as it happens, including those of a run that later fails.
 pub fn execute_release<P: ReleaseProviderSet + ?Sized>(
     capability: &P,
     permit: &ApplyPermit,
     envelope: &ReleaseRunEnvelopeV1,
     artifacts: Option<&VerifiedArtifactManifest<'_>>,
+    progress: &mut dyn FnMut(&ReleaseOperationId, OperationStep),
 ) -> Result<ReleaseExecutionStateV1, GraphError> {
     let intent = capability.intent();
     require_verified_artifact_manifest(intent, artifacts)?;
@@ -46,7 +59,7 @@ pub fn execute_release<P: ReleaseProviderSet + ?Sized>(
             let Some(open) = wave.as_mut() else {
                 break;
             };
-            settle_issued(capability, artifacts, &mut state, &mut issued, open)?;
+            settle_issued(capability, artifacts, &mut state, &mut issued, open, progress)?;
             if issued.is_empty() {
                 wave = None;
             }
@@ -55,12 +68,12 @@ pub fn execute_release<P: ReleaseProviderSet + ?Sized>(
         capability.recheck_trust()?;
         match capability.preflight(&operation, artifacts)? {
             ReleasePreflight::AlreadySatisfied { evidence } => {
-                warn_if_registry_version_adopted(&operation);
                 apply(
                     &mut state,
                     &operation,
                     &OperationEvent::ObservedExactBeforeEffect { evidence },
                 )?;
+                progress(&operation, OperationStep::Adopted);
             }
             ReleasePreflight::Proceed { proof } => {
                 let attempt = OperationEvent::Attempt { proof };
@@ -77,34 +90,18 @@ pub fn execute_release<P: ReleaseProviderSet + ?Sized>(
                     let issued_at = capability.now();
                     wave.get_or_insert_with(|| ConfirmationWave::open(issued_at))
                         .extend_to(issued_at + capability.confirmation_window(&operation));
+                    progress(&operation, OperationStep::Sent);
                     issued.insert(operation);
                 } else {
                     let evidence = capability.publish(permit, proof, &operation, artifacts)?;
                     apply(&mut state, &operation, &OperationEvent::Confirmed { evidence })?;
+                    progress(&operation, OperationStep::Done);
                 }
             }
         }
     }
     require_terminal_success(intent, &state)?;
     Ok(state)
-}
-
-fn warn_if_registry_version_adopted(operation: &ReleaseOperationId) {
-    let package = match &operation.role {
-        ReleaseOperationRole::RegistryPublish { .. } => &operation.package,
-        ReleaseOperationRole::PlatformPublish { platform, .. } => platform.name(),
-        ReleaseOperationRole::Tag
-        | ReleaseOperationRole::ForgeRelease
-        | ReleaseOperationRole::ArtifactUpload { .. }
-        | ReleaseOperationRole::ForgePublish => return,
-    };
-    crate::note::advise(
-        &mut std::io::stderr(),
-        format_args!(
-            "warning: {package} {} is already published; skipping\n",
-            operation.version
-        ),
-    );
 }
 
 /// The single seam through which this executor changes state.
@@ -229,6 +226,7 @@ fn settle_issued<P: ReleaseProviderSet + ?Sized>(
     state: &mut ReleaseExecutionStateV1,
     issued: &mut BTreeSet<ReleaseOperationId>,
     wave: &mut ConfirmationWave,
+    progress: &mut dyn FnMut(&ReleaseOperationId, OperationStep),
 ) -> Result<(), GraphError> {
     let window = issued
         .iter()
@@ -243,6 +241,7 @@ fn settle_issued<P: ReleaseProviderSet + ?Sized>(
             let patience = wave.deadline.saturating_duration_since(capability.now());
             if let Some(evidence) = capability.settle(&id, artifacts, patience)? {
                 apply(state, &id, &OperationEvent::Confirmed { evidence })?;
+                progress(&id, OperationStep::Done);
                 issued.remove(&id);
                 progressed = true;
             }

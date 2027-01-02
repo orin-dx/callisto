@@ -5,6 +5,7 @@
 //! exact package identities and explicit intent, receipt, and orchestration
 //! revision paths.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -13,14 +14,15 @@ use callisto_graph::commands::{
     derive_selected_release_decision, execute_release, origin_tag_probe, pending_releases, pending_version_work,
     plan_loaded_release, require_sealed_publishes, seal_npm_tarballs, seal_python_distributions,
     validate_local_release_intent, validate_release_intent, verify_artifact_manifest, LocalReleasePlan,
-    LocalReleaseSource, ValidatedReleaseIntent, VersionOptions,
+    LocalReleaseSource, OperationStep, ValidatedReleaseIntent, VerifiedArtifactManifest, VersionOptions,
 };
 use callisto_graph::locate::IgnoreWalkLocator;
 use callisto_graph::GraphError;
 use callisto_model::{
     ApplyPermit, ArtifactManifestV1, CommitSha, PackageId, ReleaseArtifactManifestReport, ReleaseDryRunReport,
-    ReleaseExecuteReport, ReleaseIntentV1, ReleaseIntentV1Wire, ReleaseNothingReport, ReleasePackageId,
-    ReleasePlanReport, ReleaseReceiptV1, ReleaseReport, ReleaseRunEnvelopeV1,
+    ReleaseExecuteReport, ReleaseExecutionStateV1, ReleaseIntentV1, ReleaseIntentV1Wire, ReleaseNothingReport,
+    ReleaseOperationId, ReleaseOperationRole, ReleasePackageId, ReleasePlanReport, ReleaseReceiptV1, ReleaseReport,
+    ReleaseRunEnvelopeV1,
 };
 
 use crate::cli::{
@@ -48,7 +50,7 @@ pub fn run(args: ReleaseCommandArgs, global: &GlobalArgs, err: &mut dyn std::io:
         Some(ReleaseArgs::PackNpm(args)) => pack_npm(args, global),
         Some(ReleaseArgs::PackageCargo(args)) => package_cargo(args, global),
         Some(ReleaseArgs::ArtifactManifest(args)) => artifact_manifest(args, global),
-        Some(ReleaseArgs::Execute(args)) => execute(args, global),
+        Some(ReleaseArgs::Execute(args)) => execute(args, global, err),
     }
 }
 
@@ -239,7 +241,7 @@ fn release(
     let envelope = ReleaseRunEnvelopeV1::new(sha.clone(), &intent, None)
         .map_err(|source| GraphError::ReleaseRunEnvelope { source })?;
     let capability = validate_local_release_intent(&root, &locator, &runner, intent)?;
-    let state = execute_release(&capability, &permit, &envelope, None)?;
+    let state = execute_reporting(&capability, &permit, &envelope, None, err)?;
     let receipt_document =
         ReleaseReceiptV1::from_state(capability.intent(), &state).map_err(|error| CliError::ReleaseReceiptIssue {
             detail: error.to_string(),
@@ -351,8 +353,8 @@ fn parse_release_selection(raw: &str) -> Result<ReleasePackageId, CliError> {
 }
 
 /// One-line description of a release operation, shared by both the plain and table renderers.
-fn describe_operation(operation: &callisto_model::ReleaseOperation) -> String {
-    match &operation.id().role {
+fn describe_operation(id: &ReleaseOperationId) -> String {
+    match &id.role {
         callisto_model::ReleaseOperationRole::RegistryPublish { registry } => {
             format!("publish to {}", registry.registry_key().display_name())
         }
@@ -372,6 +374,66 @@ fn describe_operation(operation: &callisto_model::ReleaseOperation) -> String {
     }
 }
 
+/// [`execute_release`] with a stderr line per step, and on failure a note of what a rerun will find.
+fn execute_reporting(
+    capability: &ValidatedReleaseIntent<'_>,
+    permit: &ApplyPermit,
+    envelope: &ReleaseRunEnvelopeV1,
+    artifacts: Option<&VerifiedArtifactManifest<'_>>,
+    err: &mut dyn std::io::Write,
+) -> Result<ReleaseExecutionStateV1, CliError> {
+    let mut reached = BTreeSet::new();
+    let result = execute_release(capability, permit, envelope, artifacts, &mut |id, step| {
+        reached.insert(id.clone());
+        advise(&mut *err, crate::color::for_stderr(&progress_line(id, step)));
+    });
+    if result.is_err() && !reached.is_empty() {
+        advise(
+            err,
+            format_args!(
+                "note: {} of {} operations landed or were sent before this failure (listed above); rerunning adopts \
+                 what landed and retries the rest\n",
+                reached.len(),
+                capability.intent().operations().len()
+            ),
+        );
+    }
+    Ok(result?)
+}
+
+/// One stderr line for a step of the run.
+fn progress_line(id: &ReleaseOperationId, step: OperationStep) -> String {
+    let (label, suffix) = match step {
+        OperationStep::Done => (style::paint(style::NEW, "done:"), ""),
+        OperationStep::Sent => (
+            style::paint(style::DIM, "sent:"),
+            " (waiting for the registry to show it)",
+        ),
+        OperationStep::Adopted => {
+            // An adopted registry version is a warning: it may not be what this run would have published.
+            let published = match &id.role {
+                ReleaseOperationRole::RegistryPublish { .. } => Some(&id.package),
+                ReleaseOperationRole::PlatformPublish { platform, .. } => Some(platform.name()),
+                ReleaseOperationRole::Tag
+                | ReleaseOperationRole::ForgeRelease
+                | ReleaseOperationRole::ArtifactUpload { .. }
+                | ReleaseOperationRole::ForgePublish => None,
+            };
+            if let Some(package) = published {
+                let label = style::severity_label(callisto_model::DiagnosticSeverity::Warning);
+                return format!("{label} {package} {} is already published; skipping\n", id.version);
+            }
+            (style::paint(style::DIM, "already there:"), "")
+        }
+    };
+    format!(
+        "{label} {} {}, {}{suffix}\n",
+        id.package,
+        id.version,
+        describe_operation(id)
+    )
+}
+
 fn advise_warning(err: &mut dyn std::io::Write, message: &str) {
     let label = style::severity_label(callisto_model::DiagnosticSeverity::Warning);
     let line = crate::color::for_stderr(&format!("{label} {message}\n"));
@@ -388,7 +450,7 @@ fn render_release_plan(intent: &ReleaseIntentV1) -> String {
             style::paint(style::NEW, &entry.target_version),
         ));
         for operation in intent.operations().iter().filter(|op| op.id().package == entry.package) {
-            out.push_str(&format!("    - {}\n", describe_operation(operation)));
+            out.push_str(&format!("    - {}\n", describe_operation(operation.id())));
         }
     }
     out
@@ -765,7 +827,7 @@ fn plan(args: ReleasePlanArgs, global: &GlobalArgs) -> Result<ExitCode, CliError
     Ok(ExitCode::SUCCESS)
 }
 
-fn execute(args: ReleaseExecuteArgs, global: &GlobalArgs) -> Result<ExitCode, CliError> {
+fn execute(args: ReleaseExecuteArgs, global: &GlobalArgs, err: &mut dyn std::io::Write) -> Result<ExitCode, CliError> {
     // Inputs and the receipt destination are checked before the first effect; a provider failure
     // mid-run still leaves landed effects without a receipt, and a rerun adopts them.
     let receipt = OutputFile::new(
@@ -821,7 +883,7 @@ fn execute(args: ReleaseExecuteArgs, global: &GlobalArgs) -> Result<ExitCode, Cl
     let root = source_workspace.root.clone();
     let locator = IgnoreWalkLocator::new(&root);
     let capability = validate_release_intent(&root, &locator, &runner, intent)?;
-    let state = execute_release(&capability, &permit, &envelope, verified_artifacts.as_ref())?;
+    let state = execute_reporting(&capability, &permit, &envelope, verified_artifacts.as_ref(), err)?;
     let receipt_document =
         ReleaseReceiptV1::from_state(capability.intent(), &state).map_err(|error| CliError::ReleaseReceiptIssue {
             detail: error.to_string(),
