@@ -66,7 +66,8 @@ fn main() -> ExitCode {
             let stderr = &mut std::io::stderr();
             if cli.global.format == callisto_cli::cli::OutputFormat::Json {
                 let report = callisto_cli::error::format_error_json(command_name, cli.global.dry_run, &err);
-                let text = serde_json::to_string_pretty(&report).expect("the error envelope serializes");
+                let terminal = std::io::IsTerminal::is_terminal(&std::io::stderr());
+                let text = callisto_cli::output::json_text(&report, terminal);
                 advise(stderr, format_args!("{text}\n"));
             } else {
                 let indeterminate = matches!(

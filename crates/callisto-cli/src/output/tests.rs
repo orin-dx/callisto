@@ -24,11 +24,11 @@ impl callisto_model::Report for FakeReport {
 fn emit_report_injects_command_schema_version_and_dry_run() {
     let mut buf = Vec::new();
     emit_report(&mut buf, &FakeReport { value: 7 }, false).unwrap();
-    let text = String::from_utf8(buf).unwrap();
-    assert!(text.contains("\"command\": \"fake-report\""), "got:\n{text}");
-    assert!(text.contains("\"schemaVersion\": 1"), "got:\n{text}");
-    assert!(text.contains("\"dryRun\": false"), "got:\n{text}");
-    assert!(text.contains("\"value\": 7"), "got:\n{text}");
+    let json: serde_json::Value = serde_json::from_slice(&buf).unwrap();
+    assert_eq!(
+        json,
+        serde_json::json!({"command": "fake-report", "schemaVersion": 1, "dryRun": false, "value": 7})
+    );
 }
 
 /// The payload's own `schemaVersion` field must not survive alongside the
@@ -39,7 +39,8 @@ fn emit_report_does_not_duplicate_schema_version_key() {
     emit_report(&mut buf, &FakeReport { value: 1 }, true).unwrap();
     let text = String::from_utf8(buf).unwrap();
     assert_eq!(text.matches("\"schemaVersion\"").count(), 1, "got:\n{text}");
-    assert!(text.contains("\"dryRun\": true"), "got:\n{text}");
+    let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(json["dryRun"], true, "got:\n{text}");
 }
 
 /// Against a real closed pipe the raw write fails with `BrokenPipe` (so the test reproduces the condition), and
@@ -97,4 +98,11 @@ fn report_trait_accessors_expose_schema_version_and_diagnostics() {
 fn log_line_does_not_panic_for_either_output_format() {
     log_line(OutputFormat::Json, "to stderr").unwrap();
     log_line(OutputFormat::Text, "to stdout").unwrap();
+}
+
+#[test]
+fn json_is_indented_only_for_a_terminal() {
+    let value = serde_json::json!({"a": 1});
+    assert_eq!(super::json_text(&value, false), r#"{"a":1}"#);
+    assert_eq!(super::json_text(&value, true), "{\n  \"a\": 1\n}");
 }
