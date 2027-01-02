@@ -1,0 +1,263 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MBA4S7H8ECXMDDYMPYBNB5K5",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-02T02:49:00.982823Z",
+  "branch": "wp-cli-output",
+  "checkpoints_count": 17,
+  "save_step_count": 1,
+  "files_touched": [
+    ".changeset/quick-otters-dash.md",
+    "Cargo.lock",
+    "crates/callisto-cli/Cargo.toml",
+    "crates/callisto-cli/src/cli.rs",
+    "crates/callisto-cli/src/color.rs",
+    "crates/callisto-cli/src/color/tests.rs",
+    "crates/callisto-cli/src/commands/init.rs",
+    "crates/callisto-cli/src/commands/init/tests.rs",
+    "crates/callisto-cli/src/commands/matrix.rs",
+    "crates/callisto-cli/src/commands/release.rs",
+    "crates/callisto-cli/src/commands/release/tests.rs",
+    "crates/callisto-cli/src/commands/snapshot.rs",
+    "crates/callisto-cli/src/commands/status.rs",
+    "crates/callisto-cli/src/commands/version.rs",
+    "crates/callisto-cli/src/lib.rs",
+    "crates/callisto-cli/src/render/mod.rs",
+    "crates/callisto-cli/src/render/tests.rs",
+    "crates/callisto-cli/src/style.rs",
+    "crates/callisto-cli/tests/color_output_tests.rs",
+    "crates/callisto-cli/tests/config_provenance_e2e_tests.rs",
+    "docs/specs/cli.json",
+    "docs/specs/release.json"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-sonnet-5-6",
+  "turn_id": "4bc81d7d23fa",
+  "previous_checkpoint_id": "01MB9FG389C739YQ3VAYK13F4W",
+  "checkpoint_transcript_start": 23152,
+  "transcript_lines_at_start": 23152,
+  "compact_transcript_start": 1595,
+  "token_usage": {
+    "input_tokens": 150,
+    "cache_creation_tokens": 656885,
+    "cache_read_tokens": 18387234,
+    "output_tokens": 63442,
+    "api_call_count": 75,
+    "subagent_tokens": {
+      "input_tokens": 96,
+      "cache_creation_tokens": 408072,
+      "cache_read_tokens": 4285794,
+      "output_tokens": 52799,
+      "api_call_count": 48
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 2464,
+    "cache_creation_tokens": 6785137,
+    "cache_read_tokens": 284331913,
+    "output_tokens": 809957,
+    "api_call_count": 1232,
+    "subagent_tokens": {
+      "input_tokens": 2838,
+      "cache_creation_tokens": 5495948,
+      "cache_read_tokens": 143146709,
+      "output_tokens": 803469,
+      "api_call_count": 1403
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 812,
+    "layers": {
+      "betterleaks": 49,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 722,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01TXGzVNKDGyeCxYJnqKkSMN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5c869fe57b1b",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 14254,
+        "end": 14255,
+        "entry_ids": [
+          "fc1e3c2f-ef02-4125-9e9b-3a08188d9642"
+        ],
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:27:31.732284Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "bd713a226bb3",
+      "timestamp": "2026-12-31T17:27:31.732284Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:28:27.393926Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "0eda8fe047a0",
+      "timestamp": "2026-12-31T17:28:27.393926Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:29:50.669747Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "86c0a3ebb736",
+      "timestamp": "2026-12-31T17:29:50.669747Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01RNMxZnGjHnkwt6qvroDBCb",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:pr"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "b89977a4f95d",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 16572,
+        "end": 16573,
+        "entry_ids": [
+          "cb972072-e248-465f-bc07-39c36dec5fef"
+        ],
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:pr",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 150
+  },
+  "summary": {
+    "intent": "Reconsider Callisto's release management for an agentic development world (release PR churn, release timing, hotfixes, sensible defaults and onboarding), then make the CLI output well designed with colour and spacing.",
+    "outcome": "Merged trail 729 (#783-#790) and confirmed #781 (0.26.0) is ready to merge. Three research agents produced evidence and a design write-up (private artifact) that found real hotfix-path defects. An adoption ladder was laid out, and a restyled CLI output (style module, aligned layout, colour only on TTY) was gated, committed, pushed and opened as a trail.",
+    "learnings": {
+      "repo": [
+        "Generated workflows must be regenerated with `callisto init` in the same commit as a Callisto pin bump; bumping the pin alone silently skips releases (after the #789 `pending`->`commits` rename).",
+        "Release workflow measurement (62 merges since Dec 25): release PR refresh costs ~1.5 runner-min per merge; Release Preflight was cancelled 34/62 times; 33 of 36 release-PR CI runs sat at `action_required`. Regeneration is cheap; the cost is attention.",
+        "Hotfix path is unsafe today: a hotfix and main can compute the same version, so main consumes the changeset and reports 'Nothing to release' (silent loss).",
+        "Hotfix path is unsafe today: all base branches share the `callisto/version-packages` release PR branch, and creation failure force-PATCHes it, overwriting main's release PR.",
+        "Hotfix path is unsafe today: callisto passes no `--tag` for stable npm versions, so a hotfix published after a higher version is refused by npm (read in source, not run), possibly after cargo already published.",
+        "Merging a hotfix branch back before it is tagged makes `release pending` report the merge commit, and planning fails with E165.",
+        "Repo release workflow is main-only (push trigger, gate requires refs/heads/main, version-pr passes branch: main); generated templates fill a single `__BRANCH__`.",
+        "Subset-of-changesets release is unsupported: `version` takes no selection, `.changeset/config.json` `ignore` had no effect, and `callisto.toml` rejects `ignore` (E325). The workaround is moving a changeset out and back.",
+        "Pre mode merged back from a hotfix branch silently puts main in pre mode (pre.json carried over); run `pre exit` on the branch first.",
+        "Release history since 2026-11-01: 11 releases, median gap 3.6 days, median 17 changesets per release.",
+        "The validate action already fences `status` output in a Markdown summary, so the aligned column output is safe there.",
+        "`release --dry-run` leaked ANSI escape codes into pipes via a raw sink; fixed during the CLI restyle. The `[DRY-RUN]` marker is shared across commands and was kept.",
+        "Output-text changes need `just workflow-contracts`, `just test-release-action-binary` and `just test-problem-matcher`, since CI runs them."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-cli/src/style.rs",
+          "finding": "New small style module: one aligned layout for all renderers, colour stripped when not on a terminal, boxed tables removed."
+        },
+        {
+          "path": "crates/callisto-cli/src/commands/release.rs",
+          "finding": "`release --dry-run` wrote escape codes to non-TTY output through a raw sink; fixed in the restyle."
+        },
+        {
+          "path": ".github/actions/callisto-action/tests/test_release_pr_decide_binary_contract.sh",
+          "finding": "Contract test still read the removed `ok` key from release-pr verify output, which broke #787 CI; fixed by relying on exit status."
+        }
+      ],
+      "workflow": [
+        "Merge parallel agent branches locally and run the full gate set, including CI-only recipes, before pushing once; this caught a contract-test break the audit missed.",
+        "In zsh, `\"$1:refs/...\"` applies the `:r` modifier; use `\"${sha}:refs/heads/${br}\"`. Validate PR numbers before `gh pr edit`, since an empty number edits the current branch's PR (it overwrote #787's title and body).",
+        "Subagent research came through summarising fetchers and needed corrections: the '741% vs 20%' NBER figure applies only to interactive agents in an older version, and the 'What Will Replace Pull Requests?' paper says nothing about releases. Label claims by how they were read.",
+        "Findings from hands-on throwaway-repo tests of the current product were more valuable than the literature search; no study of release timing or hotfixes under agentic development exists.",
+        "Plan for parallel agentic work: settle the semantic model in an ADR first (release line, taken version, channel, pending release, all derived from git tags and branches rather than stored), then run themed trails in parallel with one agent, worktree and branch per lane."
+      ]
+    },
+    "friction": null,
+    "open_items": null
+  }
+}

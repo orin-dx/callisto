@@ -1,0 +1,14 @@
+{
+  "tool_use_id": "toolu_01LoP31GbzN6W8suZLumL88r",
+  "agent_id": "ace794b6c58020b63",
+  "task_description": "Test Callisto hotfix and timing behaviour",
+  "token_usage": {
+    "input_tokens": 44,
+    "cache_creation_tokens": 148308,
+    "cache_read_tokens": 2174334,
+    "output_tokens": 24821,
+    "api_call_count": 22
+  },
+  "started_at": "2027-01-01T13:29:53.082305-08:00",
+  "completed_at": "2027-01-01T13:35:59.036043-08:00"
+}

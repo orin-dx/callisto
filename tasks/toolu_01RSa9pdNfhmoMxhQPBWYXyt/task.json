@@ -1,0 +1,14 @@
+{
+  "tool_use_id": "toolu_01RSa9pdNfhmoMxhQPBWYXyt",
+  "agent_id": "a16249477813fd5b2",
+  "task_description": "Rename two JSON output keys",
+  "token_usage": {
+    "input_tokens": 40,
+    "cache_creation_tokens": 106223,
+    "cache_read_tokens": 1508676,
+    "output_tokens": 10546,
+    "api_call_count": 20
+  },
+  "started_at": "2027-01-01T12:30:40.377234-08:00",
+  "completed_at": "2027-01-01T12:36:48.157616-08:00"
+}

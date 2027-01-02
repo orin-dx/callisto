@@ -1,0 +1,14 @@
+{
+  "tool_use_id": "toolu_01QngF4DoQoKtxLxGhsbmKZ4",
+  "agent_id": "a93dcc0b355ed975a",
+  "task_description": "Survey release tools and practices",
+  "token_usage": {
+    "input_tokens": 16,
+    "cache_creation_tokens": 126227,
+    "cache_read_tokens": 590842,
+    "output_tokens": 12598,
+    "api_call_count": 8
+  },
+  "started_at": "2027-01-01T13:29:52.697949-08:00",
+  "completed_at": "2027-01-01T13:31:48.934635-08:00"
+}

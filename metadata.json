@@ -1,0 +1,72 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MBA4S7H8ECXMDDYMPYBNB5K5",
+  "strategy": "manual-commit",
+  "branch": "wp-cli-output",
+  "checkpoints_count": 17,
+  "files_touched": [
+    ".changeset/quick-otters-dash.md",
+    "Cargo.lock",
+    "crates/callisto-cli/Cargo.toml",
+    "crates/callisto-cli/src/cli.rs",
+    "crates/callisto-cli/src/color.rs",
+    "crates/callisto-cli/src/color/tests.rs",
+    "crates/callisto-cli/src/commands/init.rs",
+    "crates/callisto-cli/src/commands/init/tests.rs",
+    "crates/callisto-cli/src/commands/matrix.rs",
+    "crates/callisto-cli/src/commands/release.rs",
+    "crates/callisto-cli/src/commands/release/tests.rs",
+    "crates/callisto-cli/src/commands/snapshot.rs",
+    "crates/callisto-cli/src/commands/status.rs",
+    "crates/callisto-cli/src/commands/version.rs",
+    "crates/callisto-cli/src/lib.rs",
+    "crates/callisto-cli/src/render/mod.rs",
+    "crates/callisto-cli/src/render/tests.rs",
+    "crates/callisto-cli/src/style.rs",
+    "crates/callisto-cli/tests/color_output_tests.rs",
+    "crates/callisto-cli/tests/config_provenance_e2e_tests.rs",
+    "docs/specs/cli.json",
+    "docs/specs/release.json"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 150,
+    "cache_creation_tokens": 656885,
+    "cache_read_tokens": 18387234,
+    "output_tokens": 63442,
+    "api_call_count": 75,
+    "subagent_tokens": {
+      "input_tokens": 96,
+      "cache_creation_tokens": 408072,
+      "cache_read_tokens": 4285794,
+      "output_tokens": 52799,
+      "api_call_count": 48
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 812,
+    "layers": {
+      "betterleaks": 49,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 722,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "5021e40e4526488936f6de2a40ec8634323cae82"
+  ]
+}
