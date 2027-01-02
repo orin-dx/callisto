@@ -1,7 +1,9 @@
 use std::io;
 
 use callisto_graph::config::ResolvedConfig;
-use callisto_model::{BumpReason, ComposePrBodyReport, InitReport, SnapshotReport, StatusReport, VersionReport};
+use callisto_model::{
+    BumpReason, ComposePrBodyReport, DiagnosticSeverity, InitReport, SnapshotReport, StatusReport, VersionReport,
+};
 use clap::builder::styling::Style;
 
 use crate::style;
@@ -71,7 +73,16 @@ pub fn render_status<W: io::Write>(report: &StatusReport, w: &mut W) -> io::Resu
     }
     // The exit code gates on errors only, so the summary line and the JSON `pending` count show pending state.
     writeln!(w, "\n{} package(s) pending", report.pending)?;
-    render_diagnostics(&report.diagnostics, None, w)
+    render_diagnostics(&report.diagnostics, None, w)?;
+    // An error has its own help, which comes first.
+    let blocked = report
+        .diagnostics
+        .iter()
+        .any(|d| d.severity == DiagnosticSeverity::Error);
+    if report.pending > 0 && !blocked {
+        writeln!(w, "\nNext: `callisto version --dry-run` previews the release.")?;
+    }
+    Ok(())
 }
 
 /// Why a package is bumped, in a few words.

@@ -429,3 +429,21 @@ fn render_version_says_why_each_package_bumps() {
         .collect();
     assert_eq!(reasons, ["1 changeset", "pre mode rc"], "got:\n{text}");
 }
+
+#[test]
+fn render_status_names_the_next_command_only_while_work_is_pending() {
+    let text = |pending| {
+        let report = StatusReport {
+            schema_version: callisto_model::SCHEMA_VERSION,
+            has_changesets: pending > 0,
+            pending,
+            packages: vec![],
+            diagnostics: vec![],
+        };
+        let mut out = Vec::new();
+        render_status(&report, &mut out).unwrap();
+        plain(out)
+    };
+    assert!(text(1).ends_with("\nNext: `callisto version --dry-run` previews the release.\n"));
+    assert_eq!(text(0), text(0).replace("Next:", ""));
+}
