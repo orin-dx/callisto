@@ -299,6 +299,13 @@ fn yes_alone_versions_independently_and_writes_the_workflow() {
     assert!(run.out.contains("Next steps"), "{}", run.out);
     assert!(run.out.contains("callisto add"), "{}", run.out);
     assert!(run.out.contains(ACTIONS_PR_SETTING), "{}", run.out);
+    assert!(run.out.contains("gh secret set CARGO_REGISTRY_TOKEN\n"), "{}", run.out);
+    assert!(
+        run.out.contains("https://github.com/example/tools/settings/actions\n"),
+        "{}",
+        run.out
+    );
+    assert!(!run.out.contains("trusted publishing"), "{}", run.out);
 }
 
 /// The repository setting the generated workflow needs to open its release PR.

@@ -597,7 +597,7 @@ fn version_with_only_an_unknown_package_changeset_does_not_say_none_are_pending(
     let output = format!("{stdout}{stderr}");
     assert_eq!(exit, Some(0), "{output}");
     assert!(
-        output.contains("No changeset could be applied: 1 skipped for naming an unknown package"),
+        output.contains("No changeset could be applied: 1 skipped for a package name that could not be used"),
         "{output}"
     );
     assert!(!output.contains("No pending changesets"), "{output}");
