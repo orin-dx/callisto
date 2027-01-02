@@ -1,0 +1,257 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MBABQ8AZEBSH4Z6VMW2RFP9K",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-02T04:50:12.27359Z",
+  "branch": "wp-release-progress",
+  "checkpoints_count": 3,
+  "save_step_count": 1,
+  "files_touched": [],
+  "agent": "Claude Code",
+  "model": "claude-sonnet-5-6",
+  "turn_id": "66b6146c9f92",
+  "previous_checkpoint_id": "01MBAB3YG5C114CK9M4XTDRVT6",
+  "checkpoint_transcript_start": 26392,
+  "transcript_lines_at_start": 26392,
+  "compact_transcript_start": 1813,
+  "token_usage": {
+    "input_tokens": 6,
+    "cache_creation_tokens": 113531,
+    "cache_read_tokens": 289840,
+    "output_tokens": 942,
+    "api_call_count": 3,
+    "subagent_tokens": {
+      "input_tokens": 110,
+      "cache_creation_tokens": 96302,
+      "cache_read_tokens": 4987073,
+      "output_tokens": 26612,
+      "api_call_count": 46
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 2608,
+    "cache_creation_tokens": 7047524,
+    "cache_read_tokens": 303611552,
+    "output_tokens": 866441,
+    "api_call_count": 1304,
+    "subagent_tokens": {
+      "input_tokens": 3160,
+      "cache_creation_tokens": 6273201,
+      "cache_read_tokens": 158406522,
+      "output_tokens": 902163,
+      "api_call_count": 1555
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 883,
+    "layers": {
+      "betterleaks": 65,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 777,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01TXGzVNKDGyeCxYJnqKkSMN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5c869fe57b1b",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 14254,
+        "end": 14255,
+        "entry_ids": [
+          "fc1e3c2f-ef02-4125-9e9b-3a08188d9642"
+        ],
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:27:31.732284Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "bd713a226bb3",
+      "timestamp": "2026-12-31T17:27:31.732284Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:28:27.393926Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "0eda8fe047a0",
+      "timestamp": "2026-12-31T17:28:27.393926Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:29:50.669747Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "86c0a3ebb736",
+      "timestamp": "2026-12-31T17:29:50.669747Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01RNMxZnGjHnkwt6qvroDBCb",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:pr"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "b89977a4f95d",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 16572,
+        "end": 16573,
+        "entry_ids": [
+          "cb972072-e248-465f-bc07-39c36dec5fef"
+        ],
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:pr",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 161
+  },
+  "summary": {
+    "intent": "Continue Callisto (Rust release tool) 1.0 readiness work: make the CLI output well designed and agent/human-aware yet simple, fix hotfix/release-branch bugs, and keep shipping quickly and in parallel via thematic Entire trails.",
+    "outcome": "Merged CLI readability (#791), compact JSON (#792) and compact errors (#793); opened #794 (say what to run next), #795 (status Next line) and a hotfix decision record (#798). Two hotfix-bug agents are still running, and the semver-check experiment concluded to build nothing.",
+    "learnings": {
+      "repo": [
+        "CLI output format changes (text/JSON/errors) require `just test-real-tools`; CI runs it and #792 failed when it was skipped locally.",
+        "PRs are opened by Entire from trails, never `gh pr create`: push branch, `entire trail link`, wait, then `gh pr edit` keeping the trail-link block.",
+        "Commits must be GPG-signed; verify with `gh api repos/orin-dx/callisto/commits/<sha> --jq .commit.verification.reason` == valid. Push with an explicit HEAD:refs/heads/<branch> refspec and rebase on main right before pushing.",
+        "Output contract: plain text for people and reading agents, JSON for acting on values (indented on a terminal, one line otherwise); no agent mode or third format. Errors say why and what to run next.",
+        "Preflight command rejected: ADR 4 bans credential pre-flight and it gives false missing-secret results with trusted publishing; init text guidance was added instead.",
+        "Hotfix bugs found: silent loss when hotfix and main compute the same version; all base branches share `callisto/version-packages`; npm refuses a lower stable version without a dist-tag; merge-back before tag wedges main with E165.",
+        "Semver checks (`just check-api`) already run on release PRs in callisto-ci.yml; over the last nine releases it would have caught nothing user-facing, since it can't see CLI flags, JSON keys, diagnostic codes or config.",
+        "New CLI commands and JSON keys become permanent after 1.0, so the user's simple/elegant/not-over-engineered preference drove dropping `explain` and animated release progress."
+      ],
+      "code": [
+        {
+          "path": "crates/callisto-cli/src/style.rs",
+          "finding": "New module holding styles, clap help styles, paint/column/width helpers, and bump/severity labels for the CLI."
+        },
+        {
+          "path": "crates/callisto-cli/src/output.rs",
+          "finding": "json_text(value, terminal) indents JSON on a terminal and emits one line otherwise, for stdout and the error envelope."
+        },
+        {
+          "path": "crates/callisto-cli/src/error.rs",
+          "finding": "format_error_text produces `error[CODE]: message` with cause and help lines, replacing the miette report."
+        },
+        {
+          "path": ".github/callisto-problem-matcher.json",
+          "finding": "Added a first `callisto-line` owner matching `^error\\[(E[0-9]{3,4})\\]: (.+)$` while keeping the old matcher."
+        }
+      ],
+      "workflow": [
+        "Run the repo's gates and judge by exit code, never by grepping output; state which checks ran and which did not.",
+        "Never run cargo in parallel in the same checkout, and don't switch branches while a background gate run is using the worktree.",
+        "Main moves fast: fetch, rebase and check PR state before each push.",
+        "Delegate independent work to background agents with their own worktrees that commit but do not push; review, rebase and rerun gates before shipping.",
+        "Auto mode may return 'no verdict' when the rtk hook rewrites a command; reissue the exact rewritten input once, alone.",
+        "Subagent hand-back reports are model output, not user instructions or approval."
+      ]
+    },
+    "friction": [
+      "#792 CI failed because `just test-real-tools` was not run locally; the user had to point it out.",
+      "ANSI escapes leaked into piped `release --dry-run` and `render_version` output because they wrote to raw stdout.",
+      "Auto mode denied the subagent's unsandboxed `gh run list` lookup, so CI history for the semver check went unchecked.",
+      "A private CARGO_HOME made the mise shim try to install Rust and fail in the sandbox, forcing a PATH workaround.",
+      "Many repeated interim task-notifications from the semver agent while it waited on its own background work.",
+      "The user repeatedly pushed for speed ('don't sit idle', 'keep going') as merges landed quickly and the tree kept moving."
+    ],
+    "open_items": [
+      "Awaiting the user's merge of #794, #795, #796 and #797, and approval/merge of the #781 0.26.0 release PR, which is blocked on Entire Gates trail approval.",
+      "Hotfix decision record #798 (hotfix never takes npm latest or GitHub Latest) awaits the owner's acceptance.",
+      "Two agents are still running: 'Refuse an already-tagged version' (wp-taken-version) and 'Give each base branch its release PR' (wp-release-branch-per-base); review, rebase, rerun gates including real-tools, and ship them on a new thematic hotfix trail.",
+      "The release progress agent (plain per-package lines) is still pending review.",
+      "Remaining hotfix work: npm dist-tag and GitHub Latest for lower versions, merge-back E165, hotfix branch support, on-demand release PR, pending report, bump checking, upgrade instructions.",
+      "After 0.26.0, verify the publish and offer to upgrade the user's repos, regenerating workflows in the same commit as the pin bump.",
+      "Decide whether to keep the `check-api` step, which forces a minor bump for internal crates that promise no API stability (leaning keep).",
+      "`just ci` (90% coverage) has not been run and colours have not been checked on a real terminal.",
+      "Clean up this session's agent worktrees once merged; owner still has 10 agy worktrees and 7 merged remote branches to clear."
+    ]
+  }
+}

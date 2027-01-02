@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01QCBBoQtuQSkjM89UC994dR",
+  "agent_id": "a5b77cf2fa78111f4",
+  "subagent_type": "general-purpose",
+  "task_description": "Test semver checks on past releases",
+  "token_usage": {
+    "input_tokens": 98,
+    "cache_creation_tokens": 123064,
+    "cache_read_tokens": 3619685,
+    "output_tokens": 15331,
+    "api_call_count": 40
+  },
+  "started_at": "2027-01-01T20:38:25.785121-08:00",
+  "completed_at": "2027-01-01T20:41:58.555083-08:00"
+}
