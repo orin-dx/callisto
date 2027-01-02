@@ -1,0 +1,213 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MBA7E8296N3FYX678T9BNZ4H",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-02T03:35:13.15483Z",
+  "branch": "wp-error-format",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    ".changeset/eager-badgers-strut.md"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-sonnet-5-6",
+  "turn_id": "e5386bba3ac0",
+  "previous_checkpoint_id": "01MBA737H9NC84EN2HZKS4DCQ4",
+  "checkpoint_transcript_start": 25435,
+  "transcript_lines_at_start": 25435,
+  "compact_transcript_start": 1757,
+  "token_usage": {
+    "input_tokens": 4,
+    "cache_creation_tokens": 2526,
+    "cache_read_tokens": 532038,
+    "output_tokens": 1103,
+    "api_call_count": 2
+  },
+  "session_token_usage": {
+    "input_tokens": 2534,
+    "cache_creation_tokens": 6837683,
+    "cache_read_tokens": 292776492,
+    "output_tokens": 837075,
+    "api_call_count": 1267,
+    "subagent_tokens": {
+      "input_tokens": 2838,
+      "cache_creation_tokens": 5495948,
+      "cache_read_tokens": 143146709,
+      "output_tokens": 803469,
+      "api_call_count": 1403
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 826,
+    "layers": {
+      "betterleaks": 53,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 732,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01TXGzVNKDGyeCxYJnqKkSMN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5c869fe57b1b",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 14254,
+        "end": 14255,
+        "entry_ids": [
+          "fc1e3c2f-ef02-4125-9e9b-3a08188d9642"
+        ],
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:27:31.732284Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "bd713a226bb3",
+      "timestamp": "2026-12-31T17:27:31.732284Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:28:27.393926Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "0eda8fe047a0",
+      "timestamp": "2026-12-31T17:28:27.393926Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:29:50.669747Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "86c0a3ebb736",
+      "timestamp": "2026-12-31T17:29:50.669747Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01RNMxZnGjHnkwt6qvroDBCb",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:pr"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "b89977a4f95d",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 16572,
+        "end": 16573,
+        "entry_ids": [
+          "cb972072-e248-465f-bc07-39c36dec5fef"
+        ],
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:pr",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 153
+  },
+  "summary": {
+    "intent": "Fix issue #792 and prepare the error format change so it is ready to ship once the dependent PR #791 merges.",
+    "outcome": "#792 was fixed. A changeset (.changeset/eager-badgers-strut.md) was added for the error format work, all gates passed, and the change was committed locally with the push held until #791 merges.",
+    "learnings": {
+      "repo": [
+        "The repo uses changesets (.changeset/*.md) to record release notes for changes.",
+        "The repo has multiple gates (checks) that must pass before committing or pushing, and CI is checked after the commit."
+      ],
+      "code": [],
+      "workflow": [
+        "When work depends on an unmerged PR, commit locally and hold the push until the dependency merges.",
+        "Run all gates after adding a changeset and before committing."
+      ]
+    },
+    "friction": [
+      "The error format work is blocked on #791 merging, so it could not be pushed."
+    ],
+    "open_items": [
+      "Push the local commit once #791 merges.",
+      "Verify CI after the push, since only the local commit was made.",
+      "The details of the error format change are not visible in the transcript and should be confirmed."
+    ]
+  }
+}
