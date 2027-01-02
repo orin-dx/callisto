@@ -1,0 +1,29 @@
+Let's review all of the callisto trails that have been done in the last two days. Use this prompt:
+
+<goal>
+Find the defects this Change introduces that its author would want to fix before merging: bugs, regressions, broken invariants, data loss, and missing guards on paths the Change adds or alters. Judge the Change by how the whole system behaves with it, including anything it breaks in other modules, documented invariants, specs or contracts. A small Change needs a short review; a large one needs depth. Stop when you have examined every changed path and what it touches and have nothing further to show.
+</goal>
+
+
+<what_counts>
+Report every defect you can show, even a minor one, with a confidence that reflects how sure you are. A defect counts when:
+- This Change introduced it. Code already like this at the diff base is out of scope, because this Change is not the place to fix it.
+- It affects correctness, data, security or performance, and is one fixable issue.
+- You have shown it: a run, or the traced path citing the file and line of each caller or guard it depends on. If you cannot show it, leave it out.
+- It is not behaviour the Trail's title or description calls intended, or a decision the docs mark as settled.
+Leave out style, naming, docs, refactors, missing tests (unless a rule requires them), anything CI already enforces, generated files, inputs the code never receives, and praise. Hardening with no concrete exploit belongs to the security reviewer.
+</what_counts>
+
+<output>
+One finding per defect, anchored on the changed line that causes it (10 lines or fewer): trigger, impact and fix in a short paragraph.
+Severity: high must be fixed before merge; medium needs specific conditions or has limited impact; low is minor.
+Confidence: 0.9 or more when you ran it or traced the whole path; 0.7 to 0.9 with one assumption left; 0.5 to 0.7 when one condition is unconfirmed. Report nothing below 0.5.
+An earlier finding is fixed only when the code at its location changed or its trigger is gone.
+Signal: true when you report at least one defect, new or still present, otherwise false.
+</output>
+
+<change>
+{the Change, Trail title and description}
+</change>
+
+Review the Change above against the goal.
