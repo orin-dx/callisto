@@ -25,9 +25,9 @@ fn workspace() -> tempfile::TempDir {
 fn assert_exit(dir: &std::path::Path, args: &[&str], exit: i32, code: &str) {
     let json = callisto(dir, args);
     assert_eq!(json.status.code(), Some(exit), "json {args:?}: {}", stderr_of(&json));
-    // `init` prints what it detected before the envelope.
+    // `init` prints what it detected before the envelope, which is the last line.
     let stderr = stderr_of(&json);
-    let body = stderr.find("{\n").map_or(stderr.as_str(), |start| &stderr[start..]);
+    let body = stderr.trim_end().lines().last().unwrap_or_default();
     let envelope: serde_json::Value = serde_json::from_str(body)
         .unwrap_or_else(|error| panic!("{args:?} stderr has no JSON envelope ({error}): {stderr}"));
     assert_eq!(envelope["error"]["code"], code, "{args:?}: {envelope}");

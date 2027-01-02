@@ -187,8 +187,12 @@ impl Release {
             "the run must fail\n{}",
             self.failure_context(output)
         );
-        assert!(
-            stderr_of(output).contains(&format!("\"code\": \"{code}\"")),
+        let stderr = stderr_of(output);
+        let envelope = stderr.trim_end().lines().last().unwrap_or_default();
+        let envelope: serde_json::Value = serde_json::from_str(envelope).unwrap_or_default();
+        assert_eq!(
+            envelope["error"]["code"],
+            code,
             "expected {code}\n{}",
             self.failure_context(output)
         );

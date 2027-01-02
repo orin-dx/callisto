@@ -36,8 +36,22 @@ pub fn emit_report<W: io::Write, R: callisto_model::Report>(w: &mut W, val: &R, 
         command: R::COMMAND,
         dry_run,
     })?;
-    let text = serde_json::to_string_pretty(&value)?;
-    writeln!(w, "{text}")
+    writeln!(w, "{}", json_text(&value, stdout_is_terminal()))
+}
+
+/// JSON as a stream should carry it: indented for someone at a terminal, one line for a program reading it.
+pub fn json_text(value: &serde_json::Value, terminal: bool) -> String {
+    if terminal {
+        format!("{value:#}")
+    } else {
+        value.to_string()
+    }
+}
+
+/// Whether someone is reading stdout at a terminal.
+#[expect(clippy::disallowed_methods, reason = "only asks whether stdout is a terminal")]
+fn stdout_is_terminal() -> bool {
+    io::IsTerminal::is_terminal(&io::stdout())
 }
 
 /// Standard output as every command writes it. A reader that closes it early (`callisto status | head`) ends the
