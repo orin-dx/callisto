@@ -33,7 +33,7 @@ pub use release_artifacts::{
 pub use release_decision::{
     derive_release_commit_decision, derive_release_decision, derive_selected_release_decision, pending_version_work,
 };
-pub use release_execution::execute_release;
+pub use release_execution::{execute_release, OperationStep};
 pub use snapshot::{plan_snapshot, validate_tag};
 pub use status::{status, StatusOptions};
 pub use version::{
