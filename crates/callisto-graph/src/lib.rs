@@ -167,7 +167,10 @@ fn require_product_package(graph: &ManifestWalkResolver, product: &PackageId) ->
         return Ok(());
     }
     Err(ConfigError::InvalidProductRelease {
-        detail: format!("product-package `{product}` is not a package in this workspace"),
+        detail: format!(
+            "product-package `{product}` is not a package in this workspace. {}",
+            error::workspace_packages(graph.identity().native_ids())
+        ),
     }
     .into())
 }

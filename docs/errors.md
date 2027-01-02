@@ -162,7 +162,7 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 | E063 | Failed to write a changelog file |
 | E100 | Duplicate package ID across manifests, or two paths declare names a registry normalizes to the same project |
 | E101 | A package's explicit `tag-template` collides with another package's default tags |
-| E102 | Named package was not found in the workspace (suggests up to three close matches when available) |
+| E102 | Named package was not found in the workspace (suggests up to three close matches, otherwise lists workspace packages) |
 | E103 | A bare package name matches more than one package; use its qualified `ecosystem/name` ID |
 | E104 | Dependency cycle detected among workspace packages |
 | E105 | Version cascade failed to converge after its iteration limit |
@@ -217,7 +217,7 @@ Retired codes (never emitted and never reused): E008, E016, E036, E042, E043, E0
 | E024 | Failed to start external program |
 | E025 | External program timed out (publish commands default to `15m`; configure `publish-timeout` under `[registries]`. A lockfile refresh is stopped after `15m`) |
 | E026 | Git commit walk failed |
-| E051 | Git command failed |
+| E051 | Git command failed, or the repository has no commits yet |
 | E052 | Git reference or tag was not found |
 | E059 | Staged content no longer matches the Git index |
 | E157 | Registry reported a publish succeeded, but the version did not appear within `confirm-timeout` (default 6m for npm/PyPI, 2m for Cargo) |

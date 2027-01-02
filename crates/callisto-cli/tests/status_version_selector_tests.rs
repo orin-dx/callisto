@@ -558,12 +558,47 @@ fn add_for_a_package_in_the_wrong_ecosystem_suggests_the_qualified_name() {
 }
 
 #[test]
-fn add_for_a_package_nothing_is_close_to_keeps_the_plain_help() {
+fn add_for_a_package_nothing_is_close_to_lists_the_workspace_packages() {
     let dir = workspace(&["lib"]);
     cargo_pkg(dir.path(), "lib", "lib", "1.0.0");
     commit(dir.path());
     let output = add_output(dir.path(), "cargo/zebra-crossing:minor");
     assert!(output.contains("E102"), "{output}");
-    assert!(output.contains("has a manifest callisto discovers."), "{output}");
+    assert!(output.contains("Workspace packages: `cargo/lib`."), "{output}");
     assert!(!output.contains("did you mean"), "{output}");
+}
+
+#[test]
+fn release_in_a_repository_with_no_commits_says_to_commit_first() {
+    let dir = workspace(&["lib"]);
+    cargo_pkg(dir.path(), "lib", "lib", "1.0.0");
+    for args in [vec!["release", "--dry-run"], vec!["release"]] {
+        let (exit, stdout, stderr) = run(dir.path(), &args);
+        let output = format!("{stdout}{stderr}");
+        assert_eq!(exit, Some(1), "{output}");
+        assert!(output.contains("this repository has no commits yet"), "{output}");
+        assert!(output.contains("Commit your files"), "{output}");
+        assert!(!output.contains("rev-parse"), "{output}");
+    }
+}
+
+#[test]
+fn version_with_only_an_unknown_package_changeset_does_not_say_none_are_pending() {
+    let dir = workspace(&["lib"]);
+    cargo_pkg(dir.path(), "lib", "lib", "1.0.0");
+    fs::create_dir_all(dir.path().join(".changeset")).unwrap();
+    fs::write(
+        dir.path().join(".changeset/typo.md"),
+        "---\n\"cargo/nope\": patch\n---\n\nFix.\n",
+    )
+    .unwrap();
+    commit(dir.path());
+    let (exit, stdout, stderr) = run(dir.path(), &["version", "--dry-run"]);
+    let output = format!("{stdout}{stderr}");
+    assert_eq!(exit, Some(0), "{output}");
+    assert!(
+        output.contains("No changeset could be applied: 1 skipped for naming an unknown package"),
+        "{output}"
+    );
+    assert!(!output.contains("No pending changesets"), "{output}");
 }

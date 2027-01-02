@@ -39,7 +39,7 @@ fn resolve_native_with_fallback_returns_none_and_one_diagnostic_for_two_candidat
 }
 
 #[test]
-fn resolve_miss_suggests_only_registered_names_that_are_close() {
+fn resolve_miss_suggests_close_names_and_otherwise_lists_the_packages() {
     let mut index = IdentityIndex::default();
     for name in ["lib", "lab-core", "unrelated"] {
         let id = PackageId::prefixed(Ecosystem::Cargo, name).unwrap();
@@ -52,7 +52,26 @@ fn resolve_miss_suggests_only_registered_names_that_are_close() {
     let GraphError::UnknownPackage { hint, .. } = index.resolve("cargo/zzzzzz").unwrap_err() else {
         panic!("expected E102");
     };
-    assert_eq!(hint, "");
+    assert_eq!(
+        hint,
+        "\nWorkspace packages: `cargo/lab-core`, `cargo/lib`, `cargo/unrelated`."
+    );
+}
+
+#[test]
+fn resolve_miss_lists_at_most_five_packages_and_counts_the_rest() {
+    let mut index = IdentityIndex::default();
+    for name in ["a1", "a2", "a3", "a4", "a5", "a6", "a7"] {
+        let id = PackageId::prefixed(Ecosystem::Cargo, name).unwrap();
+        index.native_mut().insert(NativeName::new(Ecosystem::Cargo, name), id);
+    }
+    let GraphError::UnknownPackage { hint, .. } = index.resolve("cargo/zzzzzz").unwrap_err() else {
+        panic!("expected E102");
+    };
+    assert_eq!(
+        hint,
+        "\nWorkspace packages: `cargo/a1`, `cargo/a2`, `cargo/a3`, `cargo/a4`, `cargo/a5` and 2 more."
+    );
 }
 
 #[test]

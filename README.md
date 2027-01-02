@@ -132,7 +132,7 @@ A first crates.io release requires `description` and `license` (or `license-file
 - `callisto version --dry-run --diff` previews exact manifest, changelog, and changeset diffs before touching disk. `callisto version` applies them, refreshes lockfiles (`--no-refresh-lockfiles` skips that), and stages the result for review.
 - Built-in changelog formatting (`[changelog] layout = "grouped"`, the default) adds dates, GitHub compare links, and PR `#N` links automatically without external changelog plugins ([config](docs/config.md#changelog)).
 - Dependent bumps follow the `[cascade]` policy: `mode` (`out-of-range` or `always`), `bump-severity`, `peer-escalation`, and `preserve-npm-ranges` ([config](docs/config.md#cascade)).
-- Mistyped package names get up to three `did you mean` suggestions, and wrong ecosystems are caught too ([errors](docs/errors.md)).
+- Mistyped package names get up to three `did you mean` suggestions or a list of the workspace packages, and wrong ecosystems are caught too ([errors](docs/errors.md)).
 
 ### Control over what moves together
 

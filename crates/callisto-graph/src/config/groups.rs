@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use callisto_model::{GroupKind, GroupName, ManifestRole, PackageId, Severity};
 use serde::Deserialize;
 
-use crate::error::{ConfigError, GraphError};
+use crate::error::{workspace_packages, ConfigError, GraphError};
 use crate::identity::IdentityIndex;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -189,10 +189,10 @@ impl GroupTable {
                             return Err(GraphError::MissingGroupMember {
                                 group: rg.name.clone(),
                                 member: name.clone(),
-                                hint: index
-                                    .suggest_native(name)
-                                    .map(|suggestion| format!(" Did you mean `{suggestion}`?"))
-                                    .unwrap_or_default(),
+                                hint: index.suggest_native(name).map_or_else(
+                                    || format!(" {}", workspace_packages(index.native_ids())),
+                                    |suggestion| format!(" Did you mean `{suggestion}`?"),
+                                ),
                             });
                         }
                         // Ambiguous (E103) is reportable as it is.
