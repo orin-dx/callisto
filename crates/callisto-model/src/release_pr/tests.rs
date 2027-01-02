@@ -472,3 +472,10 @@ fn commit_plan_serializes_camel_case_and_schema_version() {
     let round_tripped: ReleasePrCommitPlanV1 = serde_json::from_value(value).unwrap();
     assert_eq!(round_tripped, plan);
 }
+
+#[test]
+fn another_bases_release_branch_is_not_managed_by_the_default_bases_run() {
+    let other = ReleasePrConfigV1::release_branch_for("release/1.0", "main").unwrap();
+    let decision = ReleasePrDecisionV2::derive(Some(&pending()), &config(), &snapshot(vec![pr(7, &other)])).unwrap();
+    assert!(matches!(decision.action, ReleasePrActionV2::Create { .. }));
+}

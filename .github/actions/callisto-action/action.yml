@@ -26,9 +26,9 @@ inputs:
     required: false
     default: 'main'
   release_branch:
-    description: 'Internal: may change without notice. Branch managed for the release PR'
+    description: 'Internal: may change without notice. Branch managed for the release PR. Empty (default): callisto/version-packages when `branch` is the repository default branch, else callisto/version-packages-for/<branch>.'
     required: false
-    default: 'callisto/version-packages'
+    default: ''
   github_token:
     description: 'Optional GitHub token for pull-request and forge commit API operations. The managed branch is never pushed with `git push`; the default GITHUB_TOKEN is sufficient even on a public repository, since the executor never writes `.github/workflows/*`.'
     required: false

@@ -61,12 +61,20 @@ verify_current() {
   callisto release-pr verify --decision "$decision" --snapshot "$current" "$@"
 }
 
+# Callisto names the release branch from the base and default branches unless the input overrides it.
+if [[ -n "$INPUT_RELEASE_BRANCH" ]]; then
+  branch_args=(--release-branch "$INPUT_RELEASE_BRANCH")
+else
+  default_branch=$(gh_retry api "repos/$GITHUB_REPOSITORY" --jq '.default_branch // empty')
+  branch_args=(--default-branch "$default_branch")
+fi
+
 snapshot=$(release_pr_snapshot)
 decision=$(callisto --format json release-pr decide \
   --snapshot "$snapshot" \
   --repository "$GITHUB_REPOSITORY" \
   --base-branch "$INPUT_BRANCH" \
-  --release-branch "$INPUT_RELEASE_BRANCH")
+  "${branch_args[@]}")
 decision_kind=$(jq -r '.action.kind' <<< "$decision")
 
 # A missing key must stop the run: `jq -r` would print `null`, and the script would then move a branch named null.

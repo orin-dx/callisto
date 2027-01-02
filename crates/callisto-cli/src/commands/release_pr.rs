@@ -96,7 +96,12 @@ fn decide(args: ReleasePrDecideArgs, global: &GlobalArgs) -> Result<ExitCode, Cl
         GitHubRepository::parse(&args.repository).map_err(|_error| ReleasePrDecisionError::InvalidRepository {
             repository: args.repository.clone(),
         })?;
-    let config = ReleasePrConfigV1::new(repository, args.base_branch, args.release_branch)?;
+    let release_branch = match (args.release_branch, args.default_branch) {
+        (Some(release_branch), _) => release_branch,
+        (None, Some(default_branch)) => ReleasePrConfigV1::release_branch_for(&args.base_branch, &default_branch)?,
+        (None, None) => unreachable!("clap requires --default-branch without --release-branch"),
+    };
+    let config = ReleasePrConfigV1::new(repository, args.base_branch, release_branch)?;
 
     let runner = CliCommandRunner;
     let workspace = load_workspace(global, &runner)?;
