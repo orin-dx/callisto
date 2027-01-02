@@ -381,7 +381,12 @@ pub fn plan_version_dated<R: CommandRunner, D: DependencyResolver, I: SeverityIn
         diagnostics.push(callisto_model::Diagnostic {
             code: callisto_model::DiagnosticCode::EmptyChangeset,
             severity: callisto_model::DiagnosticSeverity::Warning,
-            message: "No pending changesets found in workspace".to_string(),
+            message: match agg.skipped {
+                0 => "No pending changesets found in workspace".to_string(),
+                count => {
+                    format!("No changeset could be applied: {count} skipped for a package name that could not be used")
+                }
+            },
             package: None,
             path: None,
             error_under_strict: true,

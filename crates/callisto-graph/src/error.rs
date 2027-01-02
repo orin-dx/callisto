@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use callisto_model::{
@@ -88,7 +89,7 @@ pub enum GraphError {
     )]
     UnknownPackage {
         id: String,
-        /// Empty, or a newline and `did you mean ...?` naming the closest workspace packages.
+        /// Empty, or a newline and either `did you mean ...?` or the workspace's packages.
         hint: String,
         /// The workspace file that names it; `None` when a command-line selector did.
         path: Option<PathBuf>,
@@ -159,7 +160,7 @@ pub enum GraphError {
     MissingGroupMember {
         group: GroupName,
         member: String,
-        /// Empty, or ` Did you mean `eco/name`?`.
+        /// Empty, ` Did you mean `eco/name`?`, or the workspace's packages.
         hint: String,
     },
 
@@ -1015,12 +1016,28 @@ pub enum ReleasePreconditionRequirement {
     PythonInterpreterOnPath,
 }
 
+/// The workspace's packages, capped at a handful with a count of the rest; empty when there are none.
+pub(crate) fn workspace_packages(known: impl IntoIterator<Item = PackageId>) -> String {
+    const SHOWN: usize = 5;
+    let names: BTreeSet<String> = known.into_iter().map(|id| id.display_name()).collect();
+    if names.is_empty() {
+        return String::new();
+    }
+    let shown: Vec<String> = names.iter().take(SHOWN).map(|name| format!("`{name}`")).collect();
+    let rest = match names.len().saturating_sub(SHOWN) {
+        0 => String::new(),
+        count => format!(" and {count} more"),
+    };
+    format!("Workspace packages: {}{rest}.", shown.join(", "))
+}
+
 /// Names compare without the ecosystem prefix, so a wrong ecosystem is caught too; a same-ecosystem match ranks first.
 fn did_you_mean(name: &str, ecosystem: Option<Ecosystem>, known: impl IntoIterator<Item = PackageId>) -> String {
     let wanted = name.to_lowercase();
     let limit = (wanted.chars().count() / 3).max(1);
+    let known: Vec<PackageId> = known.into_iter().collect();
     let mut close: Vec<(usize, bool, String)> = known
-        .into_iter()
+        .iter()
         .filter_map(|candidate| {
             let distance = edit_distance(&wanted, &candidate.name().to_lowercase());
             let other_ecosystem = ecosystem.is_some() && ecosystem != candidate.ecosystem();
@@ -1030,7 +1047,12 @@ fn did_you_mean(name: &str, ecosystem: Option<Ecosystem>, known: impl IntoIterat
     close.sort();
     close.dedup();
     if close.is_empty() {
-        return String::new();
+        let listed = workspace_packages(known);
+        return if listed.is_empty() {
+            listed
+        } else {
+            format!("\n{listed}")
+        };
     }
     let names: Vec<String> = close
         .into_iter()

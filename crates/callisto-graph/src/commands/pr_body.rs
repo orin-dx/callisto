@@ -174,7 +174,7 @@ fn render_pr_body(notes: &ReleasePreview, opts: &PrBodyOptions) -> String {
 
     if notes.packages.is_empty() {
         body.push_str("> [!NOTE]\n");
-        body.push_str("> **No pending changesets found.** No package is queued for versioning.\n\n");
+        body.push_str("> **No package is queued for versioning.**\n\n");
         body.push_str(&attention(&notes.findings));
         body.push_str(&workflow_instructions(branch));
         return body;

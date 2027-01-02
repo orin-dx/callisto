@@ -312,6 +312,9 @@ impl<'r> GitAccess<'r> {
             .runner
             .run("git", &["rev-parse", "--verify", "HEAD^{commit}"], &self.root)?;
         if !head.success() {
+            if self.head_is_unborn() {
+                return Err(VcsError::NoCommits);
+            }
             return Err(VcsError::Git(
                 "could not resolve a commit for release trust".to_string(),
             ));
@@ -469,6 +472,9 @@ impl GitAccess<'_> {
     pub fn head_sha(&self) -> Result<CommitSha, VcsError> {
         let output = self.runner.run("git", &["rev-parse", "HEAD"], &self.root)?;
         if !output.success() {
+            if self.head_is_unborn() {
+                return Err(VcsError::NoCommits);
+            }
             return Err(VcsError::Git(format!(
                 "`git rev-parse HEAD` failed in `{}`: {}",
                 self.root.display(),

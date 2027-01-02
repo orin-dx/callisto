@@ -116,7 +116,7 @@ fn a_group_member_with_the_directory_name_under_npm_suggests_the_npm_name() {
         .unwrap_or_default();
     assert!(help.contains("Did you mean `npm/@orin-dx/michi`?"), "{help}");
 
-    // Without a package by that name there is nothing to suggest.
+    // Without a package by that name there is nothing to suggest, so the workspace's packages are listed.
     std::fs::write(
         root.join("callisto.toml"),
         "[[fixed-group]]\nname = \"g\"\nmembers = [\"npm/other\"]\n",
@@ -127,7 +127,8 @@ fn a_group_member_with_the_directory_name_under_npm_suggests_the_npm_name() {
         Ok(_) => panic!("expected MissingGroupMember error, got Ok"),
     };
     assert!(
-        matches!(&err, GraphError::MissingGroupMember { hint, .. } if hint.is_empty()),
+        matches!(&err, GraphError::MissingGroupMember { hint, .. }
+            if hint == " Workspace packages: `cargo/michi-node`, `npm/@orin-dx/michi`."),
         "{err:?}"
     );
 }

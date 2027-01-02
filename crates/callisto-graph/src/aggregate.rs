@@ -43,6 +43,8 @@ pub struct Aggregation {
     pub changelog_inputs: BTreeMap<PackageId, ChangelogInput>,
     pub inference_commits: BTreeMap<PackageId, Vec<(CommitSha, String)>>,
     pub diagnostics: Vec<Diagnostic>,
+    /// Changesets left on disk, unapplied, because an entry names no workspace package.
+    pub skipped: usize,
 }
 
 impl Aggregation {
@@ -599,6 +601,7 @@ where
             }
         }
         if has_unresolved {
+            agg.skipped += 1;
             continue;
         }
         let mut matched_any = false;

@@ -26,6 +26,10 @@ pub enum VcsError {
     )]
     Git(String),
 
+    #[error("this repository has no commits yet")]
+    #[diagnostic(code(E051), help("Commit your files, then run the command again."))]
+    NoCommits,
+
     #[error("release trust requires a SHA-1 Git object format; found `{found}`")]
     #[diagnostic(
         code(E265),

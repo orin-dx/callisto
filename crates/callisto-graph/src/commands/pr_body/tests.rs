@@ -51,7 +51,7 @@ fn an_empty_plan_still_says_which_packages_changed_without_a_release() {
 
     let body = render_pr_body_from_preview(&preview, &PrBodyOptions::default()).body;
 
-    assert!(body.contains("**No pending changesets found.**"), "{body}");
+    assert!(body.contains("**No package is queued for versioning.**"), "{body}");
     assert!(
         !body.contains("up to date"),
         "it must not claim there is nothing to release: {body}"

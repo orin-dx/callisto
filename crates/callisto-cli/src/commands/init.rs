@@ -8,7 +8,7 @@ use callisto_graph::commands::init::{
 };
 use callisto_graph::locate::{IgnoreWalkLocator, LocateError};
 use callisto_graph::{GraphError, HOSTED_ORIGIN_FORMS};
-use callisto_model::{ApplyPermit, BranchName, CommandRunner, InitReport, SCHEMA_VERSION};
+use callisto_model::{ApplyPermit, BranchName, CommandRunner, GitHubRepository, InitReport, SCHEMA_VERSION};
 use inquire::{Confirm, Select, Text};
 
 use crate::cli::{GlobalArgs, InitArgs, InitVersioning, OutputFormat};
@@ -41,19 +41,28 @@ fn merge_publishes_note(branch: &BranchName) -> String {
 }
 /// Printed after every write: what to do before the first release. `workflow` holds the secrets a written workflow
 /// needs, and is `None` when no workflow was written.
-fn next_steps_note(workflow: Option<&[&str]>) -> String {
+fn next_steps_note(workflow: Option<&[&str]>, repository: Option<&GitHubRepository>) -> String {
     let mut steps = Vec::new();
     if let Some(secrets) = workflow {
         if !secrets.is_empty() {
-            steps.push(format!(
-                "Add the repository secrets {} (GitHub → Settings → Secrets and variables → Actions).",
-                secrets.join(", ")
-            ));
+            let commands: String = secrets
+                .iter()
+                .map(|name| format!("\n       gh secret set {name}"))
+                .collect();
+            let trusted = if secrets.iter().any(|name| matches!(*name, "NPM_TOKEN" | "PYPI_TOKEN")) {
+                "\n     Leave NPM_TOKEN and PYPI_TOKEN unset where you use trusted publishing."
+            } else {
+                ""
+            };
+            steps.push(format!("Add the repository secrets:{commands}{trusted}"));
         }
-        steps.push(
-            "Turn on \"Allow GitHub Actions to create and approve pull requests\" (GitHub → Settings → Actions → General)."
-                .to_owned(),
+        let settings = repository.map_or_else(
+            || "GitHub → Settings → Actions → General".to_owned(),
+            |repository| format!("https://github.com/{repository}/settings/actions"),
         );
+        steps.push(format!(
+            "Turn on \"Allow GitHub Actions to create and approve pull requests\": {settings}"
+        ));
     }
     steps.push("Commit and push the new files.".to_owned());
     steps.push("Describe a change with `callisto add`; `callisto version --dry-run` previews the bumps.".to_owned());
@@ -444,6 +453,7 @@ fn run_queued<'a, R: CommandRunner>(
                 .as_ref()
                 .map(|_| scaffold::registry_secret_names(&facts))
                 .as_deref(),
+            facts.origin_repository.as_ref(),
         ));
         report.files = files;
         report
@@ -546,7 +556,10 @@ fn run_workflow_only<R: CommandRunner>(
         writeln!(
             human,
             "{}",
-            next_steps_note(Some(&scaffold::registry_secret_names(&facts)))
+            next_steps_note(
+                Some(&scaffold::registry_secret_names(&facts)),
+                facts.origin_repository.as_ref()
+            )
         )?;
         diagnostics.push(note);
     }

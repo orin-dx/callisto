@@ -234,7 +234,7 @@ impl IdentityIndex {
     }
 
     /// Every registered native name as an ecosystem-qualified id, the names a selector can spell.
-    fn native_ids(&self) -> impl Iterator<Item = PackageId> + '_ {
+    pub(crate) fn native_ids(&self) -> impl Iterator<Item = PackageId> + '_ {
         self.native
             .keys()
             .filter_map(|native| PackageId::prefixed(native.ecosystem(), native.as_str()).ok())
