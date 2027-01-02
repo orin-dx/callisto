@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01G9pPF9WTSTy4cEs4ABdNVZ",
+  "agent_id": "a95a482f51d475710",
+  "subagent_type": "general-purpose",
+  "task_description": "Refuse an already-tagged version",
+  "token_usage": {
+    "input_tokens": 60,
+    "cache_creation_tokens": 172000,
+    "cache_read_tokens": 3677975,
+    "output_tokens": 20640,
+    "api_call_count": 30
+  },
+  "started_at": "2027-01-01T20:09:37.319787-08:00",
+  "completed_at": "2027-01-01T20:21:54.696846-08:00"
+}
