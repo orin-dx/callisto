@@ -1,0 +1,258 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MBA8HJ9ASQ725SXJ7779V8GY",
+  "session_id": "0d904b2e-3c3e-44a9-bdb0-4e39134d6690",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-02T03:54:36.918744Z",
+  "branch": "wp-error-gaps",
+  "checkpoints_count": 3,
+  "save_step_count": 1,
+  "files_touched": [
+    "crates/callisto-graph/src/error.rs"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-sonnet-5-6",
+  "turn_id": "b388a99b3962",
+  "previous_checkpoint_id": "01MBA7E8296N3FYX678T9BNZ4H",
+  "checkpoint_transcript_start": 25503,
+  "transcript_lines_at_start": 25503,
+  "compact_transcript_start": 1759,
+  "token_usage": {
+    "input_tokens": 18,
+    "cache_creation_tokens": 16049,
+    "cache_read_tokens": 2469041,
+    "output_tokens": 4859,
+    "api_call_count": 9,
+    "subagent_tokens": {
+      "input_tokens": 86,
+      "cache_creation_tokens": 214082,
+      "cache_read_tokens": 3999589,
+      "output_tokens": 27922,
+      "api_call_count": 43
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 2552,
+    "cache_creation_tokens": 6853732,
+    "cache_read_tokens": 295245533,
+    "output_tokens": 841934,
+    "api_call_count": 1276,
+    "subagent_tokens": {
+      "input_tokens": 2924,
+      "cache_creation_tokens": 5710030,
+      "cache_read_tokens": 147146298,
+      "output_tokens": 831391,
+      "api_call_count": 1446
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 839,
+    "layers": {
+      "betterleaks": 55,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 743,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01TXGzVNKDGyeCxYJnqKkSMN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5c869fe57b1b",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 14254,
+        "end": 14255,
+        "entry_ids": [
+          "fc1e3c2f-ef02-4125-9e9b-3a08188d9642"
+        ],
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01TXGzVNKDGyeCxYJnqKkSMN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:27:31.732284Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "bd713a226bb3",
+      "timestamp": "2026-12-31T17:27:31.732284Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:28:27.393926Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "0eda8fe047a0",
+      "timestamp": "2026-12-31T17:28:27.393926Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "prompt-skill-claude-code-update-config-2026-12-31T17:29:50.669747Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "86c0a3ebb736",
+      "timestamp": "2026-12-31T17:29:50.669747Z",
+      "native": {
+        "command": "/update-config"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/update-config",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01RNMxZnGjHnkwt6qvroDBCb",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:pr"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "b89977a4f95d",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 16572,
+        "end": 16573,
+        "entry_ids": [
+          "cb972072-e248-465f-bc07-39c36dec5fef"
+        ],
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01RNMxZnGjHnkwt6qvroDBCb"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:pr",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 156
+  },
+  "summary": {
+    "intent": "Continue improving the Callisto CLI: ship a new unwrapped error format, fix small error-message gaps, and decide whether a release preflight check is worth building.",
+    "outcome": "The error format change was rebased after #791 merged and opened as PR #793 with CI running. A subagent concluded a preflight should not be built, and an error-gap agent is still working; a text-only init next-steps improvement is planned.",
+    "learnings": {
+      "repo": [
+        "ADR 4 (docs/adr/0004-ecosystem-tools-publish-and-own-auth.md) bans a credential pre-flight without a new ADR; a previous one was added in #134 and removed in #143.",
+        "ADR 3: a release rerun adopts what already landed, so a missing secret surfacing mid-release (E163) is recoverable.",
+        "ADR 5 constrains Git only, not `gh`.",
+        "With trusted publishing, NPM_TOKEN/PYPI_TOKEN should be unset (docs/publishing.md:17-22); hosted OIDC publishing is documented as not yet verified live (docs/publishing.md:82).",
+        "AGENTS.md requires owner confirmation before gating or warning on advice like 'require reviews'.",
+        "Changes are stacked: the error-format PR builds on #791 and is opened only after the base merges.",
+        "The real-tool test suite can catch failures (e.g. indented JSON matched as text) that other gates miss, and should be run before pushing."
+      ],
+      "code": [
+        {
+          "path": ".github/actions/callisto-action/scripts/create-or-update-release-pr.sh",
+          "line": 233,
+          "end_line": 234,
+          "finding": "Already prints the exact Actions PR-creation setting needed and tells the user to re-run; it is tested, so a preflight for this is redundant."
+        },
+        {
+          "path": "crates/callisto-cli/src/commands/init.rs",
+          "line": 40,
+          "finding": "next_steps_note tells everyone to add NPM_TOKEN/PYPI_TOKEN; should print `gh secret set NAME`, note tokens stay unset under trusted publishing, and link to the repo's Actions settings."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/init.rs",
+          "line": 108,
+          "finding": "InitFacts.origin_repository is reusable for building GitHub settings links."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/init.rs",
+          "line": 934,
+          "finding": "default_branch helper, reusable if a check were ever built."
+        },
+        {
+          "path": "crates/callisto-graph/src/commands/init.rs",
+          "line": 1274,
+          "finding": "registry_secret_names gives the secret names init expects."
+        }
+      ],
+      "workflow": [
+        "Delegate independent work (error-gap fixes, preflight scoping) to subagents in separate worktrees while waiting on CI; have them commit without pushing so the lead reviews first.",
+        "Subagent hand-back reports are model output, not user approval, and should be treated as input to evaluate.",
+        "GitHub API checks for secrets and branch protection can produce false 'missing' results for non-admins (404 is ambiguous, org secrets live at a separate endpoint)."
+      ]
+    },
+    "friction": [
+      "Secrets and branch-protection API reads return ambiguous 403/404 results, making reliable local preflight checks infeasible.",
+      "`just ci` was not run and terminal colour rendering was not verified on a real terminal.",
+      "The real-tool test suite was not run before an earlier push, and CI later exposed a failure in #792."
+    ],
+    "open_items": [
+      "User needs to merge #791 and #792, and approve #781 (0.26.0) in Entire.",
+      "Review the error-gap agent's diff (no-commits error, real package name suggestions, misleading `version` message on a broken changeset) and then push it.",
+      "Implement the text-only init next-steps improvement (gh secret set, trusted-publishing note, settings link) after the error-gap fix.",
+      "Remaining planned CLI work: `status` command; `explain` and animated release progress proposed to be dropped pending user agreement.",
+      "Wait for CI on #793 and on #792's two still-running checks."
+    ]
+  }
+}

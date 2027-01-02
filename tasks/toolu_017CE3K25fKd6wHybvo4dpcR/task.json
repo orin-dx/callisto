@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_017CE3K25fKd6wHybvo4dpcR",
+  "agent_id": "af2b256a77624324f",
+  "subagent_type": "general-purpose",
+  "task_description": "Scope a release preflight check",
+  "token_usage": {
+    "input_tokens": 24,
+    "cache_creation_tokens": 100520,
+    "cache_read_tokens": 843692,
+    "output_tokens": 9567,
+    "api_call_count": 12
+  },
+  "started_at": "2027-01-01T19:37:43.515748-08:00",
+  "completed_at": "2027-01-01T19:39:21.001796-08:00"
+}
