@@ -1,15 +1,12 @@
-//! `status` and `release --dry-run` render
-//! ANSI color and box-drawing tables through the one `NO_COLOR`/`CLICOLOR_FORCE`/
+//! `status` and `release --dry-run` color their output through the one `NO_COLOR`/`CLICOLOR_FORCE`/
 //! `FORCE_COLOR` decision, driven through the compiled binary so the check
-//! covers the real (piped, non-TTY) stdout comfy-table and anstream see.
+//! covers the real (piped, non-TTY) stdout anstream sees.
 
 use std::fs;
 use std::process::Stdio;
 use tempfile::TempDir;
 
 const ESC: u8 = 0x1b;
-// comfy-table's UTF8_FULL preset border char, e.g. U+2502 BOX DRAWINGS LIGHT VERTICAL.
-const BOX_DRAWING: char = '\u{2502}';
 
 /// A workspace with one never-tagged crate, so both `status` and
 /// `release --dry-run` have something to render.
@@ -70,9 +67,9 @@ fn has_ansi_escape(bytes: &[u8]) -> bool {
     bytes.contains(&ESC)
 }
 
-/// `FORCE_COLOR` forces `status` to render ANSI color and a box-drawing table.
+/// `FORCE_COLOR` forces `status` to render ANSI color.
 #[test]
-fn status_with_force_color_renders_ansi_and_box_drawing_table() {
+fn status_with_force_color_renders_ansi() {
     let tmp = fixture();
     let out = run(tmp.path(), &["status"], &[("FORCE_COLOR", "1")]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
@@ -81,8 +78,6 @@ fn status_with_force_color_renders_ansi_and_box_drawing_table() {
         "expected ANSI escapes: {:?}",
         String::from_utf8_lossy(&out.stdout)
     );
-    let text = String::from_utf8_lossy(&out.stdout);
-    assert!(text.contains(BOX_DRAWING), "expected box-drawing table: {text}");
 }
 
 /// `CLICOLOR_FORCE` alone also forces color on for `status`.
@@ -105,44 +100,39 @@ fn status_no_color_wins_over_force_vars() {
     );
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     assert!(!has_ansi_escape(&out.stdout));
-    let text = String::from_utf8_lossy(&out.stdout);
-    assert!(!text.contains(BOX_DRAWING), "expected no box-drawing table: {text}");
 }
 
 /// With no env signal and a piped (non-TTY) stdout, `status` renders plain text.
 #[test]
-fn status_default_non_tty_has_no_color_or_box_drawing() {
+fn status_default_non_tty_has_no_color() {
     let tmp = fixture();
     let out = run(tmp.path(), &["status"], &[]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     assert!(!has_ansi_escape(&out.stdout));
     let text = String::from_utf8_lossy(&out.stdout);
-    assert!(!text.contains(BOX_DRAWING), "expected no box-drawing table: {text}");
-    assert!(text.contains("demo 0.1.0 (pending: none)"), "got: {text}");
+    assert!(text.contains("cargo/demo  0.1.0    none\n"), "got: {text}");
 }
 
-/// `FORCE_COLOR` forces `release --dry-run` to render ANSI color and a box-drawing table.
+/// `FORCE_COLOR` forces `release --dry-run` to render ANSI color.
 #[test]
-fn release_dry_run_with_force_color_renders_ansi_and_box_drawing_table() {
+fn release_dry_run_with_force_color_renders_ansi() {
     let tmp = fixture();
     let out = run(tmp.path(), &["--dry-run", "release"], &[("FORCE_COLOR", "1")]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(has_ansi_escape(&out.stdout), "expected ANSI escapes: {text}");
-    assert!(text.contains(BOX_DRAWING), "expected box-drawing table: {text}");
     assert!(text.contains("demo"), "got: {text}");
 }
 
 /// With no env signal and a piped (non-TTY) stdout, `release --dry-run` renders plain text.
 #[test]
-fn release_dry_run_default_non_tty_has_no_color_or_box_drawing() {
+fn release_dry_run_default_non_tty_has_no_color() {
     let tmp = fixture();
     let out = run(tmp.path(), &["--dry-run", "release"], &[]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     assert!(!has_ansi_escape(&out.stdout));
     let text = String::from_utf8_lossy(&out.stdout);
-    assert!(!text.contains(BOX_DRAWING), "expected no box-drawing table: {text}");
-    assert!(text.starts_with("Release plan:\n"), "got: {text}");
+    assert!(text.starts_with("Release plan\n"), "got: {text}");
 }
 
 /// No command's default text output matches `schema v\d+` (that ban is

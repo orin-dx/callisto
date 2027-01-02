@@ -296,7 +296,7 @@ fn yes_alone_versions_independently_and_writes_the_workflow() {
     assert!(run.prompter.asked.is_empty());
     assert!(!config(dir.path()).contains("[[fixed-group]]"));
     assert!(dir.path().join(".github/workflows/callisto-release.yml").exists());
-    assert!(run.out.contains("Next steps:"), "{}", run.out);
+    assert!(run.out.contains("Next steps"), "{}", run.out);
     assert!(run.out.contains("callisto add"), "{}", run.out);
     assert!(run.out.contains(ACTIONS_PR_SETTING), "{}", run.out);
 }
@@ -329,7 +329,7 @@ fn next_steps_follow_every_write_and_name_workflow_settings_only_with_a_workflow
     let declined = run_init(declined.path(), no_workflow, false, vec![], false);
     for run in [unbuilt, declined] {
         assert_eq!(run.result.unwrap(), ExitCode::SUCCESS);
-        assert!(run.out.contains("Next steps:"), "{}", run.out);
+        assert!(run.out.contains("Next steps"), "{}", run.out);
         assert!(run.out.contains("callisto version --dry-run"), "{}", run.out);
         assert!(!run.out.contains(ACTIONS_PR_SETTING), "{}", run.out);
         assert!(!run.out.contains("repository secrets"), "{}", run.out);
@@ -386,7 +386,7 @@ fn the_advertised_workflow_retry_writes_only_the_workflow() {
         std::fs::read_to_string(dir.path().join("callisto.toml")).unwrap(),
         config
     );
-    assert!(run.out.contains("Next steps:"), "{}", run.out);
+    assert!(run.out.contains("Next steps"), "{}", run.out);
     assert!(run.out.contains(ACTIONS_PR_SETTING), "{}", run.out);
     assert!(!run.out.contains("Initialized callisto configuration"), "{}", run.out);
     assert!(run.out.contains("Wrote "), "{}", run.out);
@@ -941,7 +941,7 @@ fn dry_run_previews_and_writes_nothing() {
     );
     assert_eq!(run.result.unwrap(), std::process::ExitCode::SUCCESS);
     assert_eq!(run.prompter.prompts(), [WORKFLOW_PROMPT]);
-    assert!(run.out.contains("Release plan:"), "{}", run.out);
+    assert!(run.out.contains("Release plan"), "{}", run.out);
     assert!(run.out.contains("[DRY-RUN]"));
     assert!(nothing_written(dir.path()));
 }
@@ -1010,7 +1010,7 @@ fn json_reports_on_stdout() {
     let report: serde_json::Value = serde_json::from_str(&out.text()).unwrap();
     assert_eq!(report["initialized"], true);
     assert_eq!(report["config"], "# callisto configuration\n");
-    assert!(err.text().contains("Detected:"));
+    assert!(err.text().contains("Detected"));
 }
 
 fn workflow_file(root: &Path) -> String {
@@ -1895,7 +1895,7 @@ fn the_merge_note_precedes_the_next_steps() {
     let merge = text
         .find("Merging to `main` publishes: require pull requests")
         .expect(&text);
-    let next = text.find("Next steps:").expect(&text);
+    let next = text.find("Next steps").expect(&text);
     assert!(merge < next, "{text}");
     assert_eq!(text.matches("Merging to `main` publishes").count(), 1, "{text}");
 }
@@ -1946,7 +1946,7 @@ fn a_skipped_workflow_warning_prints_once_beside_a_preview_error() {
         run.err
     );
     // The diagnostics list, and so the JSON report, carries it too.
-    assert!(run.err.contains("[warning] This release would fail:"), "{}", run.err);
+    assert!(run.err.contains("warning: This release would fail:"), "{}", run.err);
 }
 
 #[test]

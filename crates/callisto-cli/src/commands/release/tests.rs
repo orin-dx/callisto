@@ -81,11 +81,16 @@ fn read_intent_preserves_the_typed_release_intent_error_code() {
     assert_eq!(err.code().map(|c| c.to_string()), Some("E297".to_string()));
 }
 
+/// The plan as it reads with color off.
+fn plain_plan(intent: &ReleaseIntentV1) -> String {
+    anstream::adapter::strip_str(&render_release_plan(intent)).to_string()
+}
+
 #[test]
 fn plan_text_lists_each_package_version_and_operation() {
     let intent = sample();
-    let text = render_release_plan(&intent, false);
-    assert!(text.starts_with("Release plan:\n"), "{text}");
+    let text = plain_plan(&intent);
+    assert!(text.starts_with("Release plan\n"), "{text}");
     for entry in intent.decision().entries() {
         assert!(
             text.contains(&format!("  {} {}\n", entry.package, entry.target_version)),
@@ -100,27 +105,7 @@ fn plan_text_lists_each_package_version_and_operation() {
 #[test]
 fn plan_text_names_registries_by_display_name_not_wire_key() {
     let intent = sample();
-    let text = render_release_plan(&intent, false);
+    let text = plain_plan(&intent);
     assert!(text.contains("publish to crates.io"), "{text}");
     assert!(!text.contains("crates-io"), "{text}");
-}
-
-/// `use_color: true` renders the release plan as a box-drawing table.
-#[test]
-fn plan_text_with_color_renders_box_drawing_table() {
-    let intent = sample();
-    let text = render_release_plan(&intent, true);
-    assert!(text.starts_with("Release plan:\n"), "{text}");
-    assert!(text.contains('\u{2502}'), "expected a box-drawing char in:\n{text}");
-    for entry in intent.decision().entries() {
-        assert!(text.contains(&entry.package.to_string()), "{text}");
-    }
-}
-
-/// `use_color: false` never emits box-drawing characters.
-#[test]
-fn plan_text_without_color_has_no_box_drawing_chars() {
-    let intent = sample();
-    let text = render_release_plan(&intent, false);
-    assert!(!text.chars().any(|c| ('\u{2500}'..='\u{257F}').contains(&c)), "{text}");
 }

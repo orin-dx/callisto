@@ -31,6 +31,7 @@ use crate::error::CliError;
 use crate::io::{read_json_file, OutputFile, OutputKind};
 use crate::output::{advise, emit_line, emit_report, log_line};
 use crate::runner::CliCommandRunner;
+use crate::style;
 use crate::workspace::load_workspace;
 
 pub fn handle(args: ReleaseCommandArgs, global: &GlobalArgs) -> Result<ExitCode, CliError> {
@@ -210,7 +211,7 @@ fn release(
             plan.as_ref(),
             global.format,
             pending.diagnostic(),
-            &mut crate::output::stdout(),
+            &mut crate::color::stdout(),
         )?;
         write_release_preview_notes(plan.as_ref(), &pending, &mut *err);
         return Ok(ExitCode::SUCCESS);
@@ -222,7 +223,7 @@ fn release(
         return Ok(ExitCode::SUCCESS);
     };
     for diagnostic in &plan.diagnostics {
-        advise(&mut *err, format_args!("warning: {}\n", diagnostic.message));
+        advise_warning(&mut *err, &diagnostic.message);
     }
     let intent = plan.intent;
     let permit = ApplyPermit::granted_unless_dry_run(global.dry_run).expect("non-dry-run permits writes");
@@ -293,9 +294,7 @@ pub(crate) fn write_release_preview(
             },
             true,
         )?,
-        (Some(plan), OutputFormat::Text) => {
-            write!(out, "{}", render_release_plan(&plan.intent, crate::color::enabled()))?
-        }
+        (Some(plan), OutputFormat::Text) => write!(out, "{}", render_release_plan(&plan.intent))?,
     }
     Ok(())
 }
@@ -310,7 +309,7 @@ fn write_release_preview_notes(plan: Option<&LocalReleasePlan>, pending: &Pendin
             advise(err, format_args!("{note}\n"));
         }
         for diagnostic in &plan.diagnostics {
-            advise(err, format_args!("warning: {}\n", diagnostic.message));
+            advise_warning(err, &diagnostic.message);
         }
     }
     pending.write_notes(err);
@@ -373,48 +372,26 @@ fn describe_operation(operation: &callisto_model::ReleaseOperation) -> String {
     }
 }
 
+fn advise_warning(err: &mut dyn std::io::Write, message: &str) {
+    let label = style::severity_label(callisto_model::DiagnosticSeverity::Warning);
+    let line = crate::color::for_stderr(&format!("{label} {message}\n"));
+    advise(err, line);
+}
+
 /// Human-readable plan: each package and version, then its operations.
-///
-/// `use_color` is the one color/table decision ([`crate::color::enabled`]):
-/// box-drawing table formatting renders only alongside color, never independently.
-fn render_release_plan(intent: &ReleaseIntentV1, use_color: bool) -> String {
-    let mut out = String::from("Release plan:\n");
-    if use_color {
-        out.push_str(&render_release_plan_table(intent));
-        return out;
-    }
+fn render_release_plan(intent: &ReleaseIntentV1) -> String {
+    let mut out = format!("{}\n", style::paint(style::HEADING, "Release plan"));
     for entry in intent.decision().entries() {
-        out.push_str(&format!("  {} {}\n", entry.package, entry.target_version));
+        out.push_str(&format!(
+            "\n  {} {}\n",
+            style::paint(style::NAME, &entry.package),
+            style::paint(style::NEW, &entry.target_version),
+        ));
         for operation in intent.operations().iter().filter(|op| op.id().package == entry.package) {
             out.push_str(&format!("    - {}\n", describe_operation(operation)));
         }
     }
     out
-}
-
-fn render_release_plan_table(intent: &ReleaseIntentV1) -> String {
-    use comfy_table::{presets::UTF8_FULL, Cell, Color, Table};
-
-    let mut table = Table::new();
-    // Our `use_color` gate is the sole authority -- never let comfy-table's own
-    // TTY probe override it, so a forced/piped stdout still renders styled.
-    table.force_no_tty().enforce_styling();
-    table.load_style(UTF8_FULL);
-    table.set_header(vec!["Package", "Version", "Operations"]);
-    for entry in intent.decision().entries() {
-        let steps: Vec<String> = intent
-            .operations()
-            .iter()
-            .filter(|op| op.id().package == entry.package)
-            .map(describe_operation)
-            .collect();
-        table.add_row(vec![
-            Cell::new(entry.package.to_string()),
-            Cell::new(entry.target_version.to_string()).fg(Color::Green),
-            Cell::new(steps.join("\n")),
-        ]);
-    }
-    format!("{table}\n")
 }
 
 /// Exact stdout when every release commit has finished.
@@ -768,10 +745,7 @@ fn plan(args: ReleasePlanArgs, global: &GlobalArgs) -> Result<ExitCode, CliError
     let permit = out.permit();
     out.commit(&permit, &intent)?;
     for diagnostic in &diagnostics {
-        advise(
-            &mut std::io::stderr(),
-            format_args!("warning: {}\n", diagnostic.message),
-        );
+        advise_warning(&mut std::io::stderr(), &diagnostic.message);
     }
     match global.format {
         OutputFormat::Json => emit_report(

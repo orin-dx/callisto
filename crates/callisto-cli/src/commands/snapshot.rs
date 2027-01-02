@@ -36,9 +36,9 @@ pub fn handle(args: SnapshotArgs, global: &GlobalArgs) -> Result<ExitCode, CliEr
         OutputFormat::Json => emit_report(&mut crate::output::stdout(), &report, global.dry_run)?,
         OutputFormat::Text => {
             if global.dry_run {
-                emit_line("[DRY-RUN] Snapshot preview (no files modified):")?;
+                emit_line("[DRY-RUN] No files modified.\n")?;
             }
-            render::render_snapshot(&report, &ws.config, &mut crate::output::stdout())?;
+            render::render_snapshot(&report, &ws.config, &mut crate::color::stdout())?;
         }
     }
 

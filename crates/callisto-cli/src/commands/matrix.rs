@@ -21,7 +21,7 @@ pub fn handle(args: MatrixArgs, global: &GlobalArgs) -> Result<ExitCode, CliErro
 
     match global.format {
         OutputFormat::Json => emit_report(&mut crate::output::stdout(), &report, global.dry_run)?,
-        OutputFormat::Text => render::render_matrix(&report, &mut crate::output::stdout())?,
+        OutputFormat::Text => render::render_matrix(&report, &mut crate::color::stdout())?,
     }
 
     Ok(ExitCode::SUCCESS)

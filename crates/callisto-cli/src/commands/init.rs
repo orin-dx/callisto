@@ -16,6 +16,7 @@ use crate::error::CliError;
 use crate::output::{advise, emit_report};
 use crate::render;
 use crate::runner::CliCommandRunner;
+use crate::style;
 use crate::tty;
 use crate::workspace::workspace_root;
 
@@ -41,21 +42,29 @@ fn merge_publishes_note(branch: &BranchName) -> String {
 /// Printed after every write: what to do before the first release. `workflow` holds the secrets a written workflow
 /// needs, and is `None` when no workflow was written.
 fn next_steps_note(workflow: Option<&[&str]>) -> String {
-    let mut steps = String::new();
+    let mut steps = Vec::new();
     if let Some(secrets) = workflow {
         if !secrets.is_empty() {
-            steps.push_str(&format!(
-                "\n  - Add the repository secrets {} (GitHub → Settings → Secrets and variables → Actions).",
+            steps.push(format!(
+                "Add the repository secrets {} (GitHub → Settings → Secrets and variables → Actions).",
                 secrets.join(", ")
             ));
         }
-        steps.push_str(
-            "\n  - Turn on \"Allow GitHub Actions to create and approve pull requests\" (GitHub → Settings → Actions → General).",
+        steps.push(
+            "Turn on \"Allow GitHub Actions to create and approve pull requests\" (GitHub → Settings → Actions → General)."
+                .to_owned(),
         );
     }
-    format!(
-        "\nNext steps:{steps}\n  - Describe a change with `callisto add`, then commit; `callisto version --dry-run` previews the bumps.\n  - A new package's first publish needs a token that can create it: see {FIRST_PUBLISH_URL}."
-    )
+    steps.push("Commit and push the new files.".to_owned());
+    steps.push("Describe a change with `callisto add`; `callisto version --dry-run` previews the bumps.".to_owned());
+    let mut note = format!("\n{}\n", style::paint(style::HEADING, "Next steps"));
+    for (number, step) in (1..).zip(&steps) {
+        note.push_str(&format!("\n  {number}. {step}"));
+    }
+    note.push_str(&format!(
+        "\n\nA new package's first publish needs a token that can create it: {FIRST_PUBLISH_URL}"
+    ));
+    note
 }
 /// Where the registry-by-registry first-publish guidance lives.
 const FIRST_PUBLISH_URL: &str = "https://github.com/orin-dx/callisto/blob/main/docs/publishing.md#first-publish";
@@ -107,7 +116,7 @@ pub fn handle(args: InitArgs, global: &GlobalArgs) -> Result<ExitCode, CliError>
         global,
         tty::Prompts::detect(global.format),
         &mut TerminalPrompter,
-        &mut crate::output::stdout(),
+        &mut crate::color::stdout(),
         &mut std::io::stderr(),
         &CliCommandRunner,
     )
@@ -141,7 +150,7 @@ impl Notes {
 fn advise_diagnostics(diagnostics: &[callisto_model::Diagnostic], err: &mut dyn Write) {
     let mut text = Vec::new();
     render::render_diagnostics(diagnostics, None, &mut text).expect("rendering to memory cannot fail");
-    advise(err, String::from_utf8_lossy(&text));
+    advise(err, crate::color::for_stderr(&String::from_utf8_lossy(&text)));
 }
 
 /// `init` against explicit terminal state (`prompts` is `Some` when it may ask questions), prompter, output streams, and
@@ -404,6 +413,7 @@ fn run_queued<'a, R: CommandRunner>(
 
     // Computed before any write, so the `.changeset/README.md` existence check sees disk state as-is.
     let files = scaffold::init_files(&facts.root, workflow.is_some())?;
+    let mut next_steps = None;
     let mut report = if global.dry_run {
         InitReport {
             schema_version: SCHEMA_VERSION,
@@ -429,22 +439,30 @@ fn run_queued<'a, R: CommandRunner>(
         }
         // The notes and their advice come before the next steps.
         notes.emit(&mut *err);
-        writeln!(
-            human!(),
-            "{}",
-            next_steps_note(
-                workflow
-                    .as_ref()
-                    .map(|_| scaffold::registry_secret_names(&facts))
-                    .as_deref()
-            )
-        )?;
+        next_steps = Some(next_steps_note(
+            workflow
+                .as_ref()
+                .map(|_| scaffold::registry_secret_names(&facts))
+                .as_deref(),
+        ));
         report.files = files;
         report
     };
     notes.emit(&mut *err);
     report.diagnostics.extend(notes.take_all());
-    finish(&report, global, out)
+    // The steps close the output, after the list of files they refer to.
+    if next_steps.is_some() && global.format == OutputFormat::Text {
+        writeln!(out)?;
+    }
+    let done = finish(&report, global, out)?;
+    if let Some(next_steps) = next_steps {
+        if global.format == OutputFormat::Json {
+            writeln!(err, "{}", crate::color::for_stderr(&next_steps))?;
+        } else {
+            writeln!(out, "{next_steps}")?;
+        }
+    }
+    Ok(done)
 }
 
 /// Writes the report to stdout; its diagnostics already reached stderr.
@@ -606,7 +624,7 @@ fn validate_flags(args: &InitArgs) -> Result<(), CliError> {
 
 fn write_facts(facts: &InitFacts, out: &mut dyn Write) -> Result<(), CliError> {
     let ecosystems: Vec<&str> = facts.ecosystems.iter().map(|ecosystem| ecosystem.prefix()).collect();
-    writeln!(out, "Detected:")?;
+    writeln!(out, "{}", style::paint(style::HEADING, "Detected"))?;
     writeln!(out, "  ecosystems: {}", ecosystems.join(", "))?;
     let origin = match (&facts.origin, facts.origin_not_hosted.is_some()) {
         (Some(origin), _) => origin.as_str(),

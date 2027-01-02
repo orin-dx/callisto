@@ -4,7 +4,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 
 /// Changesets-style version and release manager for Cargo, npm and Python workspaces.
 #[derive(Parser)]
-#[command(name = "callisto", version, disable_help_subcommand = true)]
+#[command(name = "callisto", version, disable_help_subcommand = true, styles = crate::style::HELP)]
 pub struct Cli {
     #[command(flatten)]
     pub global: GlobalArgs,

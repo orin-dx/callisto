@@ -118,7 +118,7 @@
     },
     {
       "id": "REL-CMD-04",
-      "criterion": "`callisto release --dry-run` prints a `Release plan:` header and each package as `<ecosystem/name> <version>` with its operations (a table on a colour terminal, indented lines otherwise) and performs no effect. This holds on a dirty worktree, without an `origin` remote, and in a workspace that needs the CI route. With `--format json` it prints the plan document, whose `digest` equals the receipt's `intentDigest` from a following `callisto release` on the same state; the document carries a sibling `diagnostics` array (e.g. an artifact owner selected without its product) when derivation raised any, and omits the field otherwise. `release plan`'s JSON output carries the same `diagnostics` array; the `--out` file it writes never does."
+      "criterion": "`callisto release --dry-run` prints a `Release plan` header and each package as `<ecosystem/name> <version>` with its operations indented beneath, coloured on a colour terminal, and performs no effect. This holds on a dirty worktree, without an `origin` remote, and in a workspace that needs the CI route. With `--format json` it prints the plan document, whose `digest` equals the receipt's `intentDigest` from a following `callisto release` on the same state; the document carries a sibling `diagnostics` array (e.g. an artifact owner selected without its product) when derivation raised any, and omits the field otherwise. `release plan`'s JSON output carries the same `diagnostics` array; the `--out` file it writes never does."
     },
     {
       "id": "REL-CMD-05",

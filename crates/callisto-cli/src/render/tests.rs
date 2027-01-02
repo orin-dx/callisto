@@ -24,6 +24,11 @@ fn status_pkg(name: &str, severity: Option<Severity>, changesets: Vec<&str>) -> 
     }
 }
 
+/// The rendered bytes as they read with color off.
+fn plain(bytes: Vec<u8>) -> String {
+    anstream::adapter::strip_str(&String::from_utf8(bytes).unwrap()).to_string()
+}
+
 // QW-2: render_status must not produce "Some(" in output.
 #[test]
 fn render_status_no_some_wrapper_in_output() {
@@ -35,8 +40,8 @@ fn render_status_no_some_wrapper_in_output() {
         diagnostics: vec![],
     };
     let mut out = Vec::new();
-    render_status(&report, false, &mut out).unwrap();
-    let text = String::from_utf8(out).unwrap();
+    render_status(&report, &mut out).unwrap();
+    let text = plain(out);
     assert!(
         !text.contains("Some("),
         "render_status output must not contain 'Some('; got: {text}"
@@ -65,8 +70,8 @@ fn render_diagnostics_prints_lowercase_severity() {
     }];
     let mut out = Vec::new();
     render_diagnostics(&diagnostics, None, &mut out).unwrap();
-    let text = String::from_utf8(out).unwrap();
-    assert!(text.contains("[warning]"), "got: {text}");
+    let text = plain(out);
+    assert!(text.contains("warning: "), "got: {text}");
     assert!(
         !text.contains("Warning"),
         "must not print Debug's PascalCase form; got: {text}"
@@ -106,7 +111,7 @@ fn render_matrix_produces_non_json_non_empty_output() {
 
     let mut buf = Vec::new();
     render_matrix(&report, &mut buf).unwrap();
-    let text = String::from_utf8(buf).unwrap();
+    let text = plain(buf);
 
     assert!(!text.is_empty(), "table output must not be empty");
     assert!(
@@ -146,7 +151,7 @@ fn render_matrix_renders_diagnostics_for_unrecognised_triple() {
 
     let mut buf = Vec::new();
     render_matrix(&report, &mut buf).unwrap();
-    let text = String::from_utf8(buf).unwrap();
+    let text = plain(buf);
 
     assert!(
         text.contains("sparc64-unknown-linux-gnu"),
@@ -177,7 +182,7 @@ fn render_snapshot_lists_snapshot_tag_and_bumps() {
     let cfg = callisto_graph::config::load(tmp.path()).unwrap();
     let mut out = Vec::new();
     render_snapshot(&report, &cfg, &mut out).unwrap();
-    let text = String::from_utf8(out).unwrap();
+    let text = plain(out);
     assert!(text.contains("0.0.0-canary-abc1234"), "got: {text}");
     assert!(text.contains("crate-a"), "got: {text}");
 }
@@ -204,7 +209,7 @@ fn render_snapshot_surfaces_diagnostics_in_text_output() {
     };
     let mut out = Vec::new();
     render_snapshot(&report, &cfg, &mut out).unwrap();
-    let text = String::from_utf8(out).unwrap();
+    let text = plain(out);
     assert!(
         text.contains("CatalogSpecNotRewritten") || text.contains("catalog:"),
         "expected snapshot diagnostic in text output, got: {text}"
@@ -224,7 +229,7 @@ fn render_init_reports_written_or_dry_run() {
     let render = |report| {
         let mut out = Vec::new();
         render_init(&report, &mut out).unwrap();
-        String::from_utf8(out).unwrap()
+        plain(out)
     };
     assert_eq!(
         render(report(true)),
@@ -250,7 +255,7 @@ fn render_init_lists_every_file_including_under_dry_run() {
     };
     let mut out = Vec::new();
     render_init(&report, &mut out).unwrap();
-    let text = String::from_utf8(out).unwrap();
+    let text = plain(out);
     assert!(text.contains(".changeset/README.md"), "got: {text}");
     assert!(text.contains(".github/workflows/callisto-release.yml"), "got: {text}");
 }
@@ -299,7 +304,7 @@ fn render_version_prints_attribution_for_governed_bump_and_diagnostic() {
 
     let mut out = Vec::new();
     render_version(&report, &cfg, &mut out).unwrap();
-    let text = String::from_utf8(out).unwrap();
+    let text = plain(out);
 
     assert!(
         text.contains("crate-a") && text.contains("governed by [cascade].bump-severity = patch (default)"),
@@ -316,40 +321,25 @@ fn render_version_prints_attribution_for_governed_bump_and_diagnostic() {
     );
 }
 
-/// `use_color: true` renders `status` with box-drawing table characters.
 #[test]
-fn render_status_with_color_renders_box_drawing_table() {
+fn render_status_aligns_columns_by_the_longest_name() {
     let report = StatusReport {
         schema_version: callisto_model::SCHEMA_VERSION,
         has_changesets: true,
         pending: 1,
-        packages: vec![status_pkg("crate-a", Some(Severity::Minor), vec!["cs-001"])],
+        packages: vec![
+            status_pkg("a-much-longer-name", Some(Severity::Minor), vec!["cs-001"]),
+            status_pkg("b", None, vec![]),
+        ],
         diagnostics: vec![],
     };
     let mut out = Vec::new();
-    render_status(&report, true, &mut out).unwrap();
-    let text = String::from_utf8(out).unwrap();
-    assert!(text.contains('\u{2502}'), "expected a box-drawing char in:\n{text}");
-    assert!(text.contains("crate-a") && text.contains("minor"), "got:\n{text}");
-}
-
-/// `use_color: false` never emits box-drawing characters, regardless of report content.
-#[test]
-fn render_status_without_color_has_no_box_drawing_chars() {
-    let report = StatusReport {
-        schema_version: callisto_model::SCHEMA_VERSION,
-        has_changesets: true,
-        pending: 1,
-        packages: vec![status_pkg("crate-a", Some(Severity::Minor), vec!["cs-001"])],
-        diagnostics: vec![],
-    };
-    let mut out = Vec::new();
-    render_status(&report, false, &mut out).unwrap();
-    let text = String::from_utf8(out).unwrap();
-    assert!(
-        !text.chars().any(|c| ('\u{2500}'..='\u{257F}').contains(&c)),
-        "got:\n{text}"
-    );
+    render_status(&report, &mut out).unwrap();
+    let text = plain(out);
+    let lines: Vec<&str> = text.lines().take(3).collect();
+    let column = |line: &str, word: &str| line.find(word).unwrap();
+    assert_eq!(column(lines[1], "minor"), column(lines[0], "Pending"), "got:\n{text}");
+    assert_eq!(column(lines[2], "none"), column(lines[0], "Pending"), "got:\n{text}");
 }
 
 /// No text-format renderer emits `schema v\d+` (that's `callisto schema`'s exemption alone).
@@ -369,11 +359,10 @@ fn no_renderer_emits_schema_version_text() {
             packages: vec![],
             diagnostics: vec![],
         },
-        false,
         &mut out,
     )
     .unwrap();
-    assert!(!schema_v_regex(&String::from_utf8(out).unwrap()));
+    assert!(!schema_v_regex(&plain(out)));
 
     let mut out = Vec::new();
     render_matrix(
@@ -385,7 +374,7 @@ fn no_renderer_emits_schema_version_text() {
         &mut out,
     )
     .unwrap();
-    assert!(!schema_v_regex(&String::from_utf8(out).unwrap()));
+    assert!(!schema_v_regex(&plain(out)));
 
     let tmp = tempfile::tempdir().unwrap();
     let cfg = callisto_graph::config::load(tmp.path()).unwrap();
@@ -401,5 +390,5 @@ fn no_renderer_emits_schema_version_text() {
         &mut out,
     )
     .unwrap();
-    assert!(!schema_v_regex(&String::from_utf8(out).unwrap()));
+    assert!(!schema_v_regex(&plain(out)));
 }

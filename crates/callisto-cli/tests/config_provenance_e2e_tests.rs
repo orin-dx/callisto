@@ -99,7 +99,7 @@ fn version_dry_run_text_output_shows_cascade_attribution_for_a_real_dependency_g
     let plan_text = run_callisto_text(root, &["version", "--dry-run"]);
 
     assert!(
-        plan_text.contains("upstream-crate 1.0.0"),
+        plan_text.contains("upstream-crate    1.0.0"),
         "upstream-crate's own bump must be listed: {plan_text}"
     );
     assert!(
@@ -159,15 +159,15 @@ fn version_dry_run_text_output_prints_dry_run_header_and_plan_body() {
     let plan_text = run_callisto_text(root, &["version", "--dry-run"]);
 
     assert!(
-        plan_text.contains("[DRY-RUN] Version Plan Calculated (no files modified):"),
+        plan_text.contains("[DRY-RUN] No files modified."),
         "dry-run must print the [DRY-RUN] marker line before the plan body: {plan_text}"
     );
     assert!(
-        plan_text.contains("Version Plan:"),
-        "dry-run must print render_version's \"Version Plan:\" header: {plan_text}"
+        plan_text.contains("Version plan\n"),
+        "dry-run must print render_version's \"Version plan\" header: {plan_text}"
     );
     assert!(
-        plan_text.contains("solo-crate 1.0.0 → 1.1.0"),
+        plan_text.contains("solo-crate  1.0.0 → 1.1.0"),
         "dry-run must print the package's bump line with its from and to versions: {plan_text}"
     );
 
