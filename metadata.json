@@ -1,0 +1,61 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MBA9TEAWG44MH18JRS7FGEAH",
+  "strategy": "manual-commit",
+  "branch": "wp-release-branch-per-base",
+  "checkpoints_count": 3,
+  "files_touched": [
+    ".changeset/noble-ravens-spin.md",
+    ".github/actions/callisto-action/action.yml",
+    ".github/actions/callisto-action/scripts/create-or-update-release-pr.sh",
+    ".github/actions/callisto-action/tests/test_action_steps.sh",
+    "crates/callisto-cli/src/cli.rs",
+    "crates/callisto-cli/src/commands/release_pr.rs",
+    "crates/callisto-cli/tests/release_pr_decide_tests.rs",
+    "crates/callisto-model/src/release_pr.rs",
+    "crates/callisto-model/src/release_pr/tests.rs",
+    "docs/architecture/release.md",
+    "docs/specs/release.json"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 10,
+    "cache_creation_tokens": 14267,
+    "cache_read_tokens": 1549435,
+    "output_tokens": 6500,
+    "api_call_count": 5,
+    "subagent_tokens": {
+      "input_tokens": 80,
+      "cache_creation_tokens": 287108,
+      "cache_read_tokens": 4116303,
+      "output_tokens": 31245,
+      "api_call_count": 40
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 856,
+    "layers": {
+      "betterleaks": 57,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 758,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "3e03dfba3fcee69bc2b8396b11bad796ef60659c"
+  ]
+}

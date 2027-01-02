@@ -1,0 +1,7 @@
+{
+  "tool_use_id": "toolu_01JnvqbRyXphjgjGmXM5umKn",
+  "agent_id": "a0b86c3f88768e21c",
+  "subagent_type": "general-purpose",
+  "task_description": "Give each base branch its release PR",
+  "started_at": "2027-01-01T20:09:37.181017-08:00"
+}
