@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01XZoAAfCHnbjGPbfRAzQonJ",
+  "agent_id": "ad90268b6c4408c59",
+  "subagent_type": "general-purpose",
+  "task_description": "Fix three CLI error gaps",
+  "token_usage": {
+    "input_tokens": 64,
+    "cache_creation_tokens": 114111,
+    "cache_read_tokens": 3285085,
+    "output_tokens": 19515,
+    "api_call_count": 32
+  },
+  "started_at": "2027-01-01T19:37:44.970999-08:00",
+  "completed_at": "2027-01-01T19:54:44.908668-08:00"
+}

@@ -1,0 +1,55 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MBA90MVG27GGJNJ38819J2V6",
+  "strategy": "manual-commit",
+  "branch": "wp-guidance",
+  "checkpoints_count": 3,
+  "files_touched": [
+    ".changeset/proud-foxes-roar.md",
+    "crates/callisto-cli/src/commands/init.rs",
+    "crates/callisto-cli/src/commands/init/tests.rs",
+    "crates/callisto-cli/tests/status_version_selector_tests.rs",
+    "crates/callisto-graph/src/commands/version.rs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 14,
+    "cache_creation_tokens": 21711,
+    "cache_read_tokens": 2075518,
+    "output_tokens": 4644,
+    "api_call_count": 7,
+    "subagent_tokens": {
+      "input_tokens": 2,
+      "cache_creation_tokens": 549,
+      "cache_read_tokens": 129188,
+      "output_tokens": 1160,
+      "api_call_count": 1
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 840,
+    "layers": {
+      "betterleaks": 55,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 41,
+      "credentialed_uri": 0,
+      "entropy": 744,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "d580ff4187eabb2c5f3361e435a7c2e91fcea22d"
+  ]
+}
