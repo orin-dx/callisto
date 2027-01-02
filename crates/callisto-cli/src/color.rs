@@ -27,7 +27,7 @@ fn resolve_with(
 }
 
 /// `styled` as stderr should show it: unchanged where color is on for stderr, stripped of escape codes otherwise.
-pub(crate) fn for_stderr(styled: &str) -> String {
+pub fn for_stderr(styled: &str) -> String {
     let forced = resolve_with(&|name| std::env::var(name).ok(), || {
         anstream::AutoStream::choice(&std::io::stderr())
     });

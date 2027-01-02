@@ -1,6 +1,17 @@
 {
   "problemMatcher": [
     {
+      "owner": "callisto-line",
+      "severity": "error",
+      "pattern": [
+        {
+          "regexp": "^error\\[(E[0-9]{3,4})\\]: (.+)$",
+          "code": 1,
+          "message": 2
+        }
+      ]
+    },
+    {
       "owner": "callisto",
       "severity": "error",
       "pattern": [
